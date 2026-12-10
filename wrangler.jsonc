@@ -56,7 +56,7 @@
         {
           "binding": "DB",
           "database_name": "laregie-db-dev",
-          "database_id": "A_REMPLACER",
+          "database_id": "aa41a9ac-c9ae-4220-a8d4-b87f4114e388",
           "migrations_dir": "migrations"
         }
       ]
