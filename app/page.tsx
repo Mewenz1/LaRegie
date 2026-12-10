@@ -2,6 +2,9 @@ import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
 import { getPrefs } from "@/lib/prefs";
 
+// La page lit la base (profil actif) : jamais générée au build.
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const prefs = await getPrefs();
   const hasFilm = Boolean(prefs.filmProfileId);

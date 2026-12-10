@@ -10,3 +10,6 @@ next-env.d.ts
 *.tsbuildinfo
 .freebuff
 .cloud-attachments
+.open-next
+.wrangler
+.dev.vars

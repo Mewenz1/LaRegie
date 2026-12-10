@@ -46,6 +46,44 @@ Une analyse réelle a besoin de la clé TMDB.
 2. Mets l'URL Postgres dans `DATABASE_URL`.
 3. `bunx prisma generate && bunx prisma db push`.
 
+## Déploiement Cloudflare Workers + D1
+
+Le site tourne sur un Worker, et la base est une base D1 (SQLite réseau).
+En local, rien ne change : `bun run dev` utilise toujours `prisma/dev.db`.
+
+1. Connexion et création de la base :
+
+```bash
+bunx wrangler login
+bunx wrangler d1 create laregie-db
+```
+
+2. Copie le `database_id` affiché dans `wrangler.jsonc` (champ `d1_databases`).
+3. Applique les migrations et ajoute les secrets :
+
+```bash
+bun run db:d1        # applique migrations/*.sql sur la base distante
+bunx wrangler secret put TMDB_API_KEY
+bunx wrangler secret put CONTACT_EMAIL
+```
+
+4. Déploie :
+
+```bash
+bun run cf:deploy    # build OpenNext + wrangler deploy
+```
+
+Le premier déploiement donne une adresse `https://laregie.<sous-domaine>.workers.dev`.
+Un domaine personnel s'ajoute ensuite dans le tableau de bord Cloudflare.
+
+Points à connaître :
+
+- la limite de taille d'un Worker est 3 Mio compressé en gratuit ; le bundle fait ~1,9 Mio ;
+- `bun run cf:preview` a besoin de Node.js 20+ : Wrangler ne sait pas proxifier les requêtes sous Bun ;
+- le schéma Prisma ne change plus : `migrations/0001_init.sql` a été généré avec
+  `prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script`.
+  Après une modification de `schema.prisma`, régénère ce fichier et applique-le.
+
 ## Fonctionnement
 
 - `lib/letterboxd.ts` : collecte des pages publiques. Sélecteurs centralisés dans `SELECTORS`,

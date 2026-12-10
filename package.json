@@ -9,14 +9,22 @@
     "lint": "eslint .",
     "test": "bun test",
     "db:push": "prisma db push",
-    "db:seed": "bun run prisma/seed.ts"
+    "db:seed": "bun run prisma/seed.ts",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "db:d1:local": "wrangler d1 migrations apply laregie-db --local",
+    "db:d1": "wrangler d1 migrations apply laregie-db --remote"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.20.20",
+    "@prisma/adapter-d1": "6.19.3",
     "@prisma/client": "^6.2.1",
     "fflate": "^0.8.4",
     "next": "^15.1.6",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "wrangler": "^4.172.1"
   },
   "prisma": {
     "seed": "bun prisma/seed.ts"

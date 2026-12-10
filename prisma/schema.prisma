@@ -2,8 +2,9 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// SQLite en local (DATABASE_URL="file:./dev.db").
-// En déploiement : passer provider à "postgresql" et DATABASE_URL à l'URL Postgres.
+// Local : SQLite (DATABASE_URL="file:./dev.db").
+// Cloudflare : base D1 (SQLite réseau), lue via l'adaptateur @prisma/adapter-d1 (lib/db.ts).
+// Migrations D1 : fichiers SQL de migrations/ appliqués avec wrangler.
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")

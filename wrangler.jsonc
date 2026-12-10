@@ -1,0 +1,37 @@
+/**
+ * Configuration Cloudflare Workers (OpenNext).
+ * Le nom du Worker doit être identique dans "name" et dans le service de référence.
+ */
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "laregie",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "images": {
+    "binding": "IMAGES"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "laregie"
+    }
+  ],
+  // Base D1 : remplace database_id par l'identifiant donné par
+  // `bunx wrangler d1 create laregie-db`
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "laregie-db",
+      "database_id": "A_REMPLACER",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
