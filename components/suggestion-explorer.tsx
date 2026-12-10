@@ -1,0 +1,290 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CountryFlag } from "./country-flag";
+import { Poster } from "./poster";
+import { ScoreRing } from "./score-ring";
+import type { Provider, SuggestionView } from "@/lib/types";
+
+const TYPE_LABEL: Record<Provider["type"], string> = {
+  flatrate: "Abonnement",
+  free: "Gratuit",
+  ads: "Avec pub",
+};
+
+function providerInitials(name: string) {
+  const cleaned = name.replace(/[^A-Za-z0-9+ ]/g, " ").trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function ProviderDots({ providers }: { providers: Provider[] }) {
+  if (!providers.length) return null;
+  return (
+    <div className="flex items-center gap-1.5">
+      {providers.slice(0, 4).map((p) => (
+        <span key={`${p.code}-${p.type}`} className="provider-dot" title={`${p.name} — ${TYPE_LABEL[p.type]}`}>
+          {p.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.logo} alt={p.name} loading="lazy" />
+          ) : (
+            <span aria-hidden="true">{providerInitials(p.name)}</span>
+          )}
+          <span className="sr-only">
+            {p.name} ({TYPE_LABEL[p.type]})
+          </span>
+        </span>
+      ))}
+      {providers.length > 4 && (
+        <span className="provider-dot">
+          <span aria-hidden="true">+{providers.length - 4}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Card({
+  item,
+  glow,
+  onOpen,
+}: {
+  item: SuggestionView;
+  glow: boolean;
+  onOpen: (item: SuggestionView, el: HTMLButtonElement) => void;
+}) {
+  const availability = item.providers.length ? TYPE_LABEL[item.providers[0].type] : null;
+  return (
+    <article className={`suggestion-card group relative rounded-card border border-line bg-panel ${glow ? "is-glow" : ""}`}>
+      <button
+        type="button"
+        onClick={(e) => onOpen(item, e.currentTarget)}
+        className="block aspect-[2/3] w-full overflow-hidden rounded-t-card bg-raised text-left focus-visible:outline-offset-[-3px]"
+        aria-label={`Voir la fiche de ${item.title}`}
+      >
+        <span className="relative block h-full w-full">
+          <Poster
+            title={item.title}
+            poster={item.poster}
+            kindLabel={item.mediaKind === "film" ? "Film" : "Série"}
+            year={item.year}
+          />
+          <span className="absolute right-2 top-2">
+            <ScoreRing score={item.score} />
+          </span>
+          {availability && (
+            <span className="poster-badge label absolute left-2 top-2 rounded-full px-2 py-[4px] text-[10px]">
+              {availability}
+            </span>
+          )}
+          <span className="absolute inset-x-2 bottom-2 flex items-center">
+            <ProviderDots providers={item.providers} />
+          </span>
+          <span className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-wall" />
+        </span>
+      </button>
+
+      <div className="px-3.5 pb-4 pt-3">
+        <h3 className="font-display text-[19px] uppercase leading-[1.05] tracking-[0.01em]">
+          <button
+            type="button"
+            onClick={(e) => onOpen(item, e.currentTarget)}
+            className="text-left text-fg transition-colors duration-200 hover:text-accent"
+          >
+            {item.title}
+          </button>
+        </h3>
+        <p className="label mt-2 text-faint">
+          {[item.year, item.genres.slice(0, 2).join(" · ")].filter(Boolean).join(" — ")}
+        </p>
+        <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">{item.reason}</p>
+        {!item.providers.length && (
+          <p className="mt-2 text-[11px] text-accent-2">Non disponible en France</p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const letterboxd =
+    item.tmdbId >= 900000
+      ? `https://letterboxd.com/search/${encodeURIComponent(item.title)}/`
+      : `https://letterboxd.com/tmdb/${item.tmdbId}/`;
+  const tmdb = item.tmdbLink ?? `https://www.themoviedb.org/search?query=${encodeURIComponent(item.title)}`;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="detail-titre">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Fermer le panneau"
+        className="fade-in absolute inset-0 cursor-default bg-overlay"
+        tabIndex={-1}
+      />
+      <aside className="panel-in quick-panel relative flex h-full w-full max-w-[460px] flex-col overflow-y-auto">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-panel-solid px-5 py-3">
+          <span className="label text-faint">
+            {item.mediaKind === "film" ? "Fiche film" : "Fiche série"}
+          </span>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-line px-3 py-1 text-xs text-muted transition-colors duration-200 hover:border-accent hover:text-fg"
+          >
+            Fermer
+          </button>
+        </div>
+
+        <div className="space-y-7 p-5">
+          <div className="flex gap-4">
+            <div className="relative w-[112px] shrink-0 overflow-hidden rounded-card border border-line bg-raised" style={{ aspectRatio: "2 / 3" }}>
+              <Poster title={item.title} poster={item.poster} kindLabel={item.mediaKind === "film" ? "Film" : "Série"} year={item.year} />
+            </div>
+            <div className="min-w-0">
+              <h2 id="detail-titre" className="font-display text-[28px] uppercase leading-[0.98] tracking-[0.01em]">
+                {item.title}
+              </h2>
+              <p className="label mt-2 text-faint">
+                {[item.year, item.genres.join(", ")].filter(Boolean).join(" — ")}
+              </p>
+              <p className="mt-2 flex items-center gap-2 text-xs text-muted">
+                <CountryFlag name={item.countryName ?? ""} />
+                {item.countryName ?? "Pays inconnu"}
+              </p>
+              <div className="mt-3 flex items-center gap-3">
+                <ScoreRing score={item.score} />
+                <div className="text-[11px] leading-tight text-faint">
+                  <p className="font-semibold tabular-nums text-fg">{item.score} % de correspondance</p>
+                  <p className="tabular-nums">Note TMDB {item.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-card border border-line bg-inset p-4">
+            <p className="text-sm leading-relaxed text-fg">{item.reason}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted">{item.common}</p>
+          </div>
+
+          <section>
+            <h3 className="label text-faint">Synopsis</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {item.overview || "Synopsis indisponible en français pour ce titre."}
+            </p>
+          </section>
+
+          <section>
+            <h3 className="label text-faint">Disponible en France</h3>
+            {item.providers.length ? (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {item.providers.map((p) => (
+                  <li
+                    key={`${p.code}-${p.type}`}
+                    className="flex items-center gap-2 rounded-full border border-line px-2.5 py-1 text-[11px] text-fg"
+                  >
+                    <span className="provider-dot" aria-hidden="true">
+                      {p.logo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.logo} alt="" loading="lazy" />
+                      ) : (
+                        <span>{providerInitials(p.name)}</span>
+                      )}
+                    </span>
+                    {p.name}
+                    <span className="text-faint">{TYPE_LABEL[p.type]}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-accent-2">Non disponible en France pour le moment.</p>
+            )}
+          </section>
+
+          <section>
+            <h3 className="label text-faint">Pays de production</h3>
+            <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+              <CountryFlag name={item.countryName ?? ""} />
+              {item.countryName ?? "Pays inconnu"}
+            </p>
+          </section>
+
+          <div className="flex flex-wrap gap-2 pt-2">
+            <a
+              href={tmdb}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
+            >
+              Voir sur TMDB
+            </a>
+            <a
+              href={letterboxd}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+            >
+              Voir sur Letterboxd
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export function SuggestionExplorer({ items }: { items: SuggestionView[] }) {
+  const [selected, setSelected] = useState<SuggestionView | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const open = useCallback((item: SuggestionView, el: HTMLButtonElement) => {
+    triggerRef.current = el;
+    setSelected(item);
+  }, []);
+
+  const close = useCallback(() => {
+    setSelected(null);
+    triggerRef.current?.focus();
+  }, []);
+
+  if (!items.length) {
+    return (
+      <div className="card-surface p-8 text-center">
+        <p className="font-display text-2xl uppercase">Aucune suggestion pour ces filtres.</p>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+          Essaie le mode « Toutes les plateformes », décoche quelques plateformes, ou ajoute des notes
+          sur ton profil pour élargir l&apos;analyse.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+        {items.map((item, index) => (
+          <Card key={item.id} item={item} glow={index === 0} onOpen={open} />
+        ))}
+      </div>
+      {selected && <DetailPanel item={selected} onClose={close} />}
+    </>
+  );
+}

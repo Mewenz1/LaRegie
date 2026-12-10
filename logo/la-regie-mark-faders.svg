@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="La Régie">
+  <title>La Régie — symbole faders</title>
+  <defs>
+    <linearGradient id="laregie-faders" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+  </defs>
+  <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+    <path d="M12 7v34" />
+    <path d="M24 7v34" />
+    <path d="M36 7v34" />
+  </g>
+  <g fill="url(#laregie-faders)">
+    <rect x="7" y="25" width="10" height="8" rx="4" />
+    <rect x="19" y="10" width="10" height="8" rx="4" />
+    <rect x="31" y="17.5" width="10" height="8" rx="4" />
+  </g>
+</svg>

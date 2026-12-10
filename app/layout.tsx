@@ -1,0 +1,45 @@
+import type { Metadata } from "next";
+import { Anton, Inter } from "next/font/google";
+import "./globals.css";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const anton = Anton({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-anton",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: "La Régie — recommandations films & séries",
+    template: "%s · La Régie",
+  },
+  description:
+    "Analyse tes goûts Letterboxd et Serializd, puis des recommandations de films et de séries disponibles en France.",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="fr" className={`${inter.variable} ${anton.variable}`}>
+      <body className="min-h-dvh text-fg">
+        <a
+          href="#contenu"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink"
+        >
+          Aller au contenu
+        </a>
+        <SiteHeader />
+        <div id="contenu">{children}</div>
+        <SiteFooter />
+      </body>
+    </html>
+  );
+}

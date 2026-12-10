@@ -1,0 +1,204 @@
+import Link from "next/link";
+import { NoProfile } from "./empty-state";
+import { HistoryIncomplete } from "./history-incomplete";
+import { PlatformControls } from "./platform-controls";
+import { ProfilePanel } from "./profile-panel";
+import { RefreshButton } from "./refresh-button";
+import { SuggestionExplorer } from "./suggestion-explorer";
+import { getPrefs, platformOptions } from "@/lib/prefs";
+import { computeStats } from "@/lib/recommend";
+import { CountrySelect } from "./country-select";
+import { GenreExclude } from "./genre-exclude";
+import { CONTINENTS } from "@/lib/countries";
+import { excludeGenres } from "@/lib/collections";
+import {
+  applyPlatformFilter,
+  hrefWith,
+  kindLabel,
+  loadGenres,
+  loadProfile,
+  loadSuggestions,
+  sortSuggestions,
+  type SortKey,
+} from "@/lib/results";
+import type { MediaKind } from "@/lib/types";
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "score", label: "Recommandation" },
+  { key: "note", label: "Note TMDB" },
+  { key: "annee", label: "Année" },
+  { key: "popularite", label: "Popularité" },
+];
+
+export async function ResultsPage({
+  kind,
+  sort,
+  exclude = [],
+}: {
+  kind: MediaKind;
+  sort: SortKey;
+  exclude?: string[];
+}) {
+  const prefs = await getPrefs();
+  const profile = await loadProfile(kind);
+  if (!profile) return <NoProfile kind={kind} />;
+
+  const [{ items: all, removed, historyComplete }, options] = await Promise.all([
+    loadSuggestions(kind, prefs),
+    platformOptions(kind),
+  ]);
+  const current = exclude[0] ?? null;
+  const visible = excludeGenres(applyPlatformFilter(all, prefs), exclude);
+  const sorted = sortSuggestions(visible, sort);
+  const stats = computeStats(profile.entries);
+  const genres = await loadGenres(kind, visible);
+  // Phase B : le réalisateur entre dans le score dès 5 entrées renseignées.
+  const withDirector = profile.entries.filter((e) => e.director).length >= 5;
+  // Letterboxd ne suit que les films : les séries gardent la note TMDB seule.
+  const qualityLabel = kind === "film" ? "qualité TMDB + Letterboxd" : "note TMDB";
+  const weights = withDirector
+    ? `goût 25 % · genres 20 % · pays 20 % · réalisateur 15 % · ${qualityLabel} 20 %`
+    : `goût 30 % · genres 25 % · pays 25 % · ${qualityLabel} 20 %`;
+  const base = kind === "film" ? "/films" : "/series";
+  const sourceNotice =
+    profile.source === "demo"
+      ? "Profil de démonstration : données fictives, aucun compte requis."
+      : profile.source === "letterboxd"
+        ? "Analyse basée sur tes pages publiques Letterboxd, non officielles."
+        : profile.source === "serializd"
+          ? "Analyse basée sur l'API publique non officielle de Serializd."
+          : profile.source === "letterboxd-csv"
+            ? "Analyse basée sur ton export CSV Letterboxd."
+            : "Analyse basée sur ton export TV Time.";
+  const analysed = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  return (
+    <main className="mx-auto max-w-6xl px-5 pb-10 pt-12">
+      <header className="flex flex-wrap items-end justify-between gap-6 pb-4">
+        <div className="min-w-0">
+          <p className="label text-accent">
+            Profil {kindLabel(kind)} ·{" "}
+            {profile.source === "demo" ? "démo" : profile.source === "tvtime" || profile.source === "letterboxd-csv" ? "import" : profile.source}
+          </p>
+          <h1 className="mt-3 font-display text-[clamp(3.5rem,7vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+            {profile.displayName ?? `@${profile.username}`}
+          </h1>
+          {profile.bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>}
+          <p className="mt-3 text-[11px] leading-relaxed text-faint">
+            {sourceNotice} Analysé le {analysed}.
+          </p>
+          {profile.lastError && (
+            <p className="mt-3 max-w-xl rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-[11px] leading-relaxed text-accent-2">
+              {profile.lastError}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <p className="font-display text-4xl tabular-nums leading-none">
+            {historyComplete ? sorted.length : "—"}
+            <span className="label ml-2 text-faint">suggestions</span>
+          </p>
+          {historyComplete && (
+            <p className="text-[11px] tabular-nums text-faint">
+              {removed} titre{removed > 1 ? "s" : ""} déjà vu{removed > 1 ? "s" : ""} retiré
+              {removed > 1 ? "s" : ""}
+            </p>
+          )}
+          <RefreshButton kind={kind} />
+        </div>
+      </header>
+
+      <div className="mt-8 grid gap-10 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="space-y-4">
+          <ProfilePanel profile={profile} stats={stats} kind={kind} compactExtras />
+          <PlatformControls options={options} prefs={prefs} watchlistCount={profile.watchlist.length} />
+        </div>
+
+        <div className="min-w-0 space-y-10">
+          {!historyComplete ? (
+            <HistoryIncomplete profile={profile} />
+          ) : (
+            <>
+          {genres.length > 0 && (
+            <nav className="card-surface p-5" aria-label="Genres">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="label text-faint">Genre</h2>
+                <div className="flex items-center gap-3">
+                  <span className="hidden text-[11px] text-faint sm:inline">titres déjà vus exclus</span>
+                  <GenreExclude path={base} sort={sort} genres={genres} current={current} />
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {genres.map((g) => (
+                  <Link
+                    key={g.slug}
+                    href={hrefWith(`${base}/genre/${g.slug}`, { exclude: current })}
+                    className="chip px-3 py-1.5 text-[13px]"
+                  >
+                    <span>{g.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </nav>
+          )}
+
+          <nav className="card-surface relative z-20 p-5" aria-label="Continents">
+            <h2 className="label text-faint">Continent</h2>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {CONTINENTS.map((c) => (
+                <Link
+                  key={c.slug}
+                  href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
+                  className="chip px-3 py-1.5 text-[13px]"
+                >
+                  {c.name}
+                </Link>
+              ))}
+            </div>
+          </nav>
+
+          <nav className="card-surface relative z-20 p-5" aria-label="Pays">
+            <h2 className="label text-faint">Pays</h2>
+            <div className="mt-3">
+              <CountrySelect base={base} sans={current} />
+            </div>
+          </nav>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-faint">
+                {sorted.length} titre{sorted.length > 1 ? "s" : ""} · classés par score de correspondance
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-faint">
+                Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
+                {current ? " Un genre est exclu de cette liste." : ""}
+              </p>
+            </div>
+            <nav className="flex flex-wrap gap-1.5" aria-label="Trier les recommandations">
+              {SORTS.map((s) => (
+                <Link
+                  key={s.key}
+                  href={hrefWith(base, { sort: s.key, exclude: current })}
+                  aria-current={sort === s.key ? "true" : undefined}
+                  className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${
+                    sort === s.key ? "chip chip-active" : "chip"
+                  }`}
+                >
+                  {s.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+
+          <SuggestionExplorer items={sorted} />
+            </>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

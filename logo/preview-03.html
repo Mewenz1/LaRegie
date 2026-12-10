@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>La Régie — logo faders</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --night: #070b1a;
+        --fg: #eaf0ff;
+        --muted: #93a0c0;
+        --faint: #7b88a6;
+        --line: rgba(255, 255, 255, 0.08);
+        --line-strong: rgba(255, 255, 255, 0.18);
+        --panel: rgba(255, 255, 255, 0.04);
+        --accent: #4c7dff;
+        --accent-2: #ff3d9a;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: var(--night);
+        color: var(--fg);
+        font-family: Inter, system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        background-image:
+          radial-gradient(circle 420px at 4% 0%, rgba(76, 125, 255, 0.22), transparent 72%),
+          radial-gradient(circle 380px at 98% 96%, rgba(255, 61, 154, 0.17), transparent 72%);
+        background-repeat: no-repeat;
+      }
+
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 56px 32px 72px;
+      }
+
+      .eyebrow {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--accent);
+        margin: 0;
+      }
+
+      h1,
+      h2,
+      .wordmark {
+        font-family: Anton, "Archivo Black", sans-serif;
+        font-weight: 400;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        font-size: 40px;
+        line-height: 1;
+        margin: 14px 0 0;
+      }
+
+      h2 {
+        font-size: 22px;
+        letter-spacing: 0.02em;
+        margin: 0 0 6px;
+      }
+
+      .lead {
+        margin: 12px 0 0;
+        max-width: 62ch;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background-color: var(--panel);
+      }
+
+      .hero {
+        margin-top: 32px;
+        padding: 56px 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: auto -20% -60% -20%;
+        height: 220px;
+        background: radial-gradient(closest-side, rgba(76, 125, 255, 0.24), transparent);
+        pointer-events: none;
+      }
+
+      .lockup {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        position: relative;
+        z-index: 1;
+      }
+
+      .lockup-text {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .wordmark {
+        font-size: 58px;
+        line-height: 0.86;
+        letter-spacing: 0.005em;
+      }
+
+      .tagline {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.32em;
+        color: var(--faint);
+      }
+
+      .grid {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: 1.35fr 1fr;
+        margin-top: 20px;
+      }
+
+      .block {
+        padding: 28px;
+      }
+
+      .note {
+        color: var(--faint);
+        font-size: 12px;
+        margin: 0 0 20px;
+      }
+
+      .sizes {
+        display: flex;
+        align-items: flex-end;
+        gap: 28px;
+      }
+
+      .sizes figure {
+        margin: 0;
+        text-align: center;
+      }
+
+      .sizes figcaption {
+        margin-top: 8px;
+        font-size: 11px;
+        color: var(--faint);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tabmock {
+        margin-top: 26px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background-color: rgba(7, 11, 26, 0.7);
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: max-content;
+        max-width: 100%;
+      }
+
+      .tabmock span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .boxes {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .boxes img {
+        background-color: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+      }
+
+      .avatar {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+        background-color: #0b1124;
+        border: 1px solid var(--line-strong);
+        display: grid;
+        place-items: center;
+      }
+
+      ul.notes {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      ul.notes li {
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      ul.notes li:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+
+      /* Maquette de l'en-tête du site */
+      .header-mock {
+        margin-top: 20px;
+        padding: 28px;
+      }
+
+      .nav {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background-color: rgba(7, 11, 26, 0.72);
+        backdrop-filter: blur(20px);
+      }
+
+      .nav-inner {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 0 20px;
+      }
+
+      .nav-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .nav-brand span {
+        font-family: Anton, "Archivo Black", sans-serif;
+        text-transform: uppercase;
+        font-size: 23px;
+        line-height: 1;
+        letter-spacing: 0.01em;
+      }
+
+      .nav-brand small {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--faint);
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      .nav-links .pill {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p class="eyebrow">Proposition retenue</p>
+      <h1>Logo faders</h1>
+      <p class="lead">
+        Trois faders de table de mixage : la « régie » au sens propre. Les curseurs suivent le
+        dégradé bleu → magenta du site. Les proportions sont plus larges que dans le premier
+        fichier, pour que le symbole reste lisible à 24 px.
+      </p>
+
+      <section class="panel hero" aria-label="Logo principal">
+        <div class="lockup">
+          <svg viewBox="0 0 48 48" width="76" height="76" role="img" aria-label="Symbole La Régie">
+            <defs>
+              <linearGradient id="hero-f" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#4C7DFF" />
+                <stop offset="1" stop-color="#FF3D9A" />
+              </linearGradient>
+            </defs>
+            <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+              <path d="M12 7v34" />
+              <path d="M24 7v34" />
+              <path d="M36 7v34" />
+            </g>
+            <g fill="url(#hero-f)">
+              <rect x="7" y="25" width="10" height="8" rx="4" />
+              <rect x="19" y="10" width="10" height="8" rx="4" />
+              <rect x="31" y="17.5" width="10" height="8" rx="4" />
+            </g>
+          </svg>
+          <div class="lockup-text">
+            <span class="wordmark">La Régie</span>
+            <span class="tagline">Films &amp; séries</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <section class="panel block" aria-label="Le symbole à plusieurs tailles">
+          <h2>Le symbole</h2>
+          <p class="note">Trois traits, trois curseurs. Rien d&rsquo;autre.</p>
+          <div class="sizes">
+            <figure>
+              <svg viewBox="0 0 48 48" width="72" height="72" aria-label="Symbole 72 px">
+                <defs>
+                  <linearGradient id="f72" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#4C7DFF" />
+                    <stop offset="1" stop-color="#FF3D9A" />
+                  </linearGradient>
+                </defs>
+                <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M12 7v34" /><path d="M24 7v34" /><path d="M36 7v34" />
+                </g>
+                <g fill="url(#f72)">
+                  <rect x="7" y="25" width="10" height="8" rx="4" />
+                  <rect x="19" y="10" width="10" height="8" rx="4" />
+                  <rect x="31" y="17.5" width="10" height="8" rx="4" />
+                </g>
+              </svg>
+              <figcaption>72</figcaption>
+            </figure>
+            <figure>
+              <svg viewBox="0 0 48 48" width="40" height="40" aria-label="Symbole 40 px">
+                <defs>
+                  <linearGradient id="f40" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#4C7DFF" />
+                    <stop offset="1" stop-color="#FF3D9A" />
+                  </linearGradient>
+                </defs>
+                <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M12 7v34" /><path d="M24 7v34" /><path d="M36 7v34" />
+                </g>
+                <g fill="url(#f40)">
+                  <rect x="7" y="25" width="10" height="8" rx="4" />
+                  <rect x="19" y="10" width="10" height="8" rx="4" />
+                  <rect x="31" y="17.5" width="10" height="8" rx="4" />
+                </g>
+              </svg>
+              <figcaption>40</figcaption>
+            </figure>
+            <figure>
+              <svg viewBox="0 0 48 48" width="24" height="24" aria-label="Symbole 24 px">
+                <defs>
+                  <linearGradient id="f24" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#4C7DFF" />
+                    <stop offset="1" stop-color="#FF3D9A" />
+                  </linearGradient>
+                </defs>
+                <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M12 7v34" /><path d="M24 7v34" /><path d="M36 7v34" />
+                </g>
+                <g fill="url(#f24)">
+                  <rect x="7" y="25" width="10" height="8" rx="4" />
+                  <rect x="19" y="10" width="10" height="8" rx="4" />
+                  <rect x="31" y="17.5" width="10" height="8" rx="4" />
+                </g>
+              </svg>
+              <figcaption>24</figcaption>
+            </figure>
+            <figure>
+              <div class="tabmock">
+                <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="f18" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+                      <stop offset="0" stop-color="#4C7DFF" />
+                      <stop offset="1" stop-color="#FF3D9A" />
+                    </linearGradient>
+                  </defs>
+                  <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+                    <path d="M12 7v34" /><path d="M24 7v34" /><path d="M36 7v34" />
+                  </g>
+                  <g fill="url(#f18)">
+                    <rect x="7" y="25" width="10" height="8" rx="4" />
+                    <rect x="19" y="10" width="10" height="8" rx="4" />
+                    <rect x="31" y="17.5" width="10" height="8" rx="4" />
+                  </g>
+                </svg>
+                <span>La Régie</span>
+              </div>
+            </figure>
+          </div>
+
+          <h2 style="margin-top: 32px">Fichiers</h2>
+          <p class="note">Le symbole seul, puis en avatar carré sur fond plein.</p>
+          <div class="boxes">
+            <img src="la-regie-mark-faders.svg" alt="Symbole faders en fichier SVG" width="56" height="56" />
+            <div class="avatar">
+              <svg viewBox="0 0 48 48" width="42" height="42" aria-hidden="true">
+                <defs>
+                  <linearGradient id="fav" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#4C7DFF" />
+                    <stop offset="1" stop-color="#FF3D9A" />
+                  </linearGradient>
+                </defs>
+                <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M12 7v34" /><path d="M24 7v34" /><path d="M36 7v34" />
+                </g>
+                <g fill="url(#fav)">
+                  <rect x="7" y="25" width="10" height="8" rx="4" />
+                  <rect x="19" y="10" width="10" height="8" rx="4" />
+                  <rect x="31" y="17.5" width="10" height="8" rx="4" />
+                </g>
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <div style="display: grid; gap: 20px; align-content: start">
+          <section class="panel block" aria-label="Pourquoi">
+            <h2>Pourquoi ce logo</h2>
+            <ul class="notes">
+              <li>« Régie » = table de mixage. Le dessin dit le nom.</li>
+              <li>Trois curseurs = plusieurs sources, un seul choix.</li>
+              <li>Formes pleines : net à 24 px.</li>
+            </ul>
+          </section>
+
+          <section class="panel block" aria-label="Couleurs">
+            <h2>Couleurs</h2>
+            <ul class="notes">
+              <li>Curseurs : dégradé #4C7DFF → #FF3D9A.</li>
+              <li>Traits : #46527A, plus sombres que les curseurs.</li>
+              <li>Nom : #EAF0FF. Sous-titre : #7B88A6.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <section class="panel header-mock" aria-label="En-tête du site">
+        <h2>Dans l&rsquo;en-tête</h2>
+        <p class="note">Aperçu à l&rsquo;échelle du site, avec Anton pour le nom.</p>
+        <div class="nav">
+          <div class="nav-inner">
+            <div class="nav-brand">
+              <svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true">
+                <defs>
+                  <linearGradient id="fnav" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#4C7DFF" />
+                    <stop offset="1" stop-color="#FF3D9A" />
+                  </linearGradient>
+                </defs>
+                <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M12 7v34" /><path d="M24 7v34" /><path d="M36 7v34" />
+                </g>
+                <g fill="url(#fnav)">
+                  <rect x="7" y="25" width="10" height="8" rx="4" />
+                  <rect x="19" y="10" width="10" height="8" rx="4" />
+                  <rect x="31" y="17.5" width="10" height="8" rx="4" />
+                </g>
+              </svg>
+              <span>La Régie</span>
+              <small>films &amp; séries</small>
+            </div>
+            <div class="nav-links">
+              <span>Films</span>
+              <span>Séries</span>
+              <span class="pill">Analyser</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

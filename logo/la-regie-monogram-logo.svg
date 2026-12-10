@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 96" width="300" height="96" role="img" aria-label="La Régie — films &amp; séries">
+  <title>La Régie — logo horizontal, monogramme R</title>
+  <defs>
+    <linearGradient id="laregie-r-lockup" x1="10" y1="40" x2="38" y2="8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 16) scale(1.3333)">
+    <path
+      d="M14 37V11M14 11h12a9 9 0 0 1 0 18H14M26 28l8 9"
+      fill="none"
+      stroke="url(#laregie-r-lockup)"
+      stroke-width="5.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path d="M19 15 28 20 19 25Z" fill="#EAF0FF" />
+  </g>
+  <text
+    x="82"
+    y="63"
+    fill="#EAF0FF"
+    font-family="Anton, 'Archivo Black', 'Arial Narrow', sans-serif"
+    font-size="42"
+    letter-spacing="0.2"
+  >
+    LA RÉGIE
+  </text>
+  <text
+    x="84"
+    y="82"
+    fill="#7B88A6"
+    font-family="Inter, system-ui, sans-serif"
+    font-size="9.5"
+    letter-spacing="3"
+  >
+    FILMS &amp; SÉRIES
+  </text>
+</svg>

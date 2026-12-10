@@ -1,0 +1,150 @@
+import Link from "next/link";
+import type { Stats } from "@/lib/recommend";
+import { countrySlug, genreSlug } from "@/lib/slug";
+import type { MediaKind, ProfileView } from "@/lib/types";
+
+type Props = {
+  profile: ProfileView;
+  stats: Stats;
+  kind: MediaKind;
+  /** Sur téléphone, on garde la carte de synthèse et on cache les cartes secondaires. */
+  compactExtras?: boolean;
+};
+
+function Bar({ label, count, max, href }: { label: string; count: number; max: number; href?: string }) {
+  const content = (
+    <>
+      <span className="flex items-baseline justify-between gap-3 text-[13px]">
+        <span className="text-fg">{label}</span>
+        <span className="tabular-nums font-semibold text-muted">{count}</span>
+      </span>
+      <span className="mt-2 block h-[3px] w-full rounded-full bg-raised">
+        <span
+          className="block h-full rounded-full bg-accent"
+          style={{ width: `${Math.max(6, (count / max) * 100)}%` }}
+        />
+      </span>
+    </>
+  );
+  if (href) {
+    return (
+      <Link href={href} className="group block rounded-sm py-1 transition-colors duration-200 hover:text-accent">
+        {content}
+      </Link>
+    );
+  }
+  return <div className="py-1">{content}</div>;
+}
+
+export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
+  const maxGenre = Math.max(1, ...stats.genres.map((g) => g.count));
+  const maxDecade = Math.max(1, ...stats.decades.map((d) => d.count));
+  const base = kind === "film" ? "/films" : "/series";
+  const average =
+    stats.average == null
+      ? "—"
+      : kind === "film"
+        ? `${(stats.average / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`
+        : `${stats.average.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 10`;
+  const sourceLabel =
+    profile.source === "letterboxd"
+      ? "Letterboxd"
+      : profile.source === "serializd"
+        ? "Serializd"
+        : profile.source === "tvtime"
+          ? "Import TV Time"
+          : profile.source === "letterboxd-csv"
+            ? "Import Letterboxd"
+            : "Démo";
+
+  return (
+    <aside className="space-y-4" aria-label="Profil de goûts">
+      <div className="card-surface p-5">
+        <div className="flex items-center gap-4">
+          {profile.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={profile.avatarUrl}
+              alt={`Avatar de ${profile.displayName ?? profile.username}`}
+              width={52}
+              height={52}
+              className="h-13 w-13 rounded-full object-cover ring-1 ring-line"
+            />
+          ) : (
+            <span className="grid h-13 w-13 place-items-center rounded-full border border-line bg-raised font-display text-xl text-accent">
+              {(profile.displayName ?? profile.username).slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="truncate font-display text-xl uppercase leading-tight">{profile.displayName ?? `@${profile.username}`}</p>
+            <p className="mt-0.5 truncate text-xs text-faint">
+              @{profile.username} · {sourceLabel}
+            </p>
+          </div>
+        </div>
+
+        <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-line-soft pt-4 text-center">
+          <div>
+            <dt className="label text-faint">Vus</dt>
+            <dd className="mt-1 font-display text-2xl tabular-nums leading-none">
+              {profile.totalCount ?? stats.count}
+            </dd>
+          </div>
+          <div>
+            <dt className="label text-faint">Moyenne</dt>
+            <dd className="mt-1 font-display text-2xl tabular-nums leading-none">{average}</dd>
+          </div>
+          <div>
+            <dt className="label text-faint">Coups de cœur</dt>
+            <dd className="mt-1 font-display text-2xl tabular-nums leading-none">{stats.favorites}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className={`card-surface p-5 ${compactExtras ? "hidden lg:block" : ""}`}>
+        <h2 className="label text-faint">Genres dominants</h2>
+        {stats.genres.length ? (
+          <div className="mt-3 space-y-2.5">
+            {stats.genres.slice(0, 5).map((g) => (
+              <Bar key={g.name} label={g.name} count={g.count} max={maxGenre} href={`${base}/genre/${genreSlug(g.name)}`} />
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Pas encore assez de titres identifiés.</p>
+        )}
+      </div>
+
+      <div className={`card-surface p-5 ${compactExtras ? "hidden lg:block" : ""}`}>
+        <h2 className="label text-faint">Pays</h2>
+        {stats.countries.length ? (
+          <ul className="mt-3 divide-y divide-line-soft">
+            {stats.countries.slice(0, 6).map((c) => (
+              <li key={c.name}>
+                <Link
+                  href={`${base}/pays/${countrySlug(c.name)}`}
+                  className="flex items-center justify-between gap-3 py-2 text-[13px] text-fg transition-colors duration-200 hover:text-accent"
+                >
+                  <span>{c.name}</span>
+                  <span className="tabular-nums font-semibold text-muted">{c.count}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Pays inconnus pour ces titres.</p>
+        )}
+      </div>
+
+      <div className={`card-surface p-5 ${compactExtras ? "hidden lg:block" : ""}`}>
+        <h2 className="label text-faint">Décennies</h2>
+        <div className="mt-3 space-y-2.5">
+          {stats.decades.length ? (
+            stats.decades.map((d) => <Bar key={d.name} label={d.name} count={d.count} max={maxDecade} />)
+          ) : (
+            <p className="text-sm text-muted">Années inconnues.</p>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+}

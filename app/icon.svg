@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="fav-faders" x1="16" y1="56" x2="48" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#070B1A" />
+  <g transform="translate(8 8)">
+    <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+      <path d="M12 7v34" />
+      <path d="M24 7v34" />
+      <path d="M36 7v34" />
+    </g>
+    <g fill="url(#fav-faders)">
+      <rect x="7" y="25" width="10" height="8" rx="4" />
+      <rect x="19" y="10" width="10" height="8" rx="4" />
+      <rect x="31" y="17.5" width="10" height="8" rx="4" />
+    </g>
+  </g>
+</svg>

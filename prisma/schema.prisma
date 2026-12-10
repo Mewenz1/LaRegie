@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// SQLite en local (DATABASE_URL="file:./dev.db").
+// En déploiement : passer provider à "postgresql" et DATABASE_URL à l'URL Postgres.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Profile {
+  id          String   @id
+  kind        String // "film" | "tv"
+  source      String // "letterboxd" | "serializd" | "tvtime" | "demo"
+  username    String
+  displayName String?
+  avatarUrl   String?
+  bio         String?
+  isDemo      Boolean  @default(false)
+  totalCount  Int? // nombre de titres vus annoncé par la source
+  historyRead Int      @default(0) // titres réellement collectés
+  historyComplete Boolean @default(true)
+  watchedKeys String   @default("[]") // JSON : [{ tmdbId, title, year }] de TOUT l'historique
+  excludedCount Int    @default(0) // candidats déjà vus retirés pendant la génération
+  fetchedAt   DateTime @default(now())
+  lastError   String?
+  entries     Entry[]
+  watchlist   WatchItem[]
+  suggestions Suggestion[]
+
+  @@unique([kind, source, username])
+}
+
+model Entry {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tmdbId      Int
+  title       String
+  year        Int?
+  rating      Float? // note ramenée sur 10 (films : étoiles x2)
+  watchedAt   String?
+  poster      String?
+  genres      String   @default("[]") // JSON : noms français
+  countryCode String?
+  countryName String?
+  director    String? // réalisateur (film) ou créateur (série)
+
+  @@unique([profileId, tmdbId])
+  @@index([profileId])
+}
+
+model WatchItem {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tmdbId    Int
+  title     String
+  year      Int?
+  poster    String?
+  genres    String  @default("[]")
+  countryName String?
+
+  @@unique([profileId, tmdbId])
+}
+
+model Suggestion {
+  id            String  @id @default(cuid())
+  profileId     String
+  profile       Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tmdbId        Int
+  mediaKind     String // "film" | "tv"
+  title         String
+  year          Int?
+  poster        String?
+  overview      String?
+  genres        String  @default("[]")
+  countryCode   String?
+  countryName   String?
+  director      String? // réalisateur (film) ou créateur (série)
+  providers     String  @default("[]") // JSON [{code,name,type}]
+  score         Int     @default(0)
+  inWatchlist   Boolean @default(false)
+  reason        String
+  common        String
+  seedTmdbId    Int?
+  seedTitle     String?
+  seedRating    Float?
+  voteAverage   Float   @default(0)
+  voteCount     Int     @default(0)
+  popularity    Float   @default(0)
+  tmdbLink      String?
+
+  @@unique([profileId, tmdbId])
+  @@index([profileId])
+}
+
+model TmdbCache {
+  key       String   @id
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model Prefs {
+  id           String  @id @default("default")
+  platforms    String  @default("[]") // JSON : codes plateformes FR
+  mode         String  @default("all") // all | only | hide
+  filmSource   String?
+  tvSource     String?
+  filmUsername String?
+  tvUsername   String?
+  filmProfileId String?
+  tvProfileId   String?
+  includeWatchlist Boolean @default(false)
+}

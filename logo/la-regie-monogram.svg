@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="La Régie">
+  <title>La Régie — monogramme R</title>
+  <defs>
+    <linearGradient id="laregie-r" x1="10" y1="40" x2="38" y2="8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M14 37V11M14 11h12a9 9 0 0 1 0 18H14M26 28l8 9"
+    fill="none"
+    stroke="url(#laregie-r)"
+    stroke-width="5.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path d="M19 15 28 20 19 25Z" fill="#EAF0FF" />
+</svg>

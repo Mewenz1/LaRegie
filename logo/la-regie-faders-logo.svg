@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 96" width="300" height="96" role="img" aria-label="La Régie — films &amp; séries">
+  <title>La Régie — logo horizontal, faders</title>
+  <defs>
+    <linearGradient id="laregie-faders-lockup" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 16) scale(1.3333)">
+    <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+      <path d="M12 7v34" />
+      <path d="M24 7v34" />
+      <path d="M36 7v34" />
+    </g>
+    <g fill="url(#laregie-faders-lockup)">
+      <rect x="7" y="25" width="10" height="8" rx="4" />
+      <rect x="19" y="10" width="10" height="8" rx="4" />
+      <rect x="31" y="17.5" width="10" height="8" rx="4" />
+    </g>
+  </g>
+  <text
+    x="82"
+    y="63"
+    fill="#EAF0FF"
+    font-family="Anton, 'Archivo Black', 'Arial Narrow', sans-serif"
+    font-size="42"
+    letter-spacing="0.2"
+  >
+    LA RÉGIE
+  </text>
+  <text
+    x="84"
+    y="82"
+    fill="#7B88A6"
+    font-family="Inter, system-ui, sans-serif"
+    font-size="9.5"
+    letter-spacing="3"
+  >
+    FILMS &amp; SÉRIES
+  </text>
+</svg>

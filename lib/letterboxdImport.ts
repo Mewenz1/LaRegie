@@ -1,0 +1,102 @@
+import { unzipSync } from "fflate";
+import { parseCsvRows } from "./csv";
+import { normalizeTitle } from "./exclusion";
+import type { RawTitle } from "./types";
+
+/**
+ * Import de l'export Letterboxd (CSV ou ZIP) :
+ * watched.csv = tout l'historique, ratings.csv + reviews.csv + diary.csv = notes.
+ * watchlist.csv n'est PAS un film vu : on l'ignore.
+ */
+
+const WATCHED_FILES = new Set(["watched.csv", "diary.csv"]);
+const NOTE_FILES = new Set(["ratings.csv", "reviews.csv", "diary.csv"]);
+
+function column(header: string[], keys: string[]): number {
+  const normalized = header.map((h) => h.trim().toLowerCase().replace(/^\ufeff/, ""));
+  for (const key of keys) {
+    const idx = normalized.indexOf(key);
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+
+function rowsOf(text: string) {
+  const rows = parseCsvRows(text);
+  if (rows.length < 2) return null;
+  const header = rows[0];
+  const nameIdx = column(header, ["name", "title"]);
+  if (nameIdx < 0) return null;
+  return {
+    rows: rows.slice(1),
+    nameIdx,
+    yearIdx: column(header, ["year"]),
+    ratingIdx: column(header, ["rating"]),
+  };
+}
+
+function toRating(value: string | undefined): number | null {
+  if (!value) return null;
+  const n = Number(value.replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  // Letterboxd note sur 5 (demi-étoiles) : on ramène sur 10.
+  return n <= 5 ? n * 2 : n;
+}
+
+export type LetterboxdImport = {
+  titles: RawTitle[];
+  /** true si watched.csv (le fichier qui contient tout) a été lu. */
+  complete: boolean;
+};
+
+export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): LetterboxdImport {
+  const files = new Map<string, string>();
+  const lower = fileName.toLowerCase();
+
+  if (lower.endsWith(".zip")) {
+    const unzipped = unzipSync(bytes);
+    for (const [name, content] of Object.entries(unzipped)) {
+      const base = name.split("/").pop()?.toLowerCase() ?? "";
+      if (!base.endsWith(".csv")) continue;
+      if (!WATCHED_FILES.has(base) && !NOTE_FILES.has(base)) continue;
+      files.set(base, new TextDecoder("utf-8").decode(content));
+    }
+  } else {
+    const base = lower.split(/[\\/]/).pop() ?? "import.csv";
+    files.set(base.endsWith(".csv") ? base : "watched.csv", new TextDecoder("utf-8").decode(bytes));
+  }
+
+  const byKey = new Map<string, RawTitle>();
+  let complete = false;
+
+  for (const [name, text] of files) {
+    const parsed = rowsOf(text);
+    if (!parsed) continue;
+    const isWatched = WATCHED_FILES.has(name);
+    if (name === "watched.csv" && parsed.nameIdx >= 0) complete = true;
+    for (const row of parsed.rows) {
+      const title = (row[parsed.nameIdx] ?? "").trim();
+      if (!title) continue;
+      const year = parsed.yearIdx >= 0 ? Number((row[parsed.yearIdx] ?? "").slice(0, 4)) : NaN;
+      const rating = NOTE_FILES.has(name) && parsed.ratingIdx >= 0 ? toRating(row[parsed.ratingIdx]) : null;
+      const key = `${normalizeTitle(title)}|${Number.isFinite(year) ? year : ""}`;
+      const prev = byKey.get(key);
+      if (prev) {
+        if (rating != null && (prev.rating ?? 0) < rating) prev.rating = rating;
+        continue;
+      }
+      byKey.set(key, {
+        title,
+        year: Number.isFinite(year) ? year : null,
+        rating,
+        sourceId: key,
+      });
+      // Un fichier unique sans colonne de note est traité comme un historique complet.
+      if (!lower.endsWith(".zip") && !isWatched && parsed.ratingIdx < 0) complete = true;
+    }
+  }
+
+  if (lower.endsWith(".zip") && !files.has("watched.csv")) complete = false;
+
+  return { titles: [...byKey.values()], complete };
+}

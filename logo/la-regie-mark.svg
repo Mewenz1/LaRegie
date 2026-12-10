@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="La Régie">
+  <title>La Régie — symbole</title>
+  <defs>
+    <linearGradient id="laregie-gradient" x1="5" y1="43" x2="43" y2="5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+  </defs>
+  <circle
+    cx="24"
+    cy="24"
+    r="19"
+    fill="none"
+    stroke="url(#laregie-gradient)"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-dasharray="92.8 119.4"
+    transform="rotate(-90 24 24)"
+  />
+  <path d="M21 16.6 33.4 24 21 31.4Z" fill="url(#laregie-gradient)" />
+</svg>

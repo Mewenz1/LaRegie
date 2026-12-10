@@ -1,0 +1,75 @@
+# Cinéliste
+
+Site personnel de recommandations de films et de séries, en français, avec les disponibilités françaises.
+Letterboxd pour les films, Serializd (ou import TV Time) pour les séries, TMDB pour les métadonnées.
+
+## Installation
+
+```bash
+bun install          # ou npm install
+cp .env.example .env
+```
+
+Remplis `.env` :
+
+```env
+TMDB_API_KEY=ta_cle
+DATABASE_URL="file:./dev.db"
+CONTACT_EMAIL=toi@exemple.fr
+```
+
+1. Clé TMDB : crée un compte sur https://www.themoviedb.org/settings/api, puis copie la clé « API Key (v3 auth) ».
+   La clé reste côté serveur, uniquement dans `.env`.
+2. Base locale SQLite :
+
+```bash
+bunx prisma generate
+bunx prisma db push
+bun run db:seed      # données de démo, facultatif
+```
+
+3. Lancement :
+
+```bash
+bun run dev          # http://127.0.0.1:3000
+bun run build && bun run start
+bun run lint
+bun test
+```
+
+La démo (« Voir une démo ») fonctionne sans clé TMDB.
+Une analyse réelle a besoin de la clé TMDB.
+
+## Déploiement PostgreSQL
+
+1. Dans `prisma/schema.prisma`, remplace `provider = "sqlite"` par `provider = "postgresql"`.
+2. Mets l'URL Postgres dans `DATABASE_URL`.
+3. `bunx prisma generate && bunx prisma db push`.
+
+## Fonctionnement
+
+- `lib/letterboxd.ts` : collecte des pages publiques. Sélecteurs centralisés dans `SELECTORS`,
+  testés sur `fixtures/letterboxd-films.html` (`bun test`). Une requête à la fois (~1,1 s),
+  pagination plafonnée à 50 pages, cache 24 h, bouton « Actualiser ».
+- `lib/serializd.ts` : API JSON non officielle. Parsers tolérants, isolés.
+- `lib/tvtime.ts` : import CSV/ZIP, détection des colonnes et agrégation par série.
+- `lib/tmdb.ts` : recherche, fiches FR, pays, plateformes FR (JustWatch), cache en base.
+- `lib/recommend.ts` : moteur pur (score 0–100, exclusions, raisons). Formule documentée en tête du fichier.
+- `lib/analyze.ts` : orchestration, cache de profil, génération des 40 suggestions.
+- `lib/demo.ts` : profil fictif complet, scores et raisons cohérents.
+
+## Limites connues
+
+- Letterboxd et Serializd sont des sources non officielles : leur HTML ou leur API peut changer.
+  Dans ce cas, le site affiche un message clair et l'import CSV reste disponible.
+  Un profil privé ne peut pas être analysé.
+- Les deux sites sont derrière Cloudflare. Depuis certaines machines (hébergement, IP datacenter),
+  les requêtes reçoivent un 403 : le site répond alors « La source nous bloque momentanément ».
+  L'analyse fonctionne depuis une connexion résidentielle. Aucun contournement de protection n'est fait.
+- L'enrichissement TMDB couvre tout l'historique (la watchlist reste plafonnée à 40 titres).
+  Une analyse très fournie peut prendre 30 à 60 s.
+- L'import TV Time dépend du format de l'export (les colonnes sont détectées par nom) ;
+  un ZIP contenant plusieurs CSV est accepté.
+- Les notes de séries viennent des reviews Serializd : une série sans note n'est pas une graine.
+- Les disponibilités sont celles de la France, via TMDB / JustWatch. Elles changent souvent.
+- Un seul profil actif par onglet (films, séries). Pas de comptes utilisateurs.

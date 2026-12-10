@@ -1,0 +1,351 @@
+import type { EnrichedTitle, MediaKind } from "./types";
+
+/**
+ * Moteur de recommandation — fonctions pures, testables sans réseau.
+ *
+ * Score de correspondance (0–100), en deux temps.
+ *
+ * 1. Signal pondéré, entre 0 et 1 :
+ *   30 % goût             (moyenne des notes du profil pour les genres du candidat,
+ *                          ramenée de 0 à 1 : (moyenne - 5) / 4 ; 0,4 si aucun genre connu)
+ *   25 % affinité de genre (60 % meilleur genre, 40 % moyenne des genres)
+ *   25 % affinité de pays  (moyenne des notes du pays, pas son volume ; ramenée vers
+ *                          la moyenne du profil quand le pays a peu de films)
+ *   20 % qualité          (50 % note TMDB, 50 % note Letterboxd ; chacune est une
+ *                          moyenne bayésienne : le nombre de votes la rend fiable)
+ *
+ * Phase B — quand au moins 5 entrées ont un réalisateur :
+ *   25 % goût · 20 % genre · 20 % pays · 15 % réalisateur · 20 % qualité
+ *   (affinité de réalisateur en racine carrée : un seul film aimé compte déjà)
+ *
+ * 2. Conversion en pourcentage : courbe logistique centrée sur 0,52, donc un
+ *    candidat moyen affiche 50 % et le haut de la liste se détache. La courbe
+ *    ne change pas l'ordre, elle rend seulement le nombre lisible.
+ *
+ * Les notes de Letterboxd pèsent déjà dans le goût (genreNote), donc le consensus
+ * des graines ne fait plus partie de la somme. Il sert seulement au texte de
+ * raison et au départage de deux scores égaux.
+ */
+
+export type Affinities = {
+  genres: Map<string, number>;
+  countries: Map<string, number>;
+  /** Affinité de réalisateur, pondérée par la note (même règle que les genres). */
+  directors: Map<string, number>;
+  /** Note moyenne du profil sur 10 pour chaque genre (étoiles x2). */
+  genreNote: Map<string, number>;
+  /** Note moyenne du profil sur 10 pour chaque pays, ramenée vers la moyenne du profil. */
+  countryNote: Map<string, number>;
+  /** Note moyenne de tout le profil sur 10. */
+  profileNote: number;
+  maxGenre: number;
+  maxDirector: number;
+  /** Nombre d'entrées avec un réalisateur : sous 5, on garde les poids de la phase A. */
+  directorCount: number;
+};
+
+export function buildAffinities(entries: EnrichedTitle[]): Affinities {
+  const genres = new Map<string, number>();
+  const countries = new Map<string, number>();
+  const directors = new Map<string, number>();
+  const noteSum = new Map<string, number>();
+  const noteCount = new Map<string, number>();
+  const countryNoteSum = new Map<string, number>();
+  const countryNoteCount = new Map<string, number>();
+  let noteTotal = 0;
+  let noteEntries = 0;
+  let directorCount = 0;
+  for (const entry of entries) {
+    // Les titres les mieux notés pèsent plus lourd dans l'affinité.
+    const weight = entry.rating != null ? Math.max(0.4, entry.rating / 10) : 0.5;
+    if (entry.rating != null) {
+      noteTotal += entry.rating;
+      noteEntries++;
+    }
+    for (const genre of entry.genres) {
+      genres.set(genre, (genres.get(genre) ?? 0) + weight);
+      // Moyenne des notes seulement : un titre sans note ne change pas le goût.
+      if (entry.rating != null) {
+        noteSum.set(genre, (noteSum.get(genre) ?? 0) + entry.rating);
+        noteCount.set(genre, (noteCount.get(genre) ?? 0) + 1);
+      }
+    }
+    if (entry.countryName) {
+      countries.set(entry.countryName, (countries.get(entry.countryName) ?? 0) + weight);
+      if (entry.rating != null) {
+        countryNoteSum.set(entry.countryName, (countryNoteSum.get(entry.countryName) ?? 0) + entry.rating);
+        countryNoteCount.set(entry.countryName, (countryNoteCount.get(entry.countryName) ?? 0) + 1);
+      }
+    }
+    if (entry.director) {
+      directors.set(entry.director, (directors.get(entry.director) ?? 0) + weight);
+      directorCount++;
+    }
+  }
+  const genreNote = new Map<string, number>();
+  for (const [genre, sum] of noteSum) genreNote.set(genre, sum / (noteCount.get(genre) ?? 1));
+
+  // Moyenne par pays, ramenée vers la moyenne du profil quand le pays a peu de films :
+  // un pays vu une seule fois ne devient pas le meilleur pays du profil.
+  const COUNTRY_PRIOR_FILMS = 5;
+  const profileNote = noteEntries ? noteTotal / noteEntries : 7;
+  const countryNote = new Map<string, number>();
+  for (const name of countries.keys()) {
+    const count = countryNoteCount.get(name) ?? 0;
+    const sum = countryNoteSum.get(name) ?? 0;
+    countryNote.set(name, (sum + COUNTRY_PRIOR_FILMS * profileNote) / (count + COUNTRY_PRIOR_FILMS));
+  }
+
+  return {
+    genres,
+    countries,
+    directors,
+    genreNote,
+    countryNote,
+    profileNote,
+    maxGenre: Math.max(1, ...genres.values()),
+    maxDirector: Math.max(1, ...directors.values()),
+    directorCount,
+  };
+}
+
+export type SeedLink = { title: string; rating: number; genres: string[]; countryName: string | null };
+
+export type Candidate = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  genres: string[];
+  countryName: string | null;
+  director?: string | null;
+  voteAverage: number;
+  voteCount: number;
+  /** Note moyenne Letterboxd sur 5, quand la page existe. */
+  letterboxd?: { rating: number; count: number } | null;
+  seeds: SeedLink[];
+  kind?: MediaKind;
+};
+
+export type Scored = Candidate & {
+  score: number;
+  reason: string;
+  common: string;
+  bestSeed: SeedLink | null;
+};
+
+export function formatRating(rating: number, kind: MediaKind): string {
+  // Les films s'affichent en étoiles par demi-pas (8,5/10 -> 4,5★).
+  const n = kind === "film" ? Math.round(rating) / 2 : rating;
+  return n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+}
+
+/**
+ * Affinité de genre : 60 % du meilleur genre, 40 % de la moyenne.
+ * Un troisième genre inconnu ne divise donc plus tout le score.
+ */
+function genreAffinity(genres: string[], affinities: Affinities): number {
+  if (genres.length === 0) return 0.25;
+  const scores = genres.map((g) => Math.min(1, (affinities.genres.get(g) ?? 0) / affinities.maxGenre));
+  const best = Math.max(...scores);
+  if (best === 0) return 0;
+  const mean = scores.reduce((acc, s) => acc + s, 0) / scores.length;
+  return Math.min(1, best * 0.6 + mean * 0.4);
+}
+
+/**
+ * Affinité de pays : moyenne des notes du pays, ramenée de 0 à 1 comme le goût.
+ * Un petit pays très aimé passe donc devant un gros pays moyen.
+ */
+function countryAffinity(countryName: string | null, affinities: Affinities): number {
+  // Titre sans pays : petite valeur neutre, pour ne pas le punir.
+  if (!countryName) return 0.15;
+  const note = affinities.countryNote.get(countryName);
+  // Pays jamais vu dans le profil : neutre, comme un genre inconnu.
+  if (note == null) return 0.4;
+  return Math.min(1, Math.max(0, (note - 5) / 4));
+}
+
+/** Racine carrée : un réalisateur aimé une seule fois pèse déjà. */
+function directorAffinity(director: string | null | undefined, affinities: Affinities): number {
+  if (!director) return 0;
+  return Math.min(1, Math.sqrt((affinities.directors.get(director) ?? 0) / affinities.maxDirector));
+}
+
+/** Nombre de votes du film moyen, et note moyenne TMDB, pour la moyenne bayésienne. */
+const QUALITY_PRIOR_VOTES = 750;
+const QUALITY_PRIOR_NOTE = 6.9;
+/** Même idée pour Letterboxd : note moyenne 3,3/5, poids de 2 000 notes. */
+const LETTERBOXD_PRIOR_COUNT = 2000;
+const LETTERBOXD_PRIOR_NOTE = 3.3;
+
+/** Moyenne bayésienne : la note compte, le nombre de votes la rend fiable. */
+function bayesian(note: number, count: number, priorNote: number, priorCount: number): number {
+  return (count * note + priorCount * priorNote) / (count + priorCount);
+}
+
+/**
+ * Qualité : moitié TMDB, moitié Letterboxd, chacune sur 10 et lissée.
+ * Une note de 9 avec 60 votes ne bat plus une note de 8 avec 50 000 votes.
+ * Sans note Letterboxd, on garde la note TMDB seule.
+ */
+function quality(
+  voteAverage: number,
+  voteCount: number,
+  letterboxd?: { rating: number; count: number } | null,
+): number {
+  const note = Math.min(10, Math.max(0, voteAverage));
+  const tmdb = bayesian(note, Math.max(0, voteCount), QUALITY_PRIOR_NOTE, QUALITY_PRIOR_VOTES);
+  if (!letterboxd || !(letterboxd.count >= 0) || !(letterboxd.rating > 0)) {
+    return Math.min(1, Math.max(0, tmdb / 10));
+  }
+  const lbNote = Math.min(10, Math.max(0, letterboxd.rating * 2));
+  const lb = bayesian(lbNote, Math.max(0, letterboxd.count), LETTERBOXD_PRIOR_NOTE * 2, LETTERBOXD_PRIOR_COUNT);
+  return Math.min(1, Math.max(0, (tmdb * 0.5 + lb * 0.5) / 10));
+}
+
+/** Signal moyen -> 50 %, signal 0,77 -> 86 %, signal 1 -> 97 %. */
+const SCORE_CENTER = 0.52;
+const SCORE_SLOPE = 7.2;
+
+export function toPercent(raw: number): number {
+  const pct = 100 / (1 + Math.exp(-SCORE_SLOPE * (raw - SCORE_CENTER)));
+  return Math.round(Math.min(99, Math.max(1, pct)));
+}
+
+function consensus(seeds: SeedLink[]): number {
+  const weight = seeds.reduce((acc, s) => acc + Math.max(0.4, Math.min(1, s.rating / 10)), 0);
+  return Math.min(1, weight / 2.5);
+}
+
+/**
+ * Goût : moyenne des notes du profil sur les genres du candidat,
+ * ramenée de 0 à 1 (note moyenne 5 -> 0, 9 -> 1).
+ * Aucun genre connu : 0,4 (neutre).
+ */
+export function taste(candidate: Candidate, affinities: Affinities): number {
+  const notes = candidate.genres
+    .map((genre) => affinities.genreNote.get(genre))
+    .filter((note): note is number => note != null);
+  if (notes.length === 0) return 0.4;
+  const mean = notes.reduce((acc, note) => acc + note, 0) / notes.length;
+  return Math.min(1, Math.max(0, (mean - 5) / 4));
+}
+
+export function scoreCandidate(candidate: Candidate, affinities: Affinities): Scored {
+  const t = taste(candidate, affinities);
+  const g = genreAffinity(candidate.genres, affinities);
+  const c = countryAffinity(candidate.countryName, affinities);
+  const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd);
+  // Moins de 5 entrées avec un réalisateur : poids de la phase A, sans réalisateur.
+  const raw =
+    affinities.directorCount >= 5
+      ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * directorAffinity(candidate.director, affinities) + 0.2 * q
+      : 0.3 * t + 0.25 * g + 0.25 * c + 0.2 * q;
+  const score = toPercent(raw);
+
+  const bestSeed = [...candidate.seeds].sort((a, b) => b.rating - a.rating)[0] ?? null;
+  return {
+    ...candidate,
+    score,
+    bestSeed,
+    reason: buildReason(bestSeed, candidate, candidate.kind ?? "film"),
+    common: buildCommon(bestSeed, candidate, affinities),
+  };
+}
+
+/** « Parce que tu as mis 5★ à Portrait de la jeune fille en feu (Drame, Portugal) » */
+export function buildReason(seed: SeedLink | null, candidate: Candidate, kind: MediaKind = "film"): string {
+  if (!seed) return `Sélection proche de tes goûts (${candidate.genres.slice(0, 2).join(", ") || "cinéma"})`;
+  const note = kind === "film" ? `${formatRating(seed.rating, "film")}★` : `${formatRating(seed.rating, "tv")}/10`;
+  const where = [seed.genres[0], seed.countryName].filter(Boolean).join(", ");
+  return `Parce que tu as mis ${note} à ${seed.title}${where ? ` (${where})` : ""}`;
+}
+
+export const COMMON_PHRASES: Record<string, string> = {
+  Drame: "Le même goût des récits intimes qui prennent leur temps.",
+  Horreur: "Une tension qui monte sans effets gratuits.",
+  Thriller: "Le même plaisir d'un suspense qui ne lâche pas.",
+  "Science-fiction": "Une science-fiction à idées, pas seulement à effets.",
+  Comédie: "L'humour comme manière de dire le réel.",
+  Animation: "Une animation qui prend ses images au sérieux.",
+  Documentaire: "Le réel filmé avec un vrai point de vue.",
+  Romance: "Des histoires d'amour qui résistent au cliché.",
+  Crime: "Le crime comme radiographie d'une société.",
+  Mystère: "Un mystère qui se regarde autant qu'il se résout.",
+  Guerre: "La guerre vue à hauteur d'humain.",
+  Western: "Un genre classique, revisité avec ses propres codes.",
+  Fantastique: "Le fantastique comme langage du réel.",
+  Histoire: "Une période racontée par ceux qui la vivent.",
+  Famille: "Un film qui parle à tous les âges.",
+  Musique: "La musique au centre, jamais décorative.",
+  Aventure: "Le goût du large et des trajectoires imprévues.",
+  Action: "Une mise en scène qui fait corps avec l'action.",
+};
+
+export function buildCommon(seed: SeedLink | null, candidate: Candidate, affinities: Affinities): string {
+  if (!seed) return "Un titre qui revient souvent dans des listes proches de tes goûts.";
+  const shared = candidate.genres.find((g) => seed.genres.includes(g) && affinities.genres.has(g));
+  const phrase = shared ? COMMON_PHRASES[shared] : undefined;
+  const country =
+    seed.countryName && candidate.countryName && seed.countryName === candidate.countryName
+      ? ` Même ancrage : ${candidate.countryName}.`
+      : "";
+  if (phrase) return phrase + country;
+  if (candidate.genres.length) return `Proche de ${seed.title} : ${candidate.genres.slice(0, 2).join(" et ")}.`;
+  return `Proche de ${seed.title}.`;
+}
+
+export function rankCandidates(
+  candidates: Candidate[],
+  entries: EnrichedTitle[],
+  opts: { watched: Set<number>; watchlist: Set<number>; includeWatchlist?: boolean; minVotes?: number },
+): Scored[] {
+  const affinities = buildAffinities(entries);
+  const minVotes = opts.minVotes ?? 20;
+  return candidates
+    .filter((c) => !opts.watched.has(c.tmdbId))
+    .filter((c) => opts.includeWatchlist || !opts.watchlist.has(c.tmdbId))
+    .filter((c) => c.voteCount >= minVotes)
+    .map((c) => scoreCandidate(c, affinities))
+    // Le consensus ne classe plus, mais départage deux scores égaux.
+    .sort((a, b) => b.score - a.score || consensus(b.seeds) - consensus(a.seeds));
+}
+
+/* ----------------- Fragment de refus / notes du profil ----------------- */
+
+export type Stats = {
+  count: number;
+  rated: number;
+  average: number | null;
+  favorites: number;
+  genres: { name: string; count: number }[];
+  countries: { name: string; count: number }[];
+  decades: { name: string; count: number }[];
+};
+
+export function computeStats(entries: EnrichedTitle[]): Stats {
+  const rated = entries.filter((e) => e.rating != null);
+  const genres = new Map<string, number>();
+  const countries = new Map<string, number>();
+  const decades = new Map<string, number>();
+  for (const e of entries) {
+    for (const g of e.genres) genres.set(g, (genres.get(g) ?? 0) + 1);
+    if (e.countryName) countries.set(e.countryName, (countries.get(e.countryName) ?? 0) + 1);
+    if (e.year) {
+      const decade = `${Math.floor(e.year / 10) * 10}s`;
+      decades.set(decade, (decades.get(decade) ?? 0) + 1);
+    }
+  }
+  const sort = (m: Map<string, number>) =>
+    [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([name, count]) => ({ name, count }));
+
+  return {
+    count: entries.length,
+    rated: rated.length,
+    average: rated.length ? rated.reduce((a, e) => a + (e.rating ?? 0), 0) / rated.length : null,
+    favorites: rated.filter((e) => (e.rating ?? 0) >= 9).length,
+    genres: sort(genres).slice(0, 8),
+    countries: sort(countries).slice(0, 8),
+    decades: sort(decades).slice(0, 6),
+  };
+}
