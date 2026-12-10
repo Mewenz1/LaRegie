@@ -84,6 +84,32 @@ Points à connaître :
   `prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script`.
   Après une modification de `schema.prisma`, régénère ce fichier et applique-le.
 
+### Environnement de développement (`laregie-dev`)
+
+`wrangler.jsonc` décrit deux environnements :
+
+| Environnement | Worker | Base D1 | Déploiement |
+| --- | --- | --- | --- |
+| top-level | `laregie` | `laregie-db` | `bun run cf:deploy` |
+| `env.dev` | `laregie-dev` | `laregie-db-dev` | `bun run cf:deploy:dev` |
+
+Les bindings (D1, service de référence, images) ne sont pas hérités : les deux blocs
+les déclarent séparément. Les secrets aussi se posent par environnement.
+
+```bash
+bunx wrangler d1 create laregie-db-dev   # copie le database_id dans env.dev
+bun run db:d1:dev                        # migrations sur la base de dev
+bunx wrangler secret put TMDB_API_KEY --env dev
+bunx wrangler secret put CONTACT_EMAIL --env dev
+bun run cf:deploy:dev                    # https://laregie-dev.<sous-domaine>.workers.dev
+```
+
+Pour un vrai domaine en production, ajoute dans le bloc top-level :
+
+```jsonc
+"routes": [{ "pattern": "tondomaine.fr", "custom_domain": true }]
+```
+
 ## Fonctionnement
 
 - `lib/letterboxd.ts` : collecte des pages publiques. Sélecteurs centralisés dans `SELECTORS`,
