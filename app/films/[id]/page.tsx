@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NoProfile } from "@/components/empty-state";
+import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
 import { analyzeFilm, formatNote10 } from "@/lib/film-analysis";
 import { loadProfile } from "@/lib/results";
@@ -115,34 +116,10 @@ export default async function FilmPage({ params }: PageProps) {
             <h2 id="images" className="label text-faint">
               Images
             </h2>
-            <p className="mt-1 text-[11px] text-faint">Photos du film et affiches, fournies par TMDB.</p>
-            {images.backdrops.length > 0 ? (
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                {images.backdrops.map((src, i) => (
-                  <li key={src} className="overflow-hidden rounded-card border border-line bg-raised">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={src}
-                      alt={`Photo ${i + 1} de ${entry.title}`}
-                      loading="lazy"
-                      className="aspect-video w-full object-cover"
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm text-muted">Aucune photo disponible.</p>
-            )}
-            {images.posters.length > 0 && (
-              <div className="scroll-x mt-4" aria-label="Affiches">
-                {images.posters.map((src, i) => (
-                  <span key={src} className="w-24 shrink-0 overflow-hidden rounded-card border border-line bg-raised">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt={`Affiche ${i + 1} de ${entry.title}`} loading="lazy" className="aspect-[2/3] w-full object-cover" />
-                  </span>
-                ))}
-              </div>
-            )}
+            <p className="mt-1 text-[11px] text-faint">
+              Photos du film et affiches, fournies par TMDB. Clique sur une image pour la voir en grand, ou sur le bouton pour la télécharger.
+            </p>
+            <ImageGallery title={entry.title} backdrops={images.backdrops} posters={images.posters} />
           </section>
         </div>
 
