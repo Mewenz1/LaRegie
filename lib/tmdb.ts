@@ -466,6 +466,29 @@ export async function discoverByCountries(kind: MediaKind, isos: string[], pages
   return [...out.values()];
 }
 
+/** Photos et affiches d'un titre, pour la fiche détail. */
+export type TitleImages = { backdrops: string[]; posters: string[] };
+
+type ImageEntry = { file_path?: string | null; width?: number; height?: number };
+
+export async function titleImages(kind: MediaKind, id: number): Promise<TitleImages> {
+  const path = kind === "film" ? `/movie/${id}/images` : `/tv/${id}/images`;
+  const data = await tmdbGet<{ backdrops?: ImageEntry[]; posters?: ImageEntry[] }>(
+    path,
+    { include_image_language: "fr,en,null" },
+    1000 * 60 * 60 * 24 * 7,
+  );
+  const backdrops = (data.backdrops ?? [])
+    .filter((b) => b.file_path && (b.width ?? 0) >= 1000 && (b.width ?? 0) > (b.height ?? 0) * 1.4)
+    .slice(0, 8)
+    .map((b) => `${IMG}/w780${b.file_path}`);
+  const posters = (data.posters ?? [])
+    .filter((p) => p.file_path)
+    .slice(0, 6)
+    .map((p) => `${IMG}/w342${p.file_path}`);
+  return { backdrops, posters };
+}
+
 export async function watchProvidersFr(kind: MediaKind, id: number) {
   return tmdbGet<import("./providers").RawProviders>(
     kind === "film" ? `/movie/${id}/watch/providers` : `/tv/${id}/watch/providers`,

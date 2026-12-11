@@ -30,6 +30,7 @@ export function SiteHeader() {
   const pathname = usePathname() ?? "";
   const isSeries = pathname.startsWith("/series");
   const isFilms = pathname.startsWith("/films");
+  const isWatched = pathname.startsWith("/vus");
 
   const tab = (active: boolean) =>
     `relative inline-flex h-16 items-center px-3 text-sm transition-colors duration-200 sm:px-4 ${
@@ -52,6 +53,10 @@ export function SiteHeader() {
           <Link href="/films" className={tab(isFilms)} aria-current={isFilms ? "page" : undefined}>
             Films
             {isFilms && <span aria-hidden="true" className="tab-underline" />}
+          </Link>
+          <Link href="/vus" className={tab(isWatched)} aria-current={isWatched ? "page" : undefined}>
+            Vus
+            {isWatched && <span aria-hidden="true" className="tab-underline" />}
           </Link>
           <Link href="/series" className={tab(isSeries)} aria-current={isSeries ? "page" : undefined}>
             Séries
