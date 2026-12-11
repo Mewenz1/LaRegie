@@ -88,7 +88,10 @@ export async function analyzeUser(
 }
 
 /** Import TV Time (CSV ou ZIP) — pas de collecte réseau, mêmes structures ensuite. */
-export async function importTvTime(fileName: string, bytes: Uint8Array): Promise<{ profileId: string }> {
+export async function importTvTime(
+  fileName: string,
+  bytes: Uint8Array,
+): Promise<{ profileId: string; titles: number }> {
   const titles = parseTvTimeFile(fileName, bytes);
   if (!titles.length) {
     throw new AnalyzeError(
@@ -98,7 +101,7 @@ export async function importTvTime(fileName: string, bytes: Uint8Array): Promise
   await assertTmdb();
   const username = fileName.replace(/\.(zip|csv)$/i, "").slice(0, 60) || "Import TV Time";
   const existing = await getStoredProfile("tv", "tvtime", username);
-  return saveAndRecommend(
+  const saved = await saveAndRecommend(
     "tv",
     "tvtime",
     username,
@@ -113,20 +116,27 @@ export async function importTvTime(fileName: string, bytes: Uint8Array): Promise
     [],
     existing?.id,
   );
+  return { ...saved, titles: titles.length };
 }
 
 /** Import de l'export Letterboxd (CSV ou ZIP) — tout l'historique, notes incluses. */
-export async function importLetterboxd(fileName: string, bytes: Uint8Array): Promise<{ profileId: string }> {
+export async function importLetterboxd(
+  fileName: string,
+  bytes: Uint8Array,
+): Promise<{ profileId: string; titles: number; warning?: string }> {
   const parsed = parseLetterboxdFile(fileName, bytes);
   if (!parsed.titles.length) {
+    const seen = parsed.files.length
+      ? `Fichiers CSV lus : ${parsed.files.join(", ")}.`
+      : "Aucun fichier CSV trouvé dans ce ZIP.";
     throw new AnalyzeError(
-      "Aucun film reconnu dans ce fichier. Utilise l'export Letterboxd (watched.csv, ratings.csv, reviews.csv) en CSV ou ZIP.",
+      `${seen} Il faut le watched.csv de l'export Letterboxd (Settings, Import & Export).`,
     );
   }
   await assertTmdb();
   const username = fileName.replace(/\.(zip|csv)$/i, "").slice(0, 60) || "Import Letterboxd";
   const existing = await getStoredProfile("film", "letterboxd-csv", username);
-  return saveAndRecommend(
+  const saved = await saveAndRecommend(
     "film",
     "letterboxd-csv",
     username,
@@ -141,6 +151,7 @@ export async function importLetterboxd(fileName: string, bytes: Uint8Array): Pro
     [],
     existing?.id,
   );
+  return { ...saved, titles: parsed.titles.length };
 }
 
 /** Démo : écrit les profils et suggestions sans aucun appel réseau. */

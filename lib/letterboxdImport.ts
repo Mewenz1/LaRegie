@@ -47,23 +47,36 @@ export type LetterboxdImport = {
   titles: RawTitle[];
   /** true si watched.csv (le fichier qui contient tout) a été lu. */
   complete: boolean;
+  /** Noms des CSV trouvés dans le fichier, pour un message d'erreur utile. */
+  files: string[];
 };
 
 export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): LetterboxdImport {
   const files = new Map<string, string>();
+  const found: string[] = [];
   const lower = fileName.toLowerCase();
 
   if (lower.endsWith(".zip")) {
-    const unzipped = unzipSync(bytes);
+    let unzipped: Record<string, Uint8Array>;
+    try {
+      unzipped = unzipSync(bytes);
+    } catch {
+      throw new Error(
+        "Ce fichier ZIP ne peut pas être lu. Réexporte-le depuis Letterboxd (Settings, Import & Export), puis réessaie avec le ZIP d'origine.",
+      );
+    }
     for (const [name, content] of Object.entries(unzipped)) {
       const base = name.split("/").pop()?.toLowerCase() ?? "";
       if (!base.endsWith(".csv")) continue;
+      found.push(base);
       if (!WATCHED_FILES.has(base) && !NOTE_FILES.has(base)) continue;
       files.set(base, new TextDecoder("utf-8").decode(content));
     }
   } else {
     const base = lower.split(/[\\/]/).pop() ?? "import.csv";
-    files.set(base.endsWith(".csv") ? base : "watched.csv", new TextDecoder("utf-8").decode(bytes));
+    const name = base.endsWith(".csv") ? base : "watched.csv";
+    found.push(name);
+    files.set(name, new TextDecoder("utf-8").decode(bytes));
   }
 
   const byKey = new Map<string, RawTitle>();
@@ -98,5 +111,5 @@ export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): Letter
 
   if (lower.endsWith(".zip") && !files.has("watched.csv")) complete = false;
 
-  return { titles: [...byKey.values()], complete };
+  return { titles: [...byKey.values()], complete, files: found };
 }

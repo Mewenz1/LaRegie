@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Status = { state: "idle" | "loading" | "error" | "success"; message?: string };
 
@@ -16,6 +17,44 @@ async function postJson(url: string, body: unknown) {
   return json;
 }
 
+function ImportStatus({
+  status,
+  seconds,
+  href,
+  link,
+}: {
+  status: Status;
+  seconds: number;
+  href: string;
+  link: string;
+}) {
+  if (status.state === "loading") {
+    return (
+      <p className="text-xs text-muted" role="status">
+        Import en cours… {seconds} s. Un gros export peut prendre 1 à 2 min. Garde cet onglet ouvert.
+      </p>
+    );
+  }
+  if (status.state === "success") {
+    return (
+      <p className="text-xs text-accent" role="status">
+        {status.message}{" "}
+        <Link href={href} className="underline underline-offset-2">
+          {link} →
+        </Link>
+      </p>
+    );
+  }
+  if (status.state === "error") {
+    return (
+      <p className="text-xs text-accent-2" role="alert">
+        {status.message}
+      </p>
+    );
+  }
+  return null;
+}
+
 export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolean }) {
   const router = useRouter();
   const [letterboxd, setLetterboxd] = useState("");
@@ -28,6 +67,18 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
   const letterboxdFileRef = useRef<HTMLInputElement>(null);
   const [showImport, setShowImport] = useState(false);
   const [showLetterboxdImport, setShowLetterboxdImport] = useState(false);
+  const [importSeconds, setImportSeconds] = useState(0);
+
+  const importing =
+    importStatus.state === "loading" || letterboxdImportStatus.state === "loading";
+
+  useEffect(() => {
+    if (!importing) return;
+    const started = Date.now();
+    setImportSeconds(0);
+    const id = setInterval(() => setImportSeconds(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [importing]);
 
   async function onAnalyze(e: React.FormEvent) {
     e.preventDefault();
@@ -67,48 +118,54 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
     }
   }
 
-  async function onImport(e: React.FormEvent) {
+  async function runImport(kind: "letterboxd" | "tvtime", file: File) {
+    const isFilm = kind === "letterboxd";
+    const set = isFilm ? setLetterboxdImportStatus : setImportStatus;
+    const endpoint = isFilm ? "/api/import-letterboxd" : "/api/import-tvtime";
+    const noun = isFilm ? "films" : "séries";
+    set({ state: "loading", message: "Envoi du fichier…" });
+    const data = new FormData();
+    data.append("file", file);
+    try {
+      const res = await fetch(endpoint, { method: "POST", body: data });
+      const json = (await res.json().catch(() => ({}))) as { error?: string; titles?: number };
+      if (!res.ok) {
+        throw new Error(json.error || `Import impossible (code ${res.status}). Réessaie.`);
+      }
+      set({
+        state: "success",
+        message: `Import terminé : ${json.titles ?? 0} ${noun} reconnus, recommandations prêtes.`,
+      });
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof TypeError
+          ? "Connexion perdue pendant l'import. Réessaie."
+          : err instanceof Error
+            ? err.message
+            : "Import impossible.";
+      set({ state: "error", message });
+    }
+  }
+
+  function onImport(e: React.FormEvent) {
     e.preventDefault();
     const file = fileRef.current?.files?.[0];
     if (!file) {
       setImportStatus({ state: "error", message: "Choisis un fichier CSV ou ZIP TV Time." });
       return;
     }
-    setImportStatus({ state: "loading", message: "Import du fichier TV Time…" });
-    const data = new FormData();
-    data.append("file", file);
-    try {
-      const res = await fetch("/api/import-tvtime", { method: "POST", body: data });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(json.error || "Import impossible.");
-      setImportStatus({ state: "success", message: "Import terminé." });
-      router.push("/series");
-      router.refresh();
-    } catch (err) {
-      setImportStatus({ state: "error", message: err instanceof Error ? err.message : "Import impossible." });
-    }
+    void runImport("tvtime", file);
   }
 
-  async function onImportLetterboxd(e: React.FormEvent) {
+  function onImportLetterboxd(e: React.FormEvent) {
     e.preventDefault();
     const file = letterboxdFileRef.current?.files?.[0];
     if (!file) {
       setLetterboxdImportStatus({ state: "error", message: "Choisis un fichier CSV ou ZIP Letterboxd." });
       return;
     }
-    setLetterboxdImportStatus({ state: "loading", message: "Lecture de l'export Letterboxd…" });
-    const data = new FormData();
-    data.append("file", file);
-    try {
-      const res = await fetch("/api/import-letterboxd", { method: "POST", body: data });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(json.error || "Import impossible.");
-      setLetterboxdImportStatus({ state: "success", message: "Import terminé." });
-      router.push("/films");
-      router.refresh();
-    } catch (err) {
-      setLetterboxdImportStatus({ state: "error", message: err instanceof Error ? err.message : "Import impossible." });
-    }
+    void runImport("letterboxd", file);
   }
 
   const busy =
@@ -227,6 +284,10 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
               name="file"
               type="file"
               accept=".csv,.zip,text/csv,application/zip"
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                if (file) void runImport("letterboxd", file);
+              }}
               className="block w-full text-xs text-muted file:mr-3 file:rounded-full file:border-0 file:bg-raised file:px-3 file:py-1.5 file:text-xs file:text-fg"
             />
             <button
@@ -236,11 +297,12 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
             >
               {letterboxdImportStatus.state === "loading" ? "Import…" : "Importer"}
             </button>
-            {letterboxdImportStatus.state === "error" && (
-              <p className="text-xs text-accent-2" role="alert">
-                {letterboxdImportStatus.message}
-              </p>
-            )}
+            <ImportStatus
+              status={letterboxdImportStatus}
+              seconds={importSeconds}
+              href="/films"
+              link="Voir mes films"
+            />
           </form>
         )}
 
@@ -263,6 +325,10 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
               name="file"
               type="file"
               accept=".csv,.zip,text/csv,application/zip"
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0];
+                if (file) void runImport("tvtime", file);
+              }}
               className="block w-full text-xs text-muted file:mr-3 file:rounded-full file:border-0 file:bg-raised file:px-3 file:py-1.5 file:text-xs file:text-fg"
             />
             <button
@@ -272,11 +338,7 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
             >
               {importStatus.state === "loading" ? "Import…" : "Importer"}
             </button>
-            {importStatus.state === "error" && (
-              <p className="text-xs text-accent-2" role="alert">
-                {importStatus.message}
-              </p>
-            )}
+            <ImportStatus status={importStatus} seconds={importSeconds} href="/series" link="Voir mes séries" />
           </form>
         )}
       </div>

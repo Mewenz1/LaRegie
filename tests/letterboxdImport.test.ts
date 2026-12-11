@@ -40,6 +40,7 @@ describe("import Letterboxd CSV/ZIP", () => {
     const result = parseLetterboxdFile("export.zip", zip);
     expect(result.complete).toBe(false);
     expect(result.titles.length).toBe(2);
+    expect(result.files).toContain("ratings.csv");
   });
 
   test("un watched.csv seul est complet", () => {
