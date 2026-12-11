@@ -157,6 +157,8 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
   const serializd = isDemo ? null : `https://serializd.com/show/${item.tmdbId}`;
   const seriesGraph = isDemo ? null : `https://seriesgraph.com/show/${item.tmdbId}`;
   const tmdb = item.tmdbLink ?? `https://www.themoviedb.org/search?query=${encodeURIComponent(item.title)}`;
+  // JustWatch construit ses adresses avec les titres français : on ouvre sa recherche.
+  const justWatch = `https://www.justwatch.com/fr/recherche?q=${encodeURIComponent(item.title)}`;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="detail-titre">
@@ -269,6 +271,14 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
               className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
             >
               Voir sur TMDB
+            </a>
+            <a
+              href={justWatch}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+            >
+              Où le voir
             </a>
             {item.mediaKind === "film" ? (
               <a
