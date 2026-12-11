@@ -81,6 +81,7 @@ export async function ResultsPage({
           : profile.source === "letterboxd-csv"
             ? "Analyse basée sur ton export CSV Letterboxd."
             : "Analyse basée sur ton export TV Time.";
+  const isImport = profile.source === "letterboxd-csv" || profile.source === "tvtime";
   const analysed = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
     day: "numeric",
     month: "long",
@@ -100,10 +101,10 @@ export async function ResultsPage({
           </h1>
           {profile.bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>}
           <p className="mt-3 text-[11px] leading-relaxed text-faint">
-            {sourceNotice} Analysé le {analysed}.
+            {isImport ? "" : `${sourceNotice} `}Analysé le {analysed}.
           </p>
           {profile.lastError && (
-            <p className="mt-3 max-w-xl rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-[11px] leading-relaxed text-accent-2">
+            <p className="mt-3 max-w-xl rounded-card border border-line bg-inset px-3 py-2 text-[11px] leading-relaxed text-muted">
               {profile.lastError}
             </p>
           )}
@@ -124,7 +125,7 @@ export async function ResultsPage({
       </header>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <ProfilePanel profile={profile} stats={stats} kind={kind} compactExtras />
           <PlatformControls options={options} prefs={prefs} watchlistCount={profile.watchlist.length} />
         </div>

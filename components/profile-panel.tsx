@@ -56,6 +56,18 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
           : profile.source === "letterboxd-csv"
             ? "Import Letterboxd"
             : "Démo";
+  // Un import n'a pas de compte : on montre la date du fichier, pas son identifiant.
+  const isImport = profile.source === "letterboxd-csv" || profile.source === "tvtime";
+  const importedOn = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const subtitle = isImport ? `Importé le ${importedOn}` : `@${profile.username} · ${sourceLabel}`;
+  // Import : la source donne une lettre lisible (« L », « T ») au lieu du « I » de « Import ».
+  const initial = isImport
+    ? (profile.source === "tvtime" ? "T" : "L")
+    : (profile.displayName ?? profile.username).slice(0, 1).toUpperCase();
 
   return (
     <aside className="space-y-4" aria-label="Profil de goûts">
@@ -68,18 +80,16 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
               alt={`Avatar de ${profile.displayName ?? profile.username}`}
               width={52}
               height={52}
-              className="h-13 w-13 rounded-full object-cover ring-1 ring-line"
+              className="h-13 w-13 shrink-0 rounded-full object-cover ring-1 ring-line"
             />
           ) : (
-            <span className="grid h-13 w-13 place-items-center rounded-full border border-line bg-raised font-display text-xl text-accent">
-              {(profile.displayName ?? profile.username).slice(0, 1).toUpperCase()}
+            <span className="grid h-13 w-13 shrink-0 place-items-center rounded-full border border-line bg-raised font-display text-xl text-accent">
+              {initial}
             </span>
           )}
           <div className="min-w-0">
             <p className="truncate font-display text-xl uppercase leading-tight">{profile.displayName ?? `@${profile.username}`}</p>
-            <p className="mt-0.5 truncate text-xs text-faint">
-              @{profile.username} · {sourceLabel}
-            </p>
+            <p className="mt-0.5 truncate text-xs text-faint">{subtitle}</p>
           </div>
         </div>
 
