@@ -4,23 +4,42 @@ import { FetchError } from "./fetchPage";
 
 /**
  * Collecteur Serializd — API JSON non officielle, profil public, sans authentification.
- * Endpoints : /api/user/{user}/information, /watchedpage_v2/{n},
- * /reviewspage_v3/?sort_by=date_added_desc&include_ratings=true
- * Isolé ici : cette API peut casser à tout moment.
+ * L'API vit sur serializd.onrender.com : serializd.com est protégé par un challenge
+ * Cloudflare qui refuse les clients non-navigateur. L'en-tête x-requested-with est
+ * exigé par l'API. Isolé ici : cette API peut casser à tout moment.
  */
 
-const BASE = "https://serializd.com";
+const BASE = "https://serializd.onrender.com/api";
 const MAX_PAGES = 100;
+/** L'API JSON accepte un rythme plus rapide que le HTML de Letterboxd. */
+const GAP_MS = 300;
+const HEADERS = {
+  "x-requested-with": "serializd_vercel",
+  Accept: "application/json, text/plain, */*",
+  Referer: "https://www.serializd.com/",
+};
 
 type Json = unknown;
+type Obj = Record<string, unknown>;
 
-function walk(node: Json, visit: (obj: Record<string, unknown>) => void) {
+function isObj(v: unknown): v is Obj {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+
+/** Les réponses de l'API sont soit un tableau, soit { items: [...] }. */
+function itemsOf(json: Json): unknown[] | null {
+  if (Array.isArray(json)) return json;
+  if (isObj(json) && Array.isArray(json.items)) return json.items;
+  return null;
+}
+
+function walk(node: Json, visit: (obj: Obj) => void) {
   if (!node || typeof node !== "object") return;
   if (Array.isArray(node)) {
     for (const item of node) walk(item, visit);
     return;
   }
-  const obj = node as Record<string, unknown>;
+  const obj = node as Obj;
   visit(obj);
   for (const value of Object.values(obj)) walk(value, visit);
 }
@@ -31,54 +50,98 @@ function asNumber(v: unknown): number | null {
   return null;
 }
 
-function showOf(obj: Record<string, unknown>): Record<string, unknown> | null {
-  for (const key of ["show", "tvShow", "series", "showInfo"]) {
-    const v = obj[key];
-    if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
+function yearOf(v: unknown): number | null {
+  if (typeof v !== "string") return null;
+  const year = Number(v.slice(0, 4));
+  return Number.isFinite(year) && year > 1900 ? year : null;
+}
+
+function tmdbImage(path: unknown): string | null {
+  return typeof path === "string" && path ? `https://image.tmdb.org/t/p/w500${path}` : null;
+}
+
+function posterFromSeasons(seasons: unknown): string | null {
+  if (!Array.isArray(seasons)) return null;
+  for (const season of seasons) {
+    if (!isObj(season)) continue;
+    const poster = tmdbImage(season.posterPath);
+    if (poster) return poster;
   }
   return null;
+}
+
+function showOf(obj: Obj): Obj | null {
+  for (const key of ["show", "tvShow", "series", "showInfo"]) {
+    const v = obj[key];
+    if (isObj(v)) return v;
+  }
+  return null;
+}
+
+/** Lit une série, en forme plate (API actuelle) ou imbriquée (ancienne forme). */
+function readShow(obj: Obj): { id: number; name: string; year: number | null; poster: string | null } | null {
+  const flatId = asNumber(obj.showId);
+  const flatName = typeof obj.showName === "string" ? obj.showName : null;
+  if (flatId != null && flatName) {
+    return {
+      id: flatId,
+      name: flatName,
+      year: yearOf(obj.showPremiereDate) ?? yearOf(obj.premiereDate),
+      poster: posterFromSeasons(obj.showSeasons),
+    };
+  }
+
+  const show = showOf(obj);
+  if (!show) return null;
+  const name = typeof show.name === "string" ? show.name : typeof show.title === "string" ? show.title : null;
+  if (!name) return null;
+  const id = asNumber(show.id) ?? asNumber(obj.showId) ?? name.length;
+  return {
+    id,
+    name,
+    year: yearOf(show.firstAirDate) ?? yearOf(show.first_air_date) ?? yearOf(show.premiereDate),
+    poster: tmdbImage(show.posterPath) ?? tmdbImage(show.poster_path),
+  };
 }
 
 /** Normalise la réponse reviews (notes de séries incluses). Exporté pour tests. */
 export function parseSerializdReviews(json: Json): Map<number, RawTitle> {
   const out = new Map<number, RawTitle>();
-  walk(json, (obj) => {
-    const show = showOf(obj);
+  const visit = (obj: Obj) => {
+    const show = readShow(obj);
     if (!show) return;
     const rating = asNumber(obj.rating) ?? asNumber(obj.score) ?? asNumber(obj.reviewRating);
     if (rating == null) return;
-    const name = typeof show.name === "string" ? show.name : typeof show.title === "string" ? show.title : null;
-    if (!name) return;
-    const id = asNumber(show.id) ?? asNumber(obj.showId) ?? name.length;
-    const year = asNumber(String(show.firstAirDate ?? "").slice(0, 4));
-    const poster =
-      typeof show.posterPath === "string"
-        ? `https://image.tmdb.org/t/p/w500${show.posterPath}`
-        : typeof show.poster_path === "string"
-          ? `https://image.tmdb.org/t/p/w500${show.poster_path}`
-          : null;
-    const prev = out.get(id);
-    // Une note sur 10 ; si Serializd renvoie 5 étoiles, on convertit.
-    const onTen = rating <= 5 ? rating * 2 : rating;
-    if (!prev || (prev.rating ?? 0) < onTen) {
-      out.set(id, { title: name, year: year || null, rating: onTen, sourceId: String(id), poster });
+    const prev = out.get(show.id);
+    // Serializd note les séries sur 10.
+    if (!prev || (prev.rating ?? 0) < rating) {
+      out.set(show.id, { title: show.name, year: show.year, rating, sourceId: String(show.id), poster: show.poster });
     }
-  });
+  };
+
+  const items = itemsOf(json);
+  if (items) {
+    for (const item of items) if (isObj(item)) visit(item);
+    return out;
+  }
+  walk(json, visit);
   return out;
 }
 
 export function parseSerializdWatched(json: Json): Map<number, RawTitle> {
   const out = new Map<number, RawTitle>();
-  walk(json, (obj) => {
-    const show = showOf(obj);
-    if (!show) return;
-    const name = typeof show.name === "string" ? show.name : null;
-    if (!name) return;
-    const id = asNumber(show.id) ?? name.length;
-    if (out.has(id)) return;
-    const year = asNumber(String(show.firstAirDate ?? show.first_air_date ?? "").slice(0, 4));
-    out.set(id, { title: name, year: year || null, rating: null, sourceId: String(id) });
-  });
+  const visit = (obj: Obj) => {
+    const show = readShow(obj);
+    if (!show || out.has(show.id)) return;
+    out.set(show.id, { title: show.name, year: show.year, rating: null, sourceId: String(show.id), poster: show.poster });
+  };
+
+  const items = itemsOf(json);
+  if (items) {
+    for (const item of items) if (isObj(item)) visit(item);
+    return out;
+  }
+  walk(json, visit);
   return out;
 }
 
@@ -88,46 +151,75 @@ export async function fetchSerializdProfile(username: string): Promise<ScrapedPr
     throw new FetchError("notfound", "Nom d'utilisateur Serializd invalide.");
   }
 
-  const info = await politeFetchJson<Record<string, unknown>>(`${BASE}/api/user/${user}/information`).catch((err: unknown) => {
+  const info = await politeFetchJson<Obj>(`${BASE}/user/${encodeURIComponent(user)}/information`, {
+    headers: HEADERS,
+    minGapMs: GAP_MS,
+  }).catch((err: unknown) => {
     if (err instanceof FetchError && err.kind === "notfound") {
       throw new FetchError("notfound", "Ce profil Serializd n'existe pas.");
     }
     throw err;
   });
 
-  const displayName = String(info.displayName ?? info.display_name ?? info.username ?? user);
-  const avatar = info.avatarPath ?? info.avatar ?? null;
-  const avatarUrl =
-    typeof avatar === "string" ? (avatar.startsWith("http") ? avatar : `https://media.serializd.com/${avatar.replace(/^\//, "")}`) : null;
+  if (info.isPrivate === true) {
+    throw new FetchError("private", "Ce profil Serializd est privé.");
+  }
 
+  const displayName = typeof info.username === "string" ? info.username : user;
+  const avatar = info.imagePath ?? info.avatarPath ?? null;
+  const avatarUrl =
+    typeof avatar === "string" && avatar
+      ? avatar.startsWith("http")
+        ? avatar
+        : `https://media.serializd.com/${avatar.replace(/^\//, "")}`
+      : null;
+
+  // Notes : pagination par curseur (nextCursor), 24 titres par page.
   const rated = new Map<number, RawTitle>();
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const json = await politeFetchJson<Json>(
-      `${BASE}/api/user/${user}/reviewspage_v3/?page=${page}&sort_by=date_added_desc&include_ratings=true`,
-    ).catch(() => null);
+  let cursor: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const params = new URLSearchParams({ sort_by: "date_added_desc", include_ratings: "true" });
+    if (cursor) params.set("cursor", cursor);
+    const json = await politeFetchJson<Json>(`${BASE}/user/${encodeURIComponent(user)}/reviewspage_v3?${params}`, {
+      headers: HEADERS,
+      minGapMs: GAP_MS,
+    }).catch(() => null);
     if (!json) break;
-    const before = rated.size;
+    const items = itemsOf(json);
+    if (!items || items.length === 0) break;
     for (const [id, t] of parseSerializdReviews(json)) {
       const prev = rated.get(id);
       if (!prev || (prev.rating ?? 0) < (t.rating ?? 0)) rated.set(id, t);
     }
-    if (rated.size === before && page > 1) break;
-    if (!JSON.stringify(json).includes('"reviews"')) break;
+    const next = isObj(json) && typeof json.nextCursor === "string" ? json.nextCursor : null;
+    if (!next || next === cursor) break;
+    cursor = next;
   }
 
+  // Historique complet : pagination par numéro, totalPages fourni.
   const watched = new Map<number, RawTitle>();
   let complete = false;
-  for (let page = 1; page <= MAX_PAGES; page++) {
+  let totalPages = 1;
+  for (let page = 1; page <= Math.min(MAX_PAGES, totalPages); page++) {
     let json: Json;
     try {
-      json = await politeFetchJson<Json>(`${BASE}/api/user/${user}/watchedpage_v2/${page}`);
+      json = await politeFetchJson<Json>(`${BASE}/user/${encodeURIComponent(user)}/watchedpage_v2/${page}?sort_by=date_added_desc`, {
+        headers: HEADERS,
+        minGapMs: GAP_MS,
+      });
     } catch {
       // Une page qui manque rend l'historique partiel : on ne suggère rien.
       break;
     }
-    const before = watched.size;
+    const items = itemsOf(json);
+    if (!items || items.length === 0) {
+      complete = true;
+      break;
+    }
     for (const [id, t] of parseSerializdWatched(json)) watched.set(id, t);
-    if (watched.size === before) {
+    const pages = isObj(json) ? asNumber(json.totalPages) : null;
+    if (pages != null && pages > 0) totalPages = pages;
+    if (page >= totalPages) {
       complete = true;
       break;
     }
@@ -144,7 +236,7 @@ export async function fetchSerializdProfile(username: string): Promise<ScrapedPr
     displayName,
     avatarUrl,
     bio: typeof info.bio === "string" ? info.bio : null,
-    filmsCount: merged.size || null,
+    filmsCount: asNumber(info.showWatchedCount) ?? (merged.size || null),
     titles: [...merged.values()],
     historyComplete: complete,
   };

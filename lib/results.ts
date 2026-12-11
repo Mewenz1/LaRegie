@@ -4,13 +4,15 @@ import { db } from "./db";
 import { buildExclusions, filterWatched, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { getPrefs, type PrefsView } from "./prefs";
 import { parseFrProviders } from "./providers";
-import { buildAffinities, scoreCandidate, type Candidate, type Scored } from "./recommend";
+import { buildAffinities, MIN_SCORE, scoreCandidate, type Candidate, type Scored } from "./recommend";
+import { seriesGraphRatings } from "./seriesgraph";
 import { countrySlug, genreSlug, slugify } from "./slug";
 import {
   discoverByCountries,
   discoverByCountry,
   discoverByGenre,
   genreCatalog,
+  getTitle,
   hasTmdbKey,
   watchProvidersFr,
   type DiscoverCandidate,
@@ -102,6 +104,7 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
   const rows = await db.suggestion.findMany({ where: { profileId: id }, orderBy: { score: "desc" } });
   const mapped = rows
     .filter((r) => p.includeWatchlist || !r.inWatchlist)
+    .filter((r) => r.score >= MIN_SCORE)
     .map((r) => ({
       id: r.id,
       tmdbId: r.tmdbId,
@@ -113,6 +116,7 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
       genres: parseJson<string[]>(r.genres, []),
       countryCode: r.countryCode,
       countryName: r.countryName,
+      director: r.director,
       providers: parseJson<Provider[]>(r.providers, []),
       score: r.score,
       reason: r.reason,
@@ -245,6 +249,7 @@ export async function loadCollection(
         : type === "continent"
           ? await discoverByCountries(kind, continent!.codes, pages)
           : await discoverByCountry(kind, iso!, pages);
+    const ratings = kind === "tv" ? await seriesGraphRatings(list.map((c) => c.tmdbId)) : null;
     for (const c of list) {
       if (byId.has(c.tmdbId)) continue;
       byId.set(c.tmdbId, c);
@@ -262,6 +267,8 @@ export async function loadCollection(
         year: c.year,
         genres: candidateGenres,
         countryName: candidateCountry,
+        kind,
+        seriesGraph: ratings?.get(c.tmdbId) ?? null,
         voteAverage: c.voteAverage,
         voteCount: c.voteCount,
         seeds: [],
@@ -273,6 +280,8 @@ export async function loadCollection(
   }
 
   // Pagination progressive : on s'arrête dès que les 30 places sont prises.
+  // Les titres sous 50 % ne comptent pas dans les places.
+  const kept = () => scored.reduce((n, s) => n + (s.score >= MIN_SCORE ? 1 : 0), 0);
   let failed = false;
   let pages = DISCOVER_PAGES;
   try {
@@ -280,7 +289,7 @@ export async function loadCollection(
   } catch {
     failed = true;
   }
-  while (!failed && scored.length < needed && pages < MAX_DISCOVER_PAGES) {
+  while (!failed && kept() < needed && pages < MAX_DISCOVER_PAGES) {
     pages = Math.min(MAX_DISCOVER_PAGES, pages + 2);
     try {
       await pull(pages);
@@ -292,17 +301,22 @@ export async function loadCollection(
     return { ...base, label, notice: "TMDB ne répond pas : liste limitée aux suggestions enregistrées." };
   }
 
-  scored.sort((a, b) => b.score - a.score);
-  const picked = scored.slice(0, needed);
+  const picked = scored
+    .filter((s) => s.score >= MIN_SCORE)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, needed);
 
-  // Disponibilités : six requêtes à la fois, comme à la génération.
+  // Disponibilités et réalisateur : six requêtes à la fois, comme à la génération.
   const providerMap = new Map<number, Provider[]>();
+  const directorMap = new Map<number, string | null>();
   for (let i = 0; i < picked.length; i += PROVIDER_CHUNK) {
     const chunk = picked.slice(i, i + PROVIDER_CHUNK);
     await Promise.all(
       chunk.map(async (item) => {
         const rawProviders = await watchProvidersFr(kind, item.tmdbId).catch(() => null);
         providerMap.set(item.tmdbId, parseFrProviders(rawProviders));
+        const detail = await getTitle(kind, item.tmdbId).catch(() => null);
+        directorMap.set(item.tmdbId, detail?.director ?? null);
       }),
     );
   }
@@ -320,6 +334,7 @@ export async function loadCollection(
       genres: item.genres,
       countryCode: src.countryCode,
       countryName: item.countryName,
+      director: directorMap.get(item.tmdbId) ?? item.director ?? null,
       providers: providerMap.get(item.tmdbId) ?? [],
       score: item.score,
       reason: item.reason,

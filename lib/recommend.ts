@@ -18,6 +18,10 @@ import type { EnrichedTitle, MediaKind } from "./types";
  *   25 % goût · 20 % genre · 20 % pays · 15 % réalisateur · 20 % qualité
  *   (affinité de réalisateur en racine carrée : un seul film aimé compte déjà)
  *
+ * Séries : le réalisateur (créateur) ne compte pas. Le goût, les genres et la
+ * qualité pèsent plus lourd : 35 % goût · 25 % genres · 10 % pays · 30 % qualité
+ * (note TMDB + note communautaire Series Graph).
+ *
  * 2. Conversion en pourcentage : courbe logistique centrée sur 0,52, donc un
  *    candidat moyen affiche 50 % et le haut de la liste se détache. La courbe
  *    ne change pas l'ordre, elle rend seulement le nombre lisible.
@@ -122,6 +126,8 @@ export type Candidate = {
   voteCount: number;
   /** Note moyenne Letterboxd sur 5, quand la page existe. */
   letterboxd?: { rating: number; count: number } | null;
+  /** Note communautaire Series Graph sur 10, quand elle existe (séries). */
+  seriesGraph?: { rating: number; count: number } | null;
   seeds: SeedLink[];
   kind?: MediaKind;
 };
@@ -177,6 +183,9 @@ const QUALITY_PRIOR_NOTE = 6.9;
 /** Même idée pour Letterboxd : note moyenne 3,3/5, poids de 2 000 notes. */
 const LETTERBOXD_PRIOR_COUNT = 2000;
 const LETTERBOXD_PRIOR_NOTE = 3.3;
+/** Series Graph : note communautaire sur 10, moyenne 7,5, poids de 200 votes. */
+const SERIES_GRAPH_PRIOR_COUNT = 200;
+const SERIES_GRAPH_PRIOR_NOTE = 7.5;
 
 /** Moyenne bayésienne : la note compte, le nombre de votes la rend fiable. */
 function bayesian(note: number, count: number, priorNote: number, priorCount: number): number {
@@ -184,17 +193,28 @@ function bayesian(note: number, count: number, priorNote: number, priorCount: nu
 }
 
 /**
- * Qualité : moitié TMDB, moitié Letterboxd, chacune sur 10 et lissée.
+ * Qualité : moitié TMDB, moitié deuxième note, chacune sur 10 et lissée.
+ * Films : Letterboxd (sur 5, ramenée sur 10). Séries : Series Graph (sur 10).
  * Une note de 9 avec 60 votes ne bat plus une note de 8 avec 50 000 votes.
- * Sans note Letterboxd, on garde la note TMDB seule.
+ * Sans deuxième note, on garde la note TMDB seule.
  */
 function quality(
   voteAverage: number,
   voteCount: number,
   letterboxd?: { rating: number; count: number } | null,
+  seriesGraph?: { rating: number; count: number } | null,
 ): number {
   const note = Math.min(10, Math.max(0, voteAverage));
   const tmdb = bayesian(note, Math.max(0, voteCount), QUALITY_PRIOR_NOTE, QUALITY_PRIOR_VOTES);
+  if (seriesGraph && seriesGraph.rating > 0) {
+    const sg = bayesian(
+      Math.min(10, Math.max(0, seriesGraph.rating)),
+      Math.max(0, seriesGraph.count),
+      SERIES_GRAPH_PRIOR_NOTE,
+      SERIES_GRAPH_PRIOR_COUNT,
+    );
+    return Math.min(1, Math.max(0, (tmdb * 0.5 + sg * 0.5) / 10));
+  }
   if (!letterboxd || !(letterboxd.count >= 0) || !(letterboxd.rating > 0)) {
     return Math.min(1, Math.max(0, tmdb / 10));
   }
@@ -202,6 +222,9 @@ function quality(
   const lb = bayesian(lbNote, Math.max(0, letterboxd.count), LETTERBOXD_PRIOR_NOTE * 2, LETTERBOXD_PRIOR_COUNT);
   return Math.min(1, Math.max(0, (tmdb * 0.5 + lb * 0.5) / 10));
 }
+
+/** Score minimum affiché : sous 50 %, un titre n'est pas une recommandation. */
+export const MIN_SCORE = 50;
 
 /** Signal moyen -> 50 %, signal 0,77 -> 86 %, signal 1 -> 97 %. */
 const SCORE_CENTER = 0.52;
@@ -235,12 +258,15 @@ export function scoreCandidate(candidate: Candidate, affinities: Affinities): Sc
   const t = taste(candidate, affinities);
   const g = genreAffinity(candidate.genres, affinities);
   const c = countryAffinity(candidate.countryName, affinities);
-  const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd);
-  // Moins de 5 entrées avec un réalisateur : poids de la phase A, sans réalisateur.
+  const kind = candidate.kind ?? "film";
+  const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd, candidate.seriesGraph);
+  // Séries : pas de réalisateur ; goût et notes pèsent plus lourd.
   const raw =
-    affinities.directorCount >= 5
-      ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * directorAffinity(candidate.director, affinities) + 0.2 * q
-      : 0.3 * t + 0.25 * g + 0.25 * c + 0.2 * q;
+    kind === "tv"
+      ? 0.35 * t + 0.25 * g + 0.1 * c + 0.3 * q
+      : affinities.directorCount >= 5
+        ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * directorAffinity(candidate.director, affinities) + 0.2 * q
+        : 0.3 * t + 0.25 * g + 0.25 * c + 0.2 * q;
   const score = toPercent(raw);
 
   const bestSeed = [...candidate.seeds].sort((a, b) => b.rating - a.rating)[0] ?? null;

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountryFlag } from "./country-flag";
+import { COUNTRY_FR } from "@/lib/countries";
 import { Poster } from "./poster";
 import { ScoreRing } from "./score-ring";
 import type { Provider, SuggestionView } from "@/lib/types";
@@ -43,6 +44,17 @@ function ProviderDots({ providers }: { providers: Provider[] }) {
       )}
     </div>
   );
+}
+
+/** « Réalisation » pour un film, « Création » pour une série. */
+function creditLabel(item: SuggestionView) {
+  return item.mediaKind === "film" ? "Réalisation" : "Création";
+}
+
+/** Un nom de pays, ou un code ISO encore présent dans d'anciennes données. */
+function countryLabel(name: string | null | undefined) {
+  if (!name) return "Pays inconnu";
+  return COUNTRY_FR[name.toUpperCase()] ?? name;
 }
 
 function Card({
@@ -95,10 +107,23 @@ function Card({
             {item.title}
           </button>
         </h3>
-        <p className="label mt-2 text-faint">
-          {[item.year, item.genres.slice(0, 2).join(" · ")].filter(Boolean).join(" — ")}
+        <p className="label mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-faint">
+          {item.countryName && (
+            <span className="inline-flex items-center gap-1.5">
+              <CountryFlag name={item.countryName} />
+              {countryLabel(item.countryName)}
+            </span>
+          )}
+          <span>{[item.year, item.genres.slice(0, 2).join(" · ")].filter(Boolean).join(" — ")}</span>
         </p>
-        <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">{item.reason}</p>
+        {item.director ? (
+          <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">
+            <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
+            {item.director}
+          </p>
+        ) : (
+          <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">{item.reason}</p>
+        )}
         {!item.providers.length && (
           <p className="mt-2 text-[11px] text-accent-2">Non disponible en France</p>
         )}
@@ -124,10 +149,13 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
     };
   }, [onClose]);
 
-  const letterboxd =
-    item.tmdbId >= 900000
-      ? `https://letterboxd.com/search/${encodeURIComponent(item.title)}/`
-      : `https://letterboxd.com/tmdb/${item.tmdbId}/`;
+  const isDemo = item.tmdbId >= 900000;
+  const letterboxd = isDemo
+    ? `https://letterboxd.com/search/${encodeURIComponent(item.title)}/`
+    : `https://letterboxd.com/tmdb/${item.tmdbId}/`;
+  // Serializd et Series Graph utilisent l'identifiant TMDB de la série.
+  const serializd = isDemo ? null : `https://serializd.com/show/${item.tmdbId}`;
+  const seriesGraph = isDemo ? null : `https://seriesgraph.com/show/${item.tmdbId}`;
   const tmdb = item.tmdbLink ?? `https://www.themoviedb.org/search?query=${encodeURIComponent(item.title)}`;
 
   return (
@@ -168,8 +196,14 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
               </p>
               <p className="mt-2 flex items-center gap-2 text-xs text-muted">
                 <CountryFlag name={item.countryName ?? ""} />
-                {item.countryName ?? "Pays inconnu"}
+                {countryLabel(item.countryName)}
               </p>
+              {item.director && (
+                <p className="mt-2 text-xs text-muted">
+                  <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
+                  <span className="text-fg">{item.director}</span>
+                </p>
+              )}
               <div className="mt-3 flex items-center gap-3">
                 <ScoreRing score={item.score} />
                 <div className="text-[11px] leading-tight text-faint">
@@ -223,7 +257,7 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
             <h3 className="label text-faint">Pays de production</h3>
             <p className="mt-2 flex items-center gap-2 text-sm text-muted">
               <CountryFlag name={item.countryName ?? ""} />
-              {item.countryName ?? "Pays inconnu"}
+              {countryLabel(item.countryName)}
             </p>
           </section>
 
@@ -236,14 +270,39 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
             >
               Voir sur TMDB
             </a>
-            <a
-              href={letterboxd}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-            >
-              Voir sur Letterboxd
-            </a>
+            {item.mediaKind === "film" ? (
+              <a
+                href={letterboxd}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+              >
+                Voir sur Letterboxd
+              </a>
+            ) : (
+              <>
+                {serializd && (
+                  <a
+                    href={serializd}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+                  >
+                    Voir sur Serializd
+                  </a>
+                )}
+                {seriesGraph && (
+                  <a
+                    href={seriesGraph}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+                  >
+                    Voir sur Series Graph
+                  </a>
+                )}
+              </>
+            )}
           </div>
         </div>
       </aside>

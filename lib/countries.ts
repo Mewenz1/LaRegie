@@ -75,6 +75,7 @@ export const COUNTRY_FR: Record<string, string> = {
   MN: "Mongolie",
   KZ: "Kazakhstan",
   CU: "Cuba",
+  PR: "Porto Rico",
   PE: "Pérou",
   UY: "Uruguay",
   VE: "Venezuela",

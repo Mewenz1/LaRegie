@@ -7,6 +7,7 @@ import { RefreshButton } from "./refresh-button";
 import { SuggestionExplorer } from "./suggestion-explorer";
 import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
+import { hasSeriesGraphKey } from "@/lib/seriesgraph";
 import { CountrySelect } from "./country-select";
 import { GenreExclude } from "./genre-exclude";
 import { CONTINENTS } from "@/lib/countries";
@@ -52,13 +53,23 @@ export async function ResultsPage({
   const sorted = sortSuggestions(visible, sort);
   const stats = computeStats(profile.entries);
   const genres = await loadGenres(kind, visible);
-  // Phase B : le réalisateur entre dans le score dès 5 entrées renseignées.
-  const withDirector = profile.entries.filter((e) => e.director).length >= 5;
-  // Letterboxd ne suit que les films : les séries gardent la note TMDB seule.
-  const qualityLabel = kind === "film" ? "qualité TMDB + Letterboxd" : "note TMDB";
-  const weights = withDirector
-    ? `goût 25 % · genres 20 % · pays 20 % · réalisateur 15 % · ${qualityLabel} 20 %`
-    : `goût 30 % · genres 25 % · pays 25 % · ${qualityLabel} 20 %`;
+  // Séries : le créateur (champ réalisateur) ne compte pas dans le score.
+  // Phase B films : le réalisateur entre dans le score dès 5 entrées renseignées.
+  const withDirector = kind === "film" && profile.entries.filter((e) => e.director).length >= 5;
+  // Letterboxd ne suit que les films ; Series Graph note les séries.
+  const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
+  const qualityLabel =
+    kind === "film"
+      ? "qualité TMDB + Letterboxd"
+      : withSeriesGraph
+        ? "note TMDB + Series Graph"
+        : "note TMDB";
+  const weights =
+    kind === "tv"
+      ? `goût 35 % · genres 25 % · pays 10 % · ${qualityLabel} 30 %`
+      : withDirector
+        ? `goût 25 % · genres 20 % · pays 20 % · réalisateur 15 % · ${qualityLabel} 20 %`
+        : `goût 30 % · genres 25 % · pays 25 % · ${qualityLabel} 20 %`;
   const base = kind === "film" ? "/films" : "/series";
   const sourceNotice =
     profile.source === "demo"

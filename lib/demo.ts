@@ -128,6 +128,68 @@ export const DEMO_TV_PROFILE = {
   ] as DemoSuggestion[],
 };
 
+/**
+ * Réalisateur (film) ou créateur (série) des suggestions de la démo.
+ * Titre absent : la carte garde la phrase de raison.
+ */
+const DEMO_DIRECTORS: Record<string, string> = {
+  "Get Out": "Jordan Peele",
+  Titane: "Julia Ducournau",
+  "The Witch": "Robert Eggers",
+  Cure: "Kiyoshi Kurosawa",
+  "Decision to Leave": "Park Chan-wook",
+  "The Handmaiden": "Park Chan-wook",
+  Poetry: "Lee Chang-dong",
+  "A Taxi Driver": "Jang Hoon",
+  Arrival: "Denis Villeneuve",
+  "Blade Runner 2049": "Denis Villeneuve",
+  Annihilation: "Alex Garland",
+  "Ex Machina": "Alex Garland",
+  "La Chimera": "Alice Rohrwacher",
+  "The Worst Person in the World": "Joachim Trier",
+  Close: "Lukas Dhont",
+  Tár: "Todd Field",
+  "The Zone of Interest": "Jonathan Glazer",
+  "Les Graines du figuier sauvage": "Mohammad Rasoulof",
+  "Le Garçon et le Héron": "Hayao Miyazaki",
+  Wolfwalkers: "Tomm Moore et Ross Stewart",
+  "Un prophète": "Jacques Audiard",
+  Heat: "Michael Mann",
+  "The Big Lebowski": "Joel Coen",
+  "En liberté !": "Pierre Salvadori",
+  "Furiosa : une saga Mad Max": "George Miller",
+  "In the Mood for Love": "Wong Kar-wai",
+  Carol: "Todd Haynes",
+  "Sans soleil": "Chris Marker",
+  "Grizzly Man": "Werner Herzog",
+  "The Power of the Dog": "Jane Campion",
+  "The Green Knight": "David Lowery",
+  "1917": "Sam Mendes",
+  Whiplash: "Damien Chazelle",
+  "The Leftovers": "Damon Lindelof",
+  "The Wire": "David Simon",
+  "Better Call Saul": "Vince Gilligan",
+  "Mad Men": "Matthew Weiner",
+  "Six Feet Under": "Alan Ball",
+  "My Brilliant Friend": "Saverio Costanzo",
+  "The Handmaid's Tale": "Bruce Miller",
+  Devs: "Alex Garland",
+  "Mr. Robot": "Sam Esmail",
+  "The Americans": "Joe Weisberg",
+  "Peaky Blinders": "Steven Knight",
+  Engrenages: "Alexandra Clert",
+  Trapped: "Baltasar Kormákur",
+  Borgen: "Adam Price",
+  "The Underground Railroad": "Barry Jenkins",
+  "Station Eleven": "Patrick Somerville",
+  "Reservation Dogs": "Sterlin Harjo",
+  "Blue Eye Samurai": "Amber Noizumi et Michael Green",
+  "Years and Years": "Russell T Davies",
+  "Slow Horses": "Will Smith",
+  Pluto: "Toshio Kawaguchi",
+  Frieren: "Keiichirō Saitō",
+};
+
 function buildProviders(codes: string[]): Provider[] {
   return codes.map((code) => ({ code, name: platformLabel(code), type: "flatrate" as const }));
 }
@@ -151,6 +213,7 @@ export type DemoSuggestionRow = {
   genres: string[];
   countryCode: null;
   countryName: string;
+  director: string | null;
   providers: Provider[];
   score: number;
   reason: string;
@@ -213,6 +276,7 @@ export function buildDemo(kind: "film" | "tv") {
         genres,
         countryCode: null,
         countryName: country,
+        director: DEMO_DIRECTORS[title] ?? null,
         providers: buildProviders(providers),
         score: scored.score,
         reason: scored.reason,

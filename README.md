@@ -40,11 +40,39 @@ bun test
 La démo (« Voir une démo ») fonctionne sans clé TMDB.
 Une analyse réelle a besoin de la clé TMDB.
 
-## Déploiement PostgreSQL
+## Déploiement Vercel + Neon (gratuit)
 
-1. Dans `prisma/schema.prisma`, remplace `provider = "sqlite"` par `provider = "postgresql"`.
-2. Mets l'URL Postgres dans `DATABASE_URL`.
-3. `bunx prisma generate && bunx prisma db push`.
+Vercel héberge le site (plan Hobby, gratuit, usage personnel) et Neon la base Postgres (offre gratuite).
+
+1. Crée un projet sur https://neon.tech, puis copie l'URL « Pooled connection »
+   (le nom d'hôte contient `-pooler`, l'URL finit par `?sslmode=require`).
+2. Crée les tables dans cette base depuis ta machine :
+
+```bash
+DATABASE_URL="postgresql://..." bun run db:pg:push
+DATABASE_URL="postgresql://..." bun run db:seed   # facultatif
+bunx prisma generate                            # rend le client SQLite au développement local
+```
+
+3. Pousse le dépôt sur GitHub, puis importe-le dans Vercel.
+4. Dans Vercel, ajoute les variables d'environnement : `DATABASE_URL` (URL Neon),
+   `TMDB_API_KEY`, `CONTACT_EMAIL`.
+5. Déploie. Vercel lance `vercel-build`, qui génère `prisma/schema.postgres.prisma`
+   depuis `prisma/schema.prisma`, génère le client Postgres, puis fait `next build`.
+
+Le schéma `prisma/schema.postgres.prisma` est généré : ne le modifie pas, il est ignoré par git.
+Une modification de `prisma/schema.prisma` se propage donc aux deux bases.
+
+Points à connaître :
+
+- plan Hobby réservé à un usage personnel et non commercial, 100 Go et 1 M requêtes par mois ;
+- une fonction peut tourner jusqu'à 300 s, donc l'analyse tient dans `maxDuration = 60` ;
+- depuis un hébergeur, Letterboxd et Serializd peuvent répondre 403 (voir « Limites connues ») :
+  la démo et l'import CSV restent utilisables dans ce cas.
+
+Après un `db:pg:push`, `DATABASE_URL` et le client Prisma sont ceux de Postgres :
+`bun run dev` lit alors la base Neon. Pour revenir au SQLite local, remets
+`DATABASE_URL="file:./dev.db"` dans `.env`, puis `bunx prisma generate`.
 
 ## Déploiement Cloudflare Workers + D1
 

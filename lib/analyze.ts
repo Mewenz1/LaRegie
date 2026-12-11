@@ -7,14 +7,19 @@ import { parseTvTimeFile } from "./tvtime";
 import { parseLetterboxdFile } from "./letterboxdImport";
 import {
   TmdbError,
+  discoverByCountry,
   enrichTitles,
+  genreCatalog,
   getTitle,
   hasTmdbKey,
   recommendFromSeed,
   watchProvidersFr,
+  type DiscoverCandidate,
 } from "./tmdb";
 import { parseFrProviders } from "./providers";
-import { rankCandidates, type Candidate } from "./recommend";
+import { countryCodeFromName, countryName } from "./countries";
+import { buildAffinities, MIN_SCORE, rankCandidates, scoreCandidate, type Candidate } from "./recommend";
+import { seriesGraphRatings } from "./seriesgraph";
 import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { savePrefs } from "./prefs";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
@@ -22,7 +27,15 @@ import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types
 export class AnalyzeError extends Error {}
 
 const CACHE_MS = 1000 * 60 * 60 * 24; // 24 h
-const MAX_SEEDS = 18;
+const MAX_SEEDS = 30;
+
+/** Note minimale d'une graine : 4,5/5 (9/10) pour les films, 7/10 pour les séries. */
+const MIN_SEED_RATING: Record<MediaKind, number> = { film: 9, tv: 7 };
+
+/** Découvertes pays ajoutées au vivier principal. */
+const COUNTRY_DISCOVERY_LIMIT = 12;
+const COUNTRY_DISCOVERY_PAGES = 2;
+const COUNTRY_POOL_LIMIT = 30;
 
 async function assertTmdb() {
   if (!hasTmdbKey()) {
@@ -178,6 +191,7 @@ export async function loadDemo(): Promise<{ filmProfileId: string; tvProfileId: 
         overview: s.overview,
         genres: JSON.stringify(s.genres),
         countryName: s.countryName,
+        director: s.director,
         providers: JSON.stringify(s.providers),
         score: s.score,
         reason: s.reason,
@@ -346,9 +360,79 @@ async function saveAndRecommend(
 }
 
 /**
- * Graines = 15 à 18 titres les mieux notés (>= 7/10, soit 3,5/5).
- * Candidats = recommendations (+ similar pour les films), dédoublonnés,
- * puis score de correspondance du moteur (lib/recommend.ts).
+ * Choisit les graines : les mieux notées, en couvrant d'abord les genres et
+ * les réalisateurs du profil, puis en complétant avec les mieux notées.
+ * Une graine sert seulement à demander des titres proches à TMDB.
+ */
+export function pickSeeds(entries: EnrichedTitle[], kind: MediaKind, limit = MAX_SEEDS): EnrichedTitle[] {
+  const minRating = MIN_SEED_RATING[kind];
+  const eligible = entries
+    .filter((e) => e.rating != null && e.rating >= minRating)
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+  if (eligible.length <= limit) return eligible;
+
+  const picked: EnrichedTitle[] = [];
+  const pickedIds = new Set<number>();
+  const add = (entry: EnrichedTitle) => {
+    if (picked.length >= limit || pickedIds.has(entry.tmdbId)) return;
+    picked.push(entry);
+    pickedIds.add(entry.tmdbId);
+  };
+
+  // 1. Un titre par genre, en commençant par les genres les plus rares.
+  const genreCount = new Map<string, number>();
+  for (const entry of eligible) for (const g of entry.genres) genreCount.set(g, (genreCount.get(g) ?? 0) + 1);
+  const coveredGenres = new Set<string>();
+  const genres = [...genreCount.entries()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0], "fr"));
+  for (const [genre] of genres) {
+    if (picked.length >= limit) break;
+    if (coveredGenres.has(genre)) continue;
+    const best = eligible.find((e) => e.genres.includes(genre) && !pickedIds.has(e.tmdbId));
+    if (!best) continue;
+    add(best);
+    for (const g of best.genres) coveredGenres.add(g);
+  }
+
+  // 2. Un titre par réalisateur encore absent, les plus présents d'abord.
+  const directorCount = new Map<string, number>();
+  for (const entry of eligible) {
+    if (entry.director) directorCount.set(entry.director, (directorCount.get(entry.director) ?? 0) + 1);
+  }
+  const directors = [...directorCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"));
+  for (const [director] of directors) {
+    if (picked.length >= limit) break;
+    if (picked.some((e) => e.director === director)) continue;
+    const best = eligible.find((e) => e.director === director && !pickedIds.has(e.tmdbId));
+    if (best) add(best);
+  }
+
+  // 3. Compléter avec les mieux notées restantes.
+  for (const entry of eligible) {
+    if (picked.length >= limit) break;
+    add(entry);
+  }
+  return picked;
+}
+
+/** Pays les plus aimés du profil, en code ISO, pour la découverte TMDB. */
+function topCountries(entries: EnrichedTitle[], limit: number): string[] {
+  const weights = new Map<string, number>();
+  for (const entry of entries) {
+    const code = entry.countryCode ?? countryCodeFromName(entry.countryName);
+    if (!code) continue;
+    const weight = entry.rating != null ? Math.max(0.4, entry.rating / 10) : 0.5;
+    weights.set(code, (weights.get(code) ?? 0) + weight);
+  }
+  return [...weights.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([code]) => code);
+}
+
+/**
+ * Graines = jusqu'à 30 titres, notés au moins 4,5/5 (films) ou 7/10 (séries).
+ * Candidats = recommendations (+ similar pour les films) + découvertes par pays,
+ * dédoublonnés, puis score de correspondance du moteur (lib/recommend.ts).
  */
 async function buildSuggestions(
   kind: MediaKind,
@@ -357,10 +441,7 @@ async function buildSuggestions(
   watchlistIds: Set<number>,
   watchedKeys: WatchedKey[] = [],
 ): Promise<{ count: number; excluded: number; warning?: string }> {
-  const seeds = entries
-    .filter((e) => e.rating != null && e.rating >= 7)
-    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
-    .slice(0, MAX_SEEDS);
+  const seeds = pickSeeds(entries, kind);
 
   if (seeds.length === 0) {
     return {
@@ -368,7 +449,7 @@ async function buildSuggestions(
       excluded: 0,
       warning:
         kind === "film"
-          ? "Pas assez de notes : ajoute des notes d'au moins 3,5/5 sur Letterboxd pour lancer les recommandations."
+          ? "Pas assez de notes : ajoute des notes d'au moins 4,5/5 sur Letterboxd pour lancer les recommandations."
           : "Pas assez de notes : ajoute des notes d'au moins 7/10 sur Serializd (ou TV Time) pour lancer les recommandations.",
     };
   }
@@ -418,6 +499,61 @@ async function buildSuggestions(
     }
   }
 
+  // Découvertes par pays : les pays les plus aimés du profil, pour ne pas
+  // dépendre seulement des « similaires » de TMDB.
+  const affinities = buildAffinities(entries);
+  const genreNames = new Map((await genreCatalog(kind)).map((g) => [g.id, g.name]));
+  const countryIds = new Set<number>();
+  const countryScore = new Map<number, number>();
+  const countryCodes = new Set(topCountries(entries, COUNTRY_DISCOVERY_LIMIT));
+  // Les pays des graines sont aussi explorés : un film aimé isolé (Iran, par
+  // exemple) ne doit pas rester hors du vivier.
+  for (const seed of seeds) {
+    const code = seed.countryCode ?? countryCodeFromName(seed.countryName);
+    if (code) countryCodes.add(code);
+  }
+  for (const code of [...countryCodes].slice(0, 20)) {
+    let list: DiscoverCandidate[];
+    try {
+      list = await discoverByCountry(kind, code, COUNTRY_DISCOVERY_PAGES);
+    } catch {
+      continue;
+    }
+    for (const c of list) {
+      if (grouped.has(c.tmdbId)) continue;
+      if (!c.poster || !c.overview || c.voteCount < 20) continue;
+      if (isWatched(c, exclusions)) {
+        removedSeen.add(c.tmdbId);
+        continue;
+      }
+      const genres = c.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
+      const candidate: Candidate = {
+        tmdbId: c.tmdbId,
+        title: c.title,
+        year: c.year,
+        genres,
+        countryName: c.countryCode ? countryName(c.countryCode) : countryName(code),
+        kind,
+        voteAverage: c.voteAverage,
+        voteCount: c.voteCount,
+        seeds: [],
+      };
+      grouped.set(c.tmdbId, {
+        tmdbId: c.tmdbId,
+        title: c.title,
+        year: c.year,
+        poster: c.poster,
+        overview: c.overview,
+        voteAverage: c.voteAverage,
+        voteCount: c.voteCount,
+        popularity: c.popularity,
+        seeds: [],
+      });
+      countryIds.add(c.tmdbId);
+      countryScore.set(c.tmdbId, scoreCandidate(candidate, affinities).score);
+    }
+  }
+
   const eligible = [];
   for (const c of grouped.values()) {
     if (!c.poster || !c.overview || c.voteCount < 20) continue;
@@ -427,9 +563,21 @@ async function buildSuggestions(
     }
     eligible.push(c);
   }
-  const shortlist = eligible
+  const seedShortlist = eligible
+    .filter((c) => !countryIds.has(c.tmdbId))
     .sort((a, b) => b.seeds.length - a.seeds.length || b.voteAverage - a.voteAverage)
     .slice(0, 80);
+
+  // Les découvertes pays sont notées avant les détails : on garde les meilleures.
+  const countryShortlist = [...countryIds]
+    .map((id) => grouped.get(id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c))
+    .sort((a, b) => (countryScore.get(b.tmdbId) ?? 0) - (countryScore.get(a.tmdbId) ?? 0))
+    .slice(0, COUNTRY_POOL_LIMIT);
+
+  const shortlist = [...seedShortlist, ...countryShortlist];
+  // La note communautaire Series Graph entre dans la qualité des séries.
+  const seriesGraph = kind === "tv" ? await seriesGraphRatings(shortlist.map((c) => c.tmdbId)) : null;
 
   const details = new Map<number, EnrichedTitle>();
   for (let i = 0; i < shortlist.length; i += 6) {
@@ -485,9 +633,11 @@ async function buildSuggestions(
         genres: d.genres,
         countryName: d.countryName,
         director: d.director,
+        kind,
         voteAverage: c.voteAverage,
         voteCount: c.voteCount,
         letterboxd: letterboxd.get(c.tmdbId) ?? null,
+        seriesGraph: seriesGraph?.get(c.tmdbId) ?? null,
         seeds: c.seeds,
       };
     })
@@ -505,7 +655,9 @@ async function buildSuggestions(
     watched,
     watchlist: new Set<number>(),
     minVotes: 20,
-  }).slice(0, 60);
+  })
+    .filter((c) => c.score >= MIN_SCORE)
+    .slice(0, 60);
 
   // Les disponibilités sont indépendantes : six requêtes à la fois.
   const providerMap = new Map<number, ReturnType<typeof parseFrProviders>>();
@@ -556,7 +708,10 @@ async function buildSuggestions(
   return {
     count: rows.length,
     excluded: removedSeen.size,
-    warning: rows.length === 0 ? "Aucun titre ne passe les filtres (affiche, synopsis, 20 votes minimum)." : undefined,
+    warning:
+      rows.length === 0
+        ? "Aucun titre ne passe les filtres (affiche, synopsis, 20 votes, 50 % de correspondance)."
+        : undefined,
   };
 }
 

@@ -49,6 +49,8 @@ export type SuggestionView = {
   genres: string[];
   countryCode: string | null;
   countryName: string | null;
+  /** Réalisateur (film) ou créateur (série), quand TMDB le donne. */
+  director?: string | null;
   providers: Provider[];
   score: number;
   reason: string;

@@ -27,11 +27,18 @@ function wait(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-/** Sérialise tous les appels : une requête à la fois, ~1 req/s. */
-export function politeQueue<T>(task: () => Promise<T>): Promise<T> {
+export type FetchOptions = {
+  /** En-têtes supplémentaires (API JSON, par exemple). */
+  headers?: Record<string, string>;
+  /** Écart minimum entre deux requêtes, en ms (1100 par défaut). */
+  minGapMs?: number;
+};
+
+/** Sérialise tous les appels : une requête à la fois, ~1 req/s par défaut. */
+export function politeQueue<T>(task: () => Promise<T>, minGapMs = 1100): Promise<T> {
   const run = async () => {
     const gap = Date.now() - lastCall;
-    if (gap < 1100) await wait(1100 - gap);
+    if (gap < minGapMs) await wait(minGapMs - gap);
     lastCall = Date.now();
     return task();
   };
@@ -40,7 +47,8 @@ export function politeQueue<T>(task: () => Promise<T>): Promise<T> {
   return next;
 }
 
-export async function politeFetchText(url: string): Promise<string> {
+export async function politeFetchText(url: string, options: FetchOptions = {}): Promise<string> {
+  const minGapMs = options.minGapMs ?? 1100;
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await politeQueue(() =>
       fetch(url, {
@@ -53,11 +61,13 @@ export async function politeFetchText(url: string): Promise<string> {
           "Sec-Fetch-Site": "none",
           "Sec-Fetch-Dest": "document",
           "Upgrade-Insecure-Requests": "1",
+          ...options.headers,
         },
         cache: "no-store",
       }).catch(() => {
         throw new FetchError("network", `Réseau indisponible (${url})`, undefined);
       }),
+      minGapMs,
     );
 
     if (res.ok) return res.text();
@@ -77,8 +87,8 @@ export async function politeFetchText(url: string): Promise<string> {
   throw new FetchError("blocked", "Trop de requêtes (429). Réessaie dans quelques minutes.", 429);
 }
 
-export async function politeFetchJson<T>(url: string): Promise<T> {
-  const text = await politeFetchText(url);
+export async function politeFetchJson<T>(url: string, options: FetchOptions = {}): Promise<T> {
+  const text = await politeFetchText(url, options);
   try {
     return JSON.parse(text) as T;
   } catch {

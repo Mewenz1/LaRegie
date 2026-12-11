@@ -4,7 +4,7 @@ const CODE_BY_NAME = new Map(Object.entries(COUNTRY_FR).map(([code, name]) => [n
 
 /** Drapeau minuscule, purement décoratif. */
 export function CountryFlag({ name }: { name: string }) {
-  const code = CODE_BY_NAME.get(name);
+  const code = CODE_BY_NAME.get(name) ?? (COUNTRY_FR[name.toUpperCase()] ? name.toUpperCase() : undefined);
   if (!code) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
