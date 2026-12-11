@@ -66,7 +66,7 @@ Une modification de `prisma/schema.prisma` se propage donc aux deux bases.
 Points à connaître :
 
 - plan Hobby réservé à un usage personnel et non commercial, 100 Go et 1 M requêtes par mois ;
-- une fonction peut tourner jusqu'à 300 s, donc l'analyse tient dans `maxDuration = 60` ;
+- une fonction peut tourner jusqu'à 300 s : les routes utilisent `maxDuration = 300` ;
 - depuis un hébergeur, Letterboxd et Serializd peuvent répondre 403 (voir « Limites connues ») :
   la démo et l'import CSV restent utilisables dans ce cas.
 
@@ -159,7 +159,7 @@ Pour un vrai domaine en production, ajoute dans le bloc top-level :
   les requêtes reçoivent un 403 : le site répond alors « La source nous bloque momentanément ».
   L'analyse fonctionne depuis une connexion résidentielle. Aucun contournement de protection n'est fait.
 - L'enrichissement TMDB couvre tout l'historique (la watchlist reste plafonnée à 40 titres).
-  Une analyse très fournie peut prendre 30 à 60 s.
+  Une analyse très fournie peut prendre 60 à 180 s ; un import de 8 films prend déjà ~80 s.
 - L'import TV Time dépend du format de l'export (les colonnes sont détectées par nom) ;
   un ZIP contenant plusieurs CSV est accepté.
 - Les notes de séries viennent des reviews Serializd : une série sans note n'est pas une graine.

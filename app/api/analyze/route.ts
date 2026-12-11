@@ -3,7 +3,7 @@ import { analyzeUser } from "@/lib/analyze";
 import { userMessage } from "@/lib/errors";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {
