@@ -20,6 +20,17 @@ export class FetchError extends Error {
 
 const UA = `CineList/0.1 (site personnel de recommandations${process.env.CONTACT_EMAIL ? `; ${process.env.CONTACT_EMAIL}` : ""})`;
 
+/**
+ * Relais facultatif pour Letterboxd et Serializd.
+ * `SCRAPE_PROXY_URL` pointe vers scripts/relay.mjs lancé sur ta machine.
+ * Variable absente ou vide : accès direct, rien ne change.
+ * Ces deux sources sont les seuls appelants de politeFetchText.
+ */
+export function viaRelay(url: string): string {
+  const base = (process.env.SCRAPE_PROXY_URL ?? "").trim().replace(/\/+$/, "");
+  return base ? `${base}?url=${encodeURIComponent(url)}` : url;
+}
+
 let chain: Promise<unknown> = Promise.resolve();
 let lastCall = 0;
 
@@ -51,7 +62,7 @@ export async function politeFetchText(url: string, options: FetchOptions = {}): 
   const minGapMs = options.minGapMs ?? 1100;
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await politeQueue(() =>
-      fetch(url, {
+      fetch(viaRelay(url), {
         signal: AbortSignal.timeout(15000),
         headers: {
           "User-Agent": UA,

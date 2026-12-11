@@ -17,6 +17,7 @@
     "vercel-build": "bun scripts/postgres-schema.mjs && prisma generate --schema prisma/schema.postgres.prisma && next build",
     "db:pg:push": "bun scripts/postgres-schema.mjs && prisma db push --schema prisma/schema.postgres.prisma",
     "db:pg:url": "bun scripts/set-neon-url.mjs",
+    "relay": "bun scripts/relay.mjs",
     "db:d1:local": "wrangler d1 migrations apply laregie-db --local",
     "db:d1": "wrangler d1 migrations apply laregie-db --remote",
     "db:d1:dev": "wrangler d1 migrations apply laregie-db-dev --remote --env dev"

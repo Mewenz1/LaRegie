@@ -138,6 +138,41 @@ Pour un vrai domaine en production, ajoute dans le bloc top-level :
 "routes": [{ "pattern": "tondomaine.fr", "custom_domain": true }]
 ```
 
+## Relais local pour la collecte (facultatif)
+
+Letterboxd limite la pagination depuis les hébergeurs : une analyse directe s'arrête souvent
+après la première page. `SCRAPE_PROXY_URL` fait passer **uniquement** les appels Letterboxd et
+Serializd par un relais lancé sur ta machine. Variable absente ou vide : accès direct, rien ne change.
+
+1. Lance le relais :
+
+```bash
+bun run relay
+```
+
+Le premier lancement crée un jeton dans `.env.relay` (ignoré par git) et affiche l'URL à utiliser.
+
+2. Expose-le avec un tunnel gratuit :
+
+```bash
+winget install --id Cloudflare.cloudflared
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+Copie l'adresse `https://....trycloudflare.com` affichée.
+
+3. Dans Vercel, ajoute la variable (jeton compris) :
+
+```env
+SCRAPE_PROXY_URL=https://....trycloudflare.com/<jeton>
+```
+
+4. Redéploie : Vercel applique les variables à un nouveau déploiement.
+
+Le relais n'accepte que `letterboxd.com` et `serializd.onrender.com`, et seulement avec le jeton.
+Un tunnel rapide change d'adresse à chaque lancement : mets la variable à jour, ou vide-la.
+Si ton PC est éteint, la collecte échoue avec un message clair ; le reste du site fonctionne.
+
 ## Fonctionnement
 
 - `lib/letterboxd.ts` : collecte des pages publiques. Sélecteurs centralisés dans `SELECTORS`,
