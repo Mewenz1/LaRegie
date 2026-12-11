@@ -469,22 +469,25 @@ export async function discoverByCountries(kind: MediaKind, isos: string[], pages
 /** Photos et affiches d'un titre, pour la fiche détail. */
 export type TitleImages = { backdrops: string[]; posters: string[] };
 
-type ImageEntry = { file_path?: string | null; width?: number; height?: number };
+type ImageEntry = { file_path?: string | null; width?: number; height?: number; vote_average?: number };
 
 export async function titleImages(kind: MediaKind, id: number): Promise<TitleImages> {
   const path = kind === "film" ? `/movie/${id}/images` : `/tv/${id}/images`;
   const data = await tmdbGet<{ backdrops?: ImageEntry[]; posters?: ImageEntry[] }>(
     path,
-    { include_image_language: "fr,en,null" },
+    // `v` change la clé de cache : l'ancienne sélection (8 photos, 6 affiches) est ignorée.
+    { include_image_language: "fr,en,null", v: "2" },
     1000 * 60 * 60 * 24 * 7,
   );
+  // Photos larges d'abord, les mieux notées sur TMDB ; les affiches restent minoritaires.
   const backdrops = (data.backdrops ?? [])
     .filter((b) => b.file_path && (b.width ?? 0) >= 1000 && (b.width ?? 0) > (b.height ?? 0) * 1.4)
-    .slice(0, 8)
+    .sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0))
+    .slice(0, 12)
     .map((b) => `${IMG}/w780${b.file_path}`);
   const posters = (data.posters ?? [])
     .filter((p) => p.file_path)
-    .slice(0, 6)
+    .slice(0, 4)
     .map((p) => `${IMG}/w342${p.file_path}`);
   return { backdrops, posters };
 }

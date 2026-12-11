@@ -132,7 +132,7 @@ export function ImageGallery({ title, backdrops, posters }: Props) {
   return (
     <>
       {backdrops.length > 0 && (
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {backdrops.map((src, i) => (
             <li key={src} className="group relative overflow-hidden rounded-card border border-line bg-raised">
               <button
