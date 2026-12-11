@@ -7,10 +7,12 @@ import type { RawTitle } from "./types";
  * Import de l'export Letterboxd (CSV ou ZIP) :
  * watched.csv = tout l'historique, ratings.csv + reviews.csv + diary.csv = notes.
  * watchlist.csv n'est PAS un film vu : on l'ignore.
+ * profile.csv donne le nom du compte (colonne « Username »).
  */
 
 const WATCHED_FILES = new Set(["watched.csv", "diary.csv"]);
 const NOTE_FILES = new Set(["ratings.csv", "reviews.csv", "diary.csv"]);
+const PROFILE_FILE = "profile.csv";
 
 function column(header: string[], keys: string[]): number {
   const normalized = header.map((h) => h.trim().toLowerCase().replace(/^\ufeff/, ""));
@@ -35,6 +37,17 @@ function rowsOf(text: string) {
   };
 }
 
+/** Nom du compte Letterboxd lu dans profile.csv (une seule ligne de données). */
+function profileUsername(text: string): string | null {
+  const rows = parseCsvRows(text);
+  if (rows.length < 2) return null;
+  const header = rows[0].map((h) => h.trim().toLowerCase().replace(/^\ufeff/, ""));
+  const idx = header.indexOf("username");
+  if (idx < 0) return null;
+  const value = (rows[1][idx] ?? "").trim().replace(/^@/, "");
+  return value || null;
+}
+
 function toRating(value: string | undefined): number | null {
   if (!value) return null;
   const n = Number(value.replace(",", "."));
@@ -47,6 +60,8 @@ export type LetterboxdImport = {
   titles: RawTitle[];
   /** true si watched.csv (le fichier qui contient tout) a été lu. */
   complete: boolean;
+  /** Nom du compte Letterboxd, si profile.csv est dans le ZIP. */
+  username: string | null;
   /** Noms des CSV trouvés dans le fichier, pour un message d'erreur utile. */
   files: string[];
 };
@@ -54,6 +69,7 @@ export type LetterboxdImport = {
 export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): LetterboxdImport {
   const files = new Map<string, string>();
   const found: string[] = [];
+  let username: string | null = null;
   const lower = fileName.toLowerCase();
 
   if (lower.endsWith(".zip")) {
@@ -69,6 +85,10 @@ export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): Letter
       const base = name.split("/").pop()?.toLowerCase() ?? "";
       if (!base.endsWith(".csv")) continue;
       found.push(base);
+      if (base === PROFILE_FILE) {
+        username = profileUsername(new TextDecoder("utf-8").decode(content));
+        continue;
+      }
       if (!WATCHED_FILES.has(base) && !NOTE_FILES.has(base)) continue;
       files.set(base, new TextDecoder("utf-8").decode(content));
     }
@@ -111,5 +131,5 @@ export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): Letter
 
   if (lower.endsWith(".zip") && !files.has("watched.csv")) complete = false;
 
-  return { titles: [...byKey.values()], complete, files: found };
+  return { titles: [...byKey.values()], complete, username, files: found };
 }

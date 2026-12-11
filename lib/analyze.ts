@@ -147,7 +147,8 @@ export async function importLetterboxd(
     "letterboxd-csv",
     username,
     {
-      displayName: "Import Letterboxd",
+      // profile.csv de l'export donne le nom du compte Letterboxd.
+      displayName: parsed.username ?? "Import Letterboxd",
       avatarUrl: null,
       bio: "Import de l'export CSV Letterboxd.",
       filmsCount: parsed.titles.length,

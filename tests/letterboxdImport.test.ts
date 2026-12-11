@@ -35,6 +35,22 @@ describe("import Letterboxd CSV/ZIP", () => {
     expect(result.titles.some((t) => t.title === "À voir")).toBe(false);
   });
 
+  test("lit le nom du compte dans profile.csv", () => {
+    const profile = `Date Joined,Username,Given Name,Family Name,Email Address,Location,Website,Bio,Pronoun,Favorite Films\n2019-04-02,mewenzz,,,,,,,\n`;
+    const zip = zipSync({
+      "letterboxd/watched.csv": strToU8(watched),
+      "letterboxd/profile.csv": strToU8(profile),
+    });
+    const result = parseLetterboxdFile("export.zip", zip);
+    expect(result.username).toBe("mewenzz");
+    expect(result.files).toContain("profile.csv");
+  });
+
+  test("sans profile.csv, aucun nom de compte", () => {
+    const zip = zipSync({ "watched.csv": strToU8(watched) });
+    expect(parseLetterboxdFile("export.zip", zip).username).toBeNull();
+  });
+
   test("un ZIP sans watched.csv est marqué incomplet", () => {
     const zip = zipSync({ "ratings.csv": strToU8(ratings) });
     const result = parseLetterboxdFile("export.zip", zip);
