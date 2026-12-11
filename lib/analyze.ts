@@ -34,6 +34,12 @@ const MIN_SEED_RATING: Record<MediaKind, number> = { film: 9, tv: 7 };
 
 /** Découvertes pays ajoutées au vivier principal. */
 const COUNTRY_DISCOVERY_LIMIT = 12;
+
+/**
+ * Plafond des notes Letterboxd des candidats. Letterboxd répond une requête à la
+ * fois (~1 s) : sans plafond, un gros historique dépasse la durée d'une fonction.
+ */
+const LETTERBOXD_RATING_LIMIT = 40;
 const COUNTRY_DISCOVERY_PAGES = 2;
 const COUNTRY_POOL_LIMIT = 30;
 
@@ -627,7 +633,7 @@ async function buildSuggestions(
   const letterboxd = new Map<number, LetterboxdRating>();
   if (kind === "film") {
     await Promise.all(
-      shortlist.map(async (c) => {
+      shortlist.slice(0, LETTERBOXD_RATING_LIMIT).map(async (c) => {
         letterboxd.set(c.tmdbId, await letterboxdRating(c.tmdbId));
       }),
     );
@@ -726,6 +732,64 @@ async function buildSuggestions(
   };
 }
 
+function parseWatchedKeys(raw: string | null): WatchedKey[] {
+  try {
+    const value: unknown = JSON.parse(raw || "[]");
+    return Array.isArray(value) ? (value as WatchedKey[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseGenres(raw: string): string[] {
+  try {
+    const value: unknown = JSON.parse(raw || "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Recalcule les recommandations d'un profil déjà stocké, sans nouvelle collecte.
+ * Sert aux imports CSV/ZIP, dont la première analyse a pu s'arrêter en chemin.
+ */
+export async function rebuildProfile(kind: MediaKind, profileId: string) {
+  const profile = await db.profile.findUnique({ where: { id: profileId } });
+  if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Réimporte ton fichier depuis l'accueil.");
+  if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
+
+  const rows = await db.entry.findMany({ where: { profileId } });
+  if (!rows.length) throw new AnalyzeError("Ce profil n'a aucun titre enregistré. Réimporte ton fichier.");
+  const entries: EnrichedTitle[] = rows.map((r) => ({
+    tmdbId: r.tmdbId,
+    title: r.title,
+    year: r.year,
+    rating: r.rating,
+    watchedAt: r.watchedAt,
+    poster: r.poster,
+    genres: parseGenres(r.genres),
+    countryCode: r.countryCode,
+    countryName: r.countryName,
+    director: r.director,
+  }));
+
+  const watchedKeys = parseWatchedKeys(profile.watchedKeys);
+  const watchlistIds = new Set((await db.watchItem.findMany({ where: { profileId } })).map((w) => w.tmdbId));
+  await db.suggestion.deleteMany({ where: { profileId } });
+  const result = await buildSuggestions(kind, profileId, entries, watchlistIds, watchedKeys);
+  await db.profile.update({
+    where: { id: profileId },
+    data: {
+      fetchedAt: new Date(),
+      excludedCount: result.excluded,
+      lastError: result.warning ?? profile.lastError,
+    },
+  });
+  await activate(kind, profileId);
+  return { profileId, count: result.count, warning: result.warning };
+}
+
 /** Relance l'analyse d'un profil stocké (bouton « Actualiser »). */
 export async function refreshProfile(kind: MediaKind) {
   const { getPrefs } = await import("./prefs");
@@ -735,7 +799,10 @@ export async function refreshProfile(kind: MediaKind) {
   const profile = await db.profile.findUnique({ where: { id } });
   if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Relance une analyse depuis l'accueil.");
   if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
-  if (profile.source === "tvtime") throw new AnalyzeError("Un import TV Time ne se met pas à jour : réimporte le fichier.");
+  // Import CSV/ZIP : pas de collecte à refaire, on recalcule depuis la base.
+  if (profile.source === "letterboxd-csv" || profile.source === "tvtime") {
+    return rebuildProfile(kind, profile.id);
+  }
   return analyzeUser(kind, profile.source as "letterboxd" | "serializd", profile.username, true);
 }
 

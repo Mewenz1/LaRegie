@@ -122,7 +122,7 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
     const isFilm = kind === "letterboxd";
     const set = isFilm ? setLetterboxdImportStatus : setImportStatus;
     const endpoint = isFilm ? "/api/import-letterboxd" : "/api/import-tvtime";
-    const noun = isFilm ? "films" : "séries";
+    const noun = isFilm ? "film" : "série";
     set({ state: "loading", message: "Envoi du fichier…" });
     const data = new FormData();
     data.append("file", file);
@@ -132,9 +132,10 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
       if (!res.ok) {
         throw new Error(json.error || `Import impossible (code ${res.status}). Réessaie.`);
       }
+      const count = json.titles ?? 0;
       set({
         state: "success",
-        message: `Import terminé : ${json.titles ?? 0} ${noun} reconnus, recommandations prêtes.`,
+        message: `Import terminé : ${count} ${noun}${count > 1 ? "s" : ""} ${count > 1 ? "reconnus" : "reconnu"}, recommandations prêtes.`,
       });
       router.refresh();
     } catch (err) {
