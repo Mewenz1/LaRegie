@@ -20,9 +20,9 @@ export default async function HomePage() {
               Tes goûts méritent mieux qu&apos;un algorithme.
             </h1>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-muted">
-              Entre ton nom d&apos;utilisateur Letterboxd et Serializd. On lit tes notes publiques,
-              on croise les métadonnées TMDB, et on propose des films et des séries — avec une raison
-              pour chacun, et leur disponibilité en France.
+              Importe ton export Letterboxd pour les films, ou entre ton nom d&apos;utilisateur Serializd pour les
+              séries. Sans compte, choisis simplement des genres. On croise les métadonnées TMDB et on propose des
+              films et des séries — avec une raison pour chacun, et leur disponibilité en France.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -74,8 +74,8 @@ export default async function HomePage() {
             {[
               {
                 n: "01",
-                title: "Tu donnes un pseudo",
-                text: "Letterboxd pour les films, Serializd pour les séries. Aucune inscription, aucun mot de passe.",
+                title: "Tu importes, ou tu choisis des genres",
+                text: "Export Letterboxd (Settings → Data) pour les films, pseudo Serializd ou export TV Time pour les séries. Sans compte : choisis juste des genres.",
               },
               {
                 n: "02",

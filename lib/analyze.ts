@@ -136,7 +136,7 @@ export async function importLetterboxd(
       ? `Fichiers CSV lus : ${parsed.files.join(", ")}.`
       : "Aucun fichier CSV trouvé dans ce ZIP.";
     throw new AnalyzeError(
-      `${seen} Il faut le watched.csv de l'export Letterboxd (Settings, Import & Export).`,
+      `${seen} Il faut le watched.csv de l'export Letterboxd (Settings → Data → Export your data).`,
     );
   }
   await assertTmdb();

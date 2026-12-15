@@ -5,24 +5,38 @@ export function EmptyState({
   description,
   actionHref,
   actionLabel,
+  secondaryHref,
+  secondaryLabel,
 }: {
   title: string;
   description: string;
   actionHref?: string;
   actionLabel?: string;
+  secondaryHref?: string;
+  secondaryLabel?: string;
 }) {
   return (
     <div className="card-surface flex flex-col items-start gap-4 p-8">
       <h2 className="font-display text-[28px] uppercase leading-none">{title}</h2>
       <p className="max-w-md text-sm leading-relaxed text-muted">{description}</p>
-      {actionHref && actionLabel && (
-        <Link
-          href={actionHref}
-          className="mt-1 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
-        >
-          {actionLabel}
-        </Link>
-      )}
+      <div className="mt-1 flex flex-wrap items-center gap-3">
+        {actionHref && actionLabel && (
+          <Link
+            href={actionHref}
+            className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
+          >
+            {actionLabel}
+          </Link>
+        )}
+        {secondaryHref && secondaryLabel && (
+          <Link
+            href={secondaryHref}
+            className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+          >
+            {secondaryLabel}
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
@@ -34,11 +48,13 @@ export function NoProfile({ kind }: { kind: "film" | "tv" }) {
         title={kind === "film" ? "Aucun profil films pour l'instant" : "Aucun profil séries pour l'instant"}
         description={
           kind === "film"
-            ? "Entre ton nom d'utilisateur Letterboxd sur l'accueil pour voir tes goûts et tes recommandations de films."
-            : "Entre ton nom d'utilisateur Serializd, ou importe ton export TV Time, pour voir tes recommandations de séries."
+            ? "Importe ton export Letterboxd sur l'accueil pour voir tes goûts et tes recommandations de films. Tu peux aussi choisir des genres sans compte."
+            : "Entre ton nom d'utilisateur Serializd, ou importe ton export TV Time, pour voir tes recommandations de séries. Tu peux aussi choisir des genres sans compte."
         }
         actionHref="/#analyser"
-        actionLabel="Analyser mes goûts"
+        actionLabel={kind === "film" ? "Importer mon export" : "Analyser mes séries"}
+        secondaryHref={`/sans-compte?type=${kind}`}
+        secondaryLabel="Choisir des genres"
       />
     </main>
   );

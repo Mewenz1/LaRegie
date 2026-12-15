@@ -444,6 +444,28 @@ export async function discoverByGenre(kind: MediaKind, genreId: number, pages = 
   return [...out.values()];
 }
 
+/**
+ * Découverte par plusieurs genres (mode sans compte) : « | » = union, un titre
+ * de n'importe lequel de ces genres. Au moins 300 votes pour éviter les titres
+ * confidentiels à 10/10, et tri par note TMDB.
+ */
+export async function discoverByGenres(kind: MediaKind, genreIds: number[], pages = 3): Promise<DiscoverCandidate[]> {
+  const ids = [...new Set(genreIds.filter(Boolean))];
+  if (ids.length === 0) return [];
+  const out = new Map<number, DiscoverCandidate>();
+  const last = Math.max(1, Math.min(5, pages));
+  for (let page = 1; page <= last; page++) {
+    const list = await discoverPage(
+      kind,
+      { with_genres: ids.join("|"), "vote_count.gte": 300, sort_by: "vote_average.desc" },
+      page,
+    );
+    for (const c of list) out.set(c.tmdbId, c);
+    if (list.length === 0) break;
+  }
+  return [...out.values()];
+}
+
 /** Pages de découverte pour un pays d'origine (code ISO 3166-1). */
 export async function discoverByCountry(kind: MediaKind, iso: string, pages = 2): Promise<DiscoverCandidate[]> {
   return discoverByCountries(kind, [iso], pages);
