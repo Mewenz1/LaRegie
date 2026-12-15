@@ -66,6 +66,7 @@ function Card({
   stars,
   busy,
   onRate,
+  compact,
 }: {
   item: SuggestionView;
   glow: boolean;
@@ -74,6 +75,7 @@ function Card({
   stars: number;
   busy: boolean;
   onRate: (stars: number) => void;
+  compact: boolean;
 }) {
   const availability = item.providers.length ? TYPE_LABEL[item.providers[0].type] : null;
   return (
@@ -106,8 +108,10 @@ function Card({
         </span>
       </button>
 
-      <div className="px-3.5 pb-4 pt-3">
-        <h3 className="font-display text-[19px] uppercase leading-[1.05] tracking-[0.01em]">
+      <div className={compact ? "px-2.5 pb-3 pt-2.5" : "px-3.5 pb-4 pt-3"}>
+        <h3
+          className={`font-display uppercase leading-[1.05] tracking-[0.01em] ${compact ? "text-[16px]" : "text-[19px]"}`}
+        >
           <button
             type="button"
             onClick={(e) => onOpen(item, e.currentTarget)}
@@ -116,7 +120,11 @@ function Card({
             {item.title}
           </button>
         </h3>
-        <p className="label mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-faint">
+        <p
+          className={`label flex flex-wrap items-center gap-y-1 text-faint ${
+            compact ? "mt-1.5 gap-x-1.5 text-[10px]" : "mt-2 gap-x-2"
+          }`}
+        >
           {item.countryName && (
             <span className="inline-flex items-center gap-1.5">
               <CountryFlag name={item.countryName} />
@@ -126,20 +134,30 @@ function Card({
           <span>{[item.year, item.genres.slice(0, 2).join(" · ")].filter(Boolean).join(" — ")}</span>
         </p>
         {item.director ? (
-          <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">
+          <p
+            className={`line-clamp-2 leading-relaxed text-muted ${
+              compact ? "mt-1.5 text-[12px]" : "mt-2 text-[13px]"
+            }`}
+          >
             <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
             {item.director}
           </p>
-        ) : (
-          <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-muted">{item.reason}</p>
-        )}
+        ) : item.reason ? (
+          <p className={`line-clamp-2 leading-relaxed text-muted ${compact ? "mt-1.5 text-[12px]" : "mt-2 text-[13px]"}`}>
+            {item.reason}
+          </p>
+        ) : null}
         {!item.providers.length && (
-          <p className="mt-2 text-[11px] text-accent-2">Non disponible en France</p>
+          <p className={`text-accent-2 ${compact ? "mt-1.5 text-[10px]" : "mt-2 text-[11px]"}`}>Non disponible en France</p>
         )}
         {rateable && (
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-line-soft pt-2">
+          <div
+            className={`flex items-center justify-between gap-2 border-t border-line-soft ${
+              compact ? "mt-1.5 pt-1.5" : "mt-2 pt-2"
+            }`}
+          >
             <span className="label text-faint">Ma note</span>
-            <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass="text-base" />
+            <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass={compact ? "text-sm" : "text-base"} />
           </div>
         )}
       </div>
@@ -244,8 +262,8 @@ function DetailPanel({
           </div>
 
           <div className="rounded-card border border-line bg-inset p-4">
-            <p className="text-sm leading-relaxed text-fg">{item.reason}</p>
-            <p className="mt-2 text-xs leading-relaxed text-muted">{item.common}</p>
+            {item.reason && <p className="text-sm leading-relaxed text-fg">{item.reason}</p>}
+            <p className={`text-xs leading-relaxed text-muted ${item.reason ? "mt-2" : ""}`}>{item.common}</p>
           </div>
 
           {rateable && (
@@ -352,12 +370,15 @@ export function SuggestionExplorer({
   items,
   rateable = false,
   ratings = {},
+  compact = false,
 }: {
   items: SuggestionView[];
   /** Affiche les étoiles pour noter chaque titre (sans compte, par genre). */
   rateable?: boolean;
   /** Notes déjà données, par identifiant TMDB (1 à 5 étoiles). */
   ratings?: Record<number, number>;
+  /** Cartes plus petites, 4 par ligne sur grand écran. */
+  compact?: boolean;
 }) {
   const [selected, setSelected] = useState<SuggestionView | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -450,7 +471,13 @@ export function SuggestionExplorer({
       {visible.length === 0 ? (
         <p className="card-surface p-6 text-sm text-muted">Mise à jour des propositions…</p>
       ) : (
-        <div className="list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+        <div
+          className={
+            compact
+              ? "list-in grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4"
+              : "list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3"
+          }
+        >
           {visible.map((item, index) => (
             <Card
               key={item.id}
@@ -461,6 +488,7 @@ export function SuggestionExplorer({
               stars={ratings[item.tmdbId] ?? 0}
               busy={busyId === item.tmdbId}
               onRate={(stars) => void rate(item, stars)}
+              compact={compact}
             />
           ))}
         </div>

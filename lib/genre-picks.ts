@@ -2,7 +2,7 @@ import { countryName } from "./countries";
 import { db } from "./db";
 import { parseFrProviders } from "./providers";
 import { buildAffinities, COMMON_PHRASES, scoreCandidate, type Affinities, type Candidate } from "./recommend";
-import { discoverByGenres, genreCatalog, hasTmdbKey, watchProvidersFr } from "./tmdb";
+import { discoverByGenres, genreCatalog, getTitle, hasTmdbKey, watchProvidersFr } from "./tmdb";
 import type { MediaKind, Provider, SuggestionView } from "./types";
 
 /**
@@ -212,12 +212,21 @@ export async function loadGenrePicks(
     .slice(0, GENRE_PICK_LIMIT);
 
   const providerMap = new Map<number, Provider[]>();
+  const detailMap = new Map<number, { director: string | null; countryCode: string | null; countryName: string | null }>();
   for (let i = 0; i < ranked.length; i += PROVIDER_CHUNK) {
     const chunk = ranked.slice(i, i + PROVIDER_CHUNK);
     await Promise.all(
       chunk.map(async ({ candidate }) => {
-        const raw = await watchProvidersFr(kind, candidate.tmdbId).catch(() => null);
+        const [raw, detail] = await Promise.all([
+          watchProvidersFr(kind, candidate.tmdbId).catch(() => null),
+          getTitle(kind, candidate.tmdbId).catch(() => null),
+        ]);
         providerMap.set(candidate.tmdbId, parseFrProviders(raw));
+        detailMap.set(candidate.tmdbId, {
+          director: detail?.director ?? null,
+          countryCode: detail?.countryCode ?? candidate.countryCode,
+          countryName: detail?.countryName ?? (candidate.countryCode ? countryName(candidate.countryCode) : null),
+        });
       }),
     );
   }
@@ -226,6 +235,7 @@ export async function loadGenrePicks(
     const names = c.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
     const likedColors = liked.filter((l) => match.matched.includes(l.option.id));
     const primary = likedColors[0]?.option.name ?? names[0] ?? "";
+    const detail = detailMap.get(c.tmdbId);
     return {
       id: `genre-${kind}-${c.tmdbId}`,
       tmdbId: c.tmdbId,
@@ -235,12 +245,13 @@ export async function loadGenrePicks(
       poster: c.poster,
       overview: c.overview,
       genres: names,
-      countryCode: c.countryCode,
-      countryName: c.countryCode ? countryName(c.countryCode) : null,
-      director: null,
+      countryCode: detail?.countryCode ?? null,
+      countryName: detail?.countryName ?? null,
+      director: detail?.director ?? null,
       providers: providerMap.get(c.tmdbId) ?? [],
       score,
-      reason: `Parce que tu as noté ${likedColors.map((l) => `${l.option.name} ${l.note}/10`).join(", ")}.`,
+      // Pas de phrase « Parce que tu as noté… » sur les cartes : réalisateur et pays à la place.
+      reason: "",
       common: COMMON_PHRASES[primary] ?? `Un titre ${primary ? `${primary.toLowerCase()} ` : ""}bien noté par les spectateurs.`,
       seedTitle: null,
       seedRating: null,

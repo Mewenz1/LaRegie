@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { GenreNotesForm } from "@/components/genre-notes-form";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
+import { GENRES_COOKIE, parseSavedGenreNotes } from "@/lib/genre-prefs";
 import { genreOptions, loadGenrePicks, loadNotesContext, type GenreNote } from "@/lib/genre-picks";
 import { getViewer } from "@/lib/owner";
 import type { MediaKind } from "@/lib/types";
@@ -47,8 +49,20 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   const label = kind === "film" ? "Films" : "Séries";
   const noun = kind === "film" ? "film" : "série";
 
-  const hasSelection = sp.g !== undefined || sp.genre !== undefined || sp.sans !== undefined;
-  const genreNotes = sp.g !== undefined ? parseGenreNotes(sp.g) : legacyNotes(sp);
+  // Choix mémorisés dans un cookie : on les retrouve en changeant de page.
+  const jar = await cookies();
+  const saved = parseSavedGenreNotes(jar.get(GENRES_COOKIE)?.value)[kind] ?? {};
+  const savedNotes: GenreNote[] = Object.entries(saved).map(([slug, note]) => ({ slug, note }));
+
+  const urlNotes =
+    sp.g !== undefined
+      ? parseGenreNotes(sp.g)
+      : sp.genre !== undefined || sp.sans !== undefined
+        ? legacyNotes(sp)
+        : null;
+  const genreNotes = urlNotes ?? savedNotes;
+  const hasSelection = urlNotes !== null || savedNotes.length > 0;
+
   const initial: Record<string, number> = {};
   for (const { slug, note } of genreNotes) initial[slug] = Math.min(10, Math.max(0, Math.round(note)));
 
@@ -95,7 +109,13 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
           </p>
         </div>
       ) : (
-        <GenreNotesForm key={kind} kind={kind} options={options} initial={initial} />
+        <GenreNotesForm
+          key={kind}
+          kind={kind}
+          options={options}
+          initial={initial}
+          collapsed={hasSelection}
+        />
       )}
 
       {hasSelection && result.liked.length === 0 && options.length > 0 && (
@@ -105,17 +125,9 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
       )}
 
       {result.liked.length > 0 && (
-        <section className="mt-10 space-y-6">
+        <section className="mt-8 space-y-6">
           <div>
-            <p className="label text-accent">
-              {label} · {result.liked.map((l) => `${l.option.name} ${l.note}/10`).join(", ")}
-              {result.avoided.length > 0 && (
-                <span className="text-faint">
-                  {" "}
-                  · sans {result.avoided.map((a) => `${a.option.name} (${a.note}/10)`).join(", ")}
-                </span>
-              )}
-            </p>
+            <p className="label text-accent">{label}</p>
             <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
               {result.items.length} {noun}
               {result.items.length > 1 ? "s" : ""} à voir
@@ -158,7 +170,7 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
               </p>
             )}
           </div>
-          <SuggestionExplorer items={result.items} rateable ratings={notesCtx?.ratedStars ?? {}} />
+          <SuggestionExplorer items={result.items} rateable ratings={notesCtx?.ratedStars ?? {}} compact />
         </section>
       )}
     </main>

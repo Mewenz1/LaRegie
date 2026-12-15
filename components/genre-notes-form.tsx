@@ -8,15 +8,20 @@ type Option = { id: number; name: string; slug: string };
 /**
  * Écran avant les propositions par genre : une note de 0 à 10 par genre,
  * avec le repère 0 à gauche (ne veut pas), 5 au milieu (neutre), 10 à droite (adore).
+ * Une fois les choix faits, le formulaire se replie en une barre compacte
+ * qu'on peut rouvrir pour changer ses notes.
  */
 export function GenreNotesForm({
   kind,
   options,
   initial,
+  collapsed = false,
 }: {
   kind: "film" | "tv";
   options: Option[];
   initial: Record<string, number>;
+  /** Vrai quand des choix existent déjà : le formulaire démarre replié. */
+  collapsed?: boolean;
 }) {
   const router = useRouter();
   const [notes, setNotes] = useState<Record<string, number>>(() => {
@@ -24,19 +29,63 @@ export function GenreNotesForm({
     for (const o of options) base[o.slug] = initial[o.slug] ?? 5;
     return base;
   });
+  const [editing, setEditing] = useState(!collapsed);
   const [busy, setBusy] = useState(false);
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const g = options
-      .filter((o) => notes[o.slug] !== 5)
-      .map((o) => `${o.slug}:${notes[o.slug]}`)
-      .join(",");
-    setBusy(true);
-    router.push(`/sans-compte?type=${kind}&g=${encodeURIComponent(g)}`);
-  }
+  const [error, setError] = useState<string | null>(null);
 
   const changed = options.filter((o) => notes[o.slug] !== 5).length;
+  const liked = options.filter((o) => (notes[o.slug] ?? 5) > 5).length;
+  const avoided = options.filter((o) => (notes[o.slug] ?? 5) < 5).length;
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const chosen: Record<string, number> = {};
+    for (const o of options) {
+      const note = notes[o.slug];
+      if (note != null && note !== 5) chosen[o.slug] = note;
+    }
+    try {
+      // Garde les choix en mémoire (cookie) pour les retrouver en changeant de page.
+      const res = await fetch("/api/genre-prefs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, notes: chosen }),
+      });
+      if (!res.ok) throw new Error("Choix de genres impossibles à enregistrer.");
+      const hasChosen = Object.keys(chosen).length > 0;
+      setEditing(false);
+      setBusy(false);
+      router.push(`/sans-compte?type=${kind}${hasChosen ? "" : "&g="}`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Choix de genres impossibles à enregistrer.");
+      setBusy(false);
+    }
+  }
+
+  if (!editing) {
+    return (
+      <div className="card-surface mt-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div>
+          <p className="label text-faint">Tes genres sur 10</p>
+          <p className="mt-1 text-xs text-muted">
+            {changed > 0
+              ? `${liked} genre${liked > 1 ? "s" : ""} aimé${liked > 1 ? "s" : ""}, ${avoided} évité${avoided > 1 ? "s" : ""} — enregistré.`
+              : "Aucun genre choisi pour l'instant."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+        >
+          Modifier mes genres
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={onSubmit} className="card-surface mt-6 p-6">
@@ -105,6 +154,20 @@ export function GenreNotesForm({
           >
             Tout remettre à neutre
           </button>
+        )}
+        {collapsed && (
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            className="text-xs text-muted underline decoration-line-strong underline-offset-4 transition-colors duration-200 hover:text-accent"
+          >
+            Réduire
+          </button>
+        )}
+        {error && (
+          <p className="text-xs text-accent-2" role="alert">
+            {error}
+          </p>
         )}
       </div>
     </form>
