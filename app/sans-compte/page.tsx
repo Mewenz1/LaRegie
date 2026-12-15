@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GenreNotesForm } from "@/components/genre-notes-form";
+import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
-import { genreOptions, loadGenrePicks, loadNotesContext } from "@/lib/genre-picks";
+import { genreOptions, loadGenrePicks, loadNotesContext, type GenreNote } from "@/lib/genre-picks";
 import { getViewer } from "@/lib/owner";
 import type { MediaKind } from "@/lib/types";
 
@@ -15,29 +17,51 @@ function parseKind(value: string | string[] | undefined): MediaKind {
   return v === "tv" || v === "series" ? "tv" : "film";
 }
 
-function parseSlugs(value: string | string[] | undefined): string[] {
-  const raw = Array.isArray(value) ? value : value ? [value] : [];
-  return [...new Set(raw.flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter(Boolean))].slice(0, 5);
+/** « g=drame:9,comedie:7 » → notes par genre. */
+function parseGenreNotes(value: string | string[] | undefined): GenreNote[] {
+  const raw = Array.isArray(value) ? value.join(",") : value ?? "";
+  const out: GenreNote[] = [];
+  for (const part of raw.split(",")) {
+    const [slugRaw, noteRaw] = part.split(":");
+    const slug = slugRaw?.trim().toLowerCase();
+    if (!slug) continue;
+    const note = Number(noteRaw);
+    out.push({ slug, note: Number.isFinite(note) ? note : 5 });
+  }
+  return out;
+}
+
+/** Anciens liens : genre = aimé (9/10), sans = évité (1/10). */
+function legacyNotes(sp: SP): GenreNote[] {
+  const read = (value: string | string[] | undefined) =>
+    (Array.isArray(value) ? value : value ? [value] : []).flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter(Boolean);
+  return [
+    ...read(sp.genre).map((slug) => ({ slug, note: 9 })),
+    ...read(sp.sans).map((slug) => ({ slug, note: 1 })),
+  ];
 }
 
 export default async function SansComptePage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const kind = parseKind(sp.type);
-  const requested = parseSlugs(sp.genre);
-  const excludedRequested = parseSlugs(sp.sans);
+  const label = kind === "film" ? "Films" : "Séries";
+  const noun = kind === "film" ? "film" : "série";
+
+  const hasSelection = sp.g !== undefined || sp.genre !== undefined || sp.sans !== undefined;
+  const genreNotes = sp.g !== undefined ? parseGenreNotes(sp.g) : legacyNotes(sp);
+  const initial: Record<string, number> = {};
+  for (const { slug, note } of genreNotes) initial[slug] = Math.min(10, Math.max(0, Math.round(note)));
+
   const options = await genreOptions(kind);
   const viewer = await getViewer();
   const notesCtx = viewer ? await loadNotesContext(kind, viewer.ownerId) : null;
   const ratedCount = notesCtx?.ratedIds.size ?? 0;
-  const result =
-    requested.length > 0
-      ? await loadGenrePicks(kind, requested, excludedRequested, {
-          ratedIds: notesCtx?.ratedIds,
-          affinities: notesCtx?.affinities,
-        })
-      : { selected: [], excluded: [], items: [] };
-  const label = kind === "film" ? "Films" : "Séries";
-  const noun = kind === "film" ? "film" : "série";
+  const result = hasSelection
+    ? await loadGenrePicks(kind, genreNotes, {
+        ratedIds: notesCtx?.ratedIds,
+        affinities: notesCtx?.affinities,
+      })
+    : { liked: [], avoided: [], items: [] };
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-10 pt-12">
@@ -46,9 +70,9 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
         Choisis tes genres.
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        Pas besoin de compte : choisis films ou séries, coche quelques genres, et on propose des titres bien notés,
-        avec leur disponibilité en France. Tu peux exclure un genre, et noter les titres proposés avec des étoiles :
-        la liste s&apos;actualise selon tes notes.
+        Pas besoin de compte : note chaque genre sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose
+        ensuite des titres bien notés, avec leur disponibilité en France. Tu peux aussi noter les titres proposés
+        avec des étoiles : ils sortent de la liste, et « Actualiser les préférences » recalcule le classement.
       </p>
 
       <nav className="mt-8 flex flex-wrap gap-2" aria-label="Films ou séries">
@@ -71,71 +95,25 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
           </p>
         </div>
       ) : (
-        <form method="get" action="/sans-compte" className="card-surface mt-6 p-6">
-          <input type="hidden" name="type" value={kind} />
-          <h2 className="label text-faint">Genres {kind === "film" ? "films" : "séries"}</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {options.map((g) => (
-              <label
-                key={g.slug}
-                className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[13px] text-fg transition-colors duration-200 hover:border-accent"
-              >
-                <input
-                  type="checkbox"
-                  name="genre"
-                  value={g.slug}
-                  defaultChecked={requested.includes(g.slug)}
-                  className="h-3.5 w-3.5 accent-[var(--color-accent)]"
-                />
-                {g.name}
-              </label>
-            ))}
-          </div>
-
-          <fieldset className="mt-6 border-t border-line-soft pt-5">
-            <legend className="label text-faint">Genres à exclure (facultatif)</legend>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              Les titres qui portent un de ces genres ne seront pas proposés.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {options.map((g) => (
-                <label
-                  key={`sans-${g.slug}`}
-                  className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[13px] text-muted transition-colors duration-200 hover:border-accent-2 hover:text-fg"
-                >
-                  <input
-                    type="checkbox"
-                    name="sans"
-                    value={g.slug}
-                    defaultChecked={excludedRequested.includes(g.slug)}
-                    className="h-3.5 w-3.5 accent-[var(--color-accent-2)]"
-                  />
-                  {g.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <button
-            type="submit"
-            className="mt-5 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
-          >
-            Voir les {label.toLowerCase()} par genre
-          </button>
-        </form>
+        <GenreNotesForm key={kind} kind={kind} options={options} initial={initial} />
       )}
 
-      {(requested.length > 0 || excludedRequested.length > 0) && result.selected.length === 0 && options.length > 0 && (
-        <p className="mt-6 text-sm text-accent-2">Coche au moins un genre à voir (différent des genres exclus).</p>
+      {hasSelection && result.liked.length === 0 && options.length > 0 && (
+        <p className="mt-6 text-sm text-accent-2">
+          Monte au moins un genre au-dessus de 5 (Neutre) pour voir des propositions.
+        </p>
       )}
 
-      {result.selected.length > 0 && (
+      {result.liked.length > 0 && (
         <section className="mt-10 space-y-6">
           <div>
             <p className="label text-accent">
-              {label} · {result.selected.map((g) => g.name).join(", ")}
-              {result.excluded.length > 0 && (
-                <span className="text-faint"> · sans {result.excluded.map((g) => g.name).join(", ")}</span>
+              {label} · {result.liked.map((l) => `${l.option.name} ${l.note}/10`).join(", ")}
+              {result.avoided.length > 0 && (
+                <span className="text-faint">
+                  {" "}
+                  · sans {result.avoided.map((a) => `${a.option.name} (${a.note}/10)`).join(", ")}
+                </span>
               )}
             </p>
             <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
@@ -143,32 +121,44 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
               {result.items.length > 1 ? "s" : ""} à voir
             </h2>
             <p className="mt-3 text-xs leading-relaxed text-faint">
-              Classés selon les genres choisis et la note TMDB. Les titres sans affiche ou sans synopsis sont écartés.
+              Classés selon tes genres notés sur 10 et la note TMDB. Les titres sans affiche ou sans synopsis sont
+              écartés.
             </p>
-            {ratedCount > 0 ? (
-              <p className="mt-2 text-xs leading-relaxed text-muted">
-                Classement ajusté selon tes {ratedCount} note{ratedCount > 1 ? "s" : ""}. Les titres notés sont
-                retirés des propositions.{" "}
-                <Link href={`/notes?type=${kind}`} className="underline underline-offset-2 hover:text-accent">
-                  Voir mes notes
-                </Link>
-              </p>
-            ) : (
-              <p className="mt-2 text-xs leading-relaxed text-muted">
-                Note un titre avec les étoiles : il quitte les propositions et la liste se reclasse selon tes goûts.
-              </p>
-            )}
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-inset p-4">
+              <div className="max-w-xl">
+                <p className="text-xs leading-relaxed text-muted">
+                  {notesCtx?.needsRefresh ? (
+                    <>
+                      <span className="font-semibold text-fg">Tes notes ont changé.</span> Clique sur
+                      « Actualiser les préférences » pour recalculer le classement et les propositions.
+                    </>
+                  ) : ratedCount > 0 ? (
+                    <>
+                      Classement ajusté selon tes {ratedCount} note{ratedCount > 1 ? "s" : ""}. Les titres notés sont
+                      retirés des propositions.
+                    </>
+                  ) : (
+                    <>
+                      Note un titre avec les étoiles : il quitte les propositions. Ensuite, « Actualiser les
+                      préférences » recalcule le classement selon tes notes.
+                    </>
+                  )}{" "}
+                  {ratedCount > 0 && (
+                    <Link href={`/notes?type=${kind}`} className="underline underline-offset-2 hover:text-accent">
+                      Voir mes notes
+                    </Link>
+                  )}
+                </p>
+              </div>
+              <RefreshNotesButton kind={kind} dirty={notesCtx?.needsRefresh ?? false} />
+            </div>
             {result.notice && (
               <p className="mt-3 max-w-xl rounded-card border border-line bg-inset px-3 py-2 text-xs leading-relaxed text-muted">
                 {result.notice}
               </p>
             )}
           </div>
-          <SuggestionExplorer
-            items={result.items}
-            rateable
-            ratings={notesCtx?.ratedStars ?? {}}
-          />
+          <SuggestionExplorer items={result.items} rateable ratings={notesCtx?.ratedStars ?? {}} />
         </section>
       )}
     </main>

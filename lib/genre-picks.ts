@@ -6,9 +6,10 @@ import { discoverByGenres, genreCatalog, hasTmdbKey, watchProvidersFr } from "./
 import type { MediaKind, Provider, SuggestionView } from "./types";
 
 /**
- * Mode sans compte : propositions faites à partir des genres choisis.
- * Aucun profil, aucun historique : on demande à TMDB les titres de chaque
- * genre, on garde les mieux notés, puis on ajoute les disponibilités en France.
+ * Mode sans compte : propositions faites à partir des genres notés sur 10.
+ * 0 = ne veut pas (genre évité), 5 = neutre, 10 = adore (genre préféré).
+ * Aucun profil, aucun historique : on demande à TMDB les titres des genres
+ * aimés, on garde les mieux notés, puis on ajoute les disponibilités en France.
  */
 
 /** Nombre de titres proposés au maximum. */
@@ -23,14 +24,29 @@ const QUALITY_PRIOR_NOTE = 6.9;
 
 export type GenreOption = { id: number; name: string; slug: string };
 
+/** Note d'un genre sur 10 (0 = ne veut pas, 5 = neutre, 10 = adore). */
+export type GenreNote = { slug: string; note: number };
+
 /** Contexte de notes d'un invité (ou d'un compte) pour ce type de titre. */
 export type NotesContext = {
   /** Note en étoiles (1 à 5) par identifiant TMDB. */
   ratedStars: Record<number, number>;
   /** Titres déjà notés, à retirer des propositions. */
   ratedIds: Set<number>;
-  /** Affinités issues des notes, pour reclasser les propositions. */
+  /** Affinités issues des notes (null si les préférences restent à actualiser). */
   affinities: Affinities | null;
+  /** Vrai si des notes ont changé depuis le dernier calcul des propositions. */
+  needsRefresh: boolean;
+};
+
+export type GenrePicksResult = {
+  /** Genres aimés (note > 5), avec leur note. */
+  liked: { option: GenreOption; note: number }[];
+  /** Genres à éviter (note < 5), avec leur note. */
+  avoided: { option: GenreOption; note: number }[];
+  items: SuggestionView[];
+  /** Message à afficher quand TMDB manque ou ne répond pas. */
+  notice?: string;
 };
 
 function parseGenres(raw: string): string[] {
@@ -64,7 +80,7 @@ export async function loadNotesContext(kind: MediaKind, ownerId: string): Promis
   });
   const ratedStars: Record<number, number> = {};
   const ratedIds = new Set<number>();
-  if (!profile) return { ratedStars, ratedIds, affinities: null };
+  if (!profile) return { ratedStars, ratedIds, affinities: null, needsRefresh: false };
   const entries = profile.entries.map((e) => ({
     tmdbId: e.tmdbId,
     title: e.title,
@@ -80,18 +96,14 @@ export async function loadNotesContext(kind: MediaKind, ownerId: string): Promis
     ratedIds.add(e.tmdbId);
     if (e.rating != null) ratedStars[e.tmdbId] = Math.round(e.rating / 2);
   }
-  return { ratedStars, ratedIds, affinities: entries.length ? buildAffinities(entries) : null };
+  const needsRefresh = profile.prefsDirty && entries.length > 0;
+  return {
+    ratedStars,
+    ratedIds,
+    affinities: entries.length > 0 && !needsRefresh ? buildAffinities(entries) : null,
+    needsRefresh,
+  };
 }
-
-export type GenrePicksResult = {
-  /** Genres reconnus parmi ceux demandés. */
-  selected: GenreOption[];
-  /** Genres exclus reconnus. */
-  excluded: GenreOption[];
-  items: SuggestionView[];
-  /** Message à afficher quand TMDB manque ou ne répond pas. */
-  notice?: string;
-};
 
 /** Genres TMDB en français, triés par nom. Liste vide si TMDB ne répond pas. */
 export async function genreOptions(kind: MediaKind): Promise<GenreOption[]> {
@@ -106,75 +118,78 @@ export async function genreOptions(kind: MediaKind): Promise<GenreOption[]> {
 }
 
 /**
- * Note de 50 à 99 : 60 % de genres choisis retrouvés, 40 % de qualité TMDB
- * (moyenne lissée par le nombre de votes). Sert au classement et à l'anneau.
+ * Part de genre d'un titre : 60 % du genre aimé le plus fort, 40 % de la moyenne
+ * des genres aimés présents. Un titre sans genre aimé vaut 0.
  */
-export function genrePickScore(matched: number, total: number, voteAverage: number, voteCount: number): number {
-  if (total <= 0 || matched <= 0) return 0;
-  const genrePart = Math.min(1, matched / total);
+export function genrePart(genreIds: number[], weights: Map<number, number>): { part: number; matched: number[] } {
+  const matched = genreIds.filter((id) => weights.has(id));
+  if (matched.length === 0) return { part: 0, matched };
+  const ws = matched.map((id) => weights.get(id) ?? 0);
+  const max = Math.max(...ws);
+  const mean = ws.reduce((acc, w) => acc + w, 0) / ws.length;
+  return { part: Math.min(1, Math.max(0, max * 0.6 + mean * 0.4)), matched };
+}
+
+/** Note de 50 à 99 : 60 % de genres aimés retrouvés, 40 % de qualité TMDB lissée. */
+export function genrePickScore(part: number, voteAverage: number, voteCount: number): number {
+  if (part <= 0) return 0;
   const note = Math.min(10, Math.max(0, voteAverage));
   const votes = Math.max(0, voteCount);
   const bayes = (votes * note + QUALITY_PRIOR_VOTES * QUALITY_PRIOR_NOTE) / (votes + QUALITY_PRIOR_VOTES);
   const qualityPart = Math.min(1, Math.max(0, (bayes - 5) / 4));
-  return Math.round(50 + 49 * (0.6 * genrePart + 0.4 * qualityPart));
+  return Math.round(50 + 49 * (0.6 * part + 0.4 * qualityPart));
 }
 
 export async function loadGenrePicks(
   kind: MediaKind,
-  slugs: string[],
-  excludeSlugs: string[] = [],
+  genreNotes: GenreNote[],
   notes?: { ratedIds?: Set<number>; affinities?: Affinities | null },
 ): Promise<GenrePicksResult> {
   const catalog = await genreCatalog(kind).catch(() => []);
   const bySlug = new Map(catalog.map((g) => [g.slug, g]));
-  const wanted = [...new Set(slugs.map((s) => s.trim()).filter(Boolean))];
-  const selected = wanted.map((s) => bySlug.get(s)).filter((g): g is GenreOption => Boolean(g));
-  const excluded = [...new Set(excludeSlugs.map((s) => s.trim()).filter(Boolean))]
-    .map((s) => bySlug.get(s))
-    .filter((g): g is GenreOption => Boolean(g));
-  // Un genre exclu ne sert jamais de genre choisi.
-  const excludedIds = new Set(excluded.map((g) => g.id));
-  const kept = selected.filter((g) => !excludedIds.has(g.id));
-  if (kept.length === 0) return { selected: kept, excluded, items: [] };
+  const clean = new Map<string, number>();
+  for (const entry of genreNotes) {
+    const slug = entry.slug.trim().toLowerCase();
+    if (!slug || !Number.isFinite(entry.note)) continue;
+    clean.set(slug, Math.min(10, Math.max(0, Math.round(entry.note * 10) / 10)));
+  }
+  const liked = [...clean.entries()]
+    .filter(([slug, note]) => note > 5 && bySlug.has(slug))
+    .map(([slug, note]) => ({ option: bySlug.get(slug)!, note }));
+  const avoided = [...clean.entries()]
+    .filter(([slug, note]) => note < 5 && bySlug.has(slug))
+    .map(([slug, note]) => ({ option: bySlug.get(slug)!, note }));
+
+  if (liked.length === 0) return { liked, avoided, items: [] };
   if (!hasTmdbKey()) {
     return {
-      selected: kept,
-      excluded,
+      liked,
+      avoided,
       items: [],
       notice: "Aucune clé TMDB n'est configurée : impossible de chercher des titres par genre pour l'instant.",
     };
   }
 
-  const selectedIds = new Set(kept.map((g) => g.id));
+  const likedIds = new Map(liked.map((l) => [l.option.id, (l.note - 5) / 5])); // 0,1 à 1
+  const avoidedIds = new Set(avoided.map((a) => a.option.id));
   const affinities = notes?.affinities ?? null;
   // Un peu plus de pages quand des titres sont déjà notés ou reclassés.
   const pages = affinities || (notes?.ratedIds?.size ?? 0) > 0 ? 4 : PAGES;
-  const list = await discoverByGenres(kind, [...selectedIds], pages).catch(() => []);
+  const list = await discoverByGenres(kind, [...likedIds.keys()], pages).catch(() => []);
   const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
 
-  // Un titre peut couvrir plusieurs genres choisis : on note combien il en couvre.
   const ranked = list
-    // Un titre qui porte un genre exclu est écarté.
-    .filter((c) => !c.genreIds.some((id) => excludedIds.has(id)))
+    // Un titre qui porte un genre évité (note sous 5) est écarté.
+    .filter((c) => !c.genreIds.some((id) => avoidedIds.has(id)))
     // Un titre déjà noté n'est plus proposé.
     .filter((c) => !notes?.ratedIds?.has(c.tmdbId))
     // Mêmes critères que le reste du site : affiche, synopsis, votes suffisants.
     .filter((c) => c.poster && c.overview && c.voteCount >= MIN_VOTES)
-    .map((candidate) => {
-      const matched = new Set(
-        kept.filter((g) => candidate.genreIds.includes(g.id)).map((g) => g.slug),
-      );
-      return { candidate, matched };
-    })
-    .filter((entry) => entry.matched.size > 0)
+    .map((candidate) => ({ candidate, match: genrePart(candidate.genreIds, likedIds) }))
+    .filter((entry) => entry.match.matched.length > 0)
     .map((entry) => {
-      let score = genrePickScore(
-        entry.matched.size,
-        kept.length,
-        entry.candidate.voteAverage,
-        entry.candidate.voteCount,
-      );
-      // Avec des notes : même moteur que les imports, les genres aimés remontent.
+      let score = genrePickScore(entry.match.part, entry.candidate.voteAverage, entry.candidate.voteCount);
+      // Après « Actualiser les préférences » : même moteur que les imports.
       if (affinities) {
         const names = entry.candidate.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
         const candidate: Candidate = {
@@ -207,10 +222,10 @@ export async function loadGenrePicks(
     );
   }
 
-  const items: SuggestionView[] = ranked.map(({ candidate: c, matched, score }) => {
+  const items: SuggestionView[] = ranked.map(({ candidate: c, match, score }) => {
     const names = c.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
-    const matchedNames = kept.filter((g) => matched.has(g.slug)).map((g) => g.name);
-    const primary = matchedNames[0] ?? names[0] ?? "";
+    const likedColors = liked.filter((l) => match.matched.includes(l.option.id));
+    const primary = likedColors[0]?.option.name ?? names[0] ?? "";
     return {
       id: `genre-${kind}-${c.tmdbId}`,
       tmdbId: c.tmdbId,
@@ -225,7 +240,7 @@ export async function loadGenrePicks(
       director: null,
       providers: providerMap.get(c.tmdbId) ?? [],
       score,
-      reason: `Parce que tu as choisi ${matchedNames.join(", ")}.`,
+      reason: `Parce que tu as noté ${likedColors.map((l) => `${l.option.name} ${l.note}/10`).join(", ")}.`,
       common: COMMON_PHRASES[primary] ?? `Un titre ${primary ? `${primary.toLowerCase()} ` : ""}bien noté par les spectateurs.`,
       seedTitle: null,
       seedRating: null,
@@ -235,5 +250,5 @@ export async function loadGenrePicks(
     };
   });
 
-  return { selected: kept, excluded, items };
+  return { liked, avoided, items };
 }

@@ -820,6 +820,7 @@ export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId
     data: {
       fetchedAt: new Date(),
       excludedCount: result.excluded,
+      prefsDirty: false,
       lastError: result.warning ?? (profile.source === NOTES_SOURCE ? null : profile.lastError),
     },
   });
@@ -854,8 +855,11 @@ export async function findNotesProfile(kind: MediaKind, ownerId: string) {
   return db.profile.findUnique({ where: { kind_source_username: { kind, source: NOTES_SOURCE, username: ownerId } } });
 }
 
-/** Met à jour le nombre de titres notés et la liste des titres exclus. */
-async function syncNotesProfile(profileId: string): Promise<number> {
+/**
+ * Met à jour le nombre de titres notés et la liste des titres exclus.
+ * `markDirty` signale que les préférences restent à recalculer (bouton « Actualiser les préférences »).
+ */
+async function syncNotesProfile(profileId: string, markDirty = false): Promise<number> {
   const rows = await db.entry.findMany({
     where: { profileId },
     select: { tmdbId: true, title: true, year: true },
@@ -868,7 +872,7 @@ async function syncNotesProfile(profileId: string): Promise<number> {
       historyRead: rows.length,
       historyComplete: true,
       watchedKeys: JSON.stringify(watchedKeys),
-      fetchedAt: new Date(),
+      ...(markDirty ? { prefsDirty: true } : {}),
     },
   });
   return rows.length;
@@ -885,7 +889,8 @@ async function shouldActivateNotes(ownerId: string, kind: MediaKind, profileId: 
 
 /**
  * Note un film ou une série (1 à 5 étoiles, stockées sur 10 comme un import).
- * Recalcule aussitôt les propositions avec le même moteur et les mêmes poids.
+ * N'enregistre que la note, sans recalculer les propositions : le titre sort juste
+ * des listes. Le calcul se fait au clic sur « Actualiser les préférences ».
  */
 export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number, stars: number) {
   if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
@@ -929,11 +934,10 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
     create: { profileId, tmdbId, ...data },
     update: data,
   });
-  await syncNotesProfile(profileId);
+  await syncNotesProfile(profileId, true);
   const activateNotes = await shouldActivateNotes(ownerId, kind, profileId);
   if (activateNotes) await activate(kind, profileId, ownerId);
-  const result = await rebuildProfile(kind, profileId, ownerId, false);
-  return { profileId, count: result.count, warning: result.warning };
+  return { profileId, needsRefresh: true };
 }
 
 /** Retire une note. Supprime le profil « notes » quand il ne reste aucun titre. */
@@ -941,7 +945,7 @@ export async function unrateTitle(ownerId: string, kind: MediaKind, tmdbId: numb
   const existing = await findNotesProfile(kind, ownerId);
   if (!existing) return { profileId: null, count: 0 };
   await db.entry.deleteMany({ where: { profileId: existing.id, tmdbId } });
-  const remaining = await syncNotesProfile(existing.id);
+  const remaining = await syncNotesProfile(existing.id, true);
   const activateNotes = await shouldActivateNotes(ownerId, kind, existing.id);
   if (remaining === 0) {
     await db.suggestion.deleteMany({ where: { profileId: existing.id } });
@@ -952,8 +956,21 @@ export async function unrateTitle(ownerId: string, kind: MediaKind, tmdbId: numb
     return { profileId: null, count: 0 };
   }
   if (activateNotes) await activate(kind, existing.id, ownerId);
-  const result = await rebuildProfile(kind, existing.id, ownerId, false);
-  return { profileId: existing.id, count: result.count, warning: result.warning };
+  return { profileId: existing.id, needsRefresh: true };
+}
+
+/**
+ * Recalcule les propositions à partir de toutes les notes (bouton « Actualiser les préférences »).
+ * Même moteur et mêmes poids qu'un import.
+ */
+export async function refreshNotes(kind: MediaKind, ownerId: string) {
+  const profile = await findNotesProfile(kind, ownerId);
+  if (!profile) throw new AnalyzeError("Note d'abord au moins un titre pour calculer tes préférences.");
+  const count = await db.entry.count({ where: { profileId: profile.id } });
+  if (count === 0) throw new AnalyzeError("Note d'abord au moins un titre pour calculer tes préférences.");
+  const activateNotes = await shouldActivateNotes(ownerId, kind, profile.id);
+  if (activateNotes) await activate(kind, profile.id, ownerId);
+  return rebuildProfile(kind, profile.id, ownerId, false);
 }
 
 export { TmdbError };

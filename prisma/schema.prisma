@@ -24,6 +24,7 @@ model Profile {
   historyComplete Boolean @default(true)
   watchedKeys String   @default("[]") // JSON : [{ tmdbId, title, year }] de TOUT l'historique
   excludedCount Int    @default(0) // candidats déjà vus retirés pendant la génération
+  prefsDirty  Boolean  @default(false) // notes modifiées depuis le dernier calcul des propositions
   fetchedAt   DateTime @default(now())
   lastError   String?
   entries     Entry[]

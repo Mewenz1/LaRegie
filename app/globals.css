@@ -437,3 +437,34 @@
 
   
 }
+
+/* Curseur de préférence (0 à 10) : piste en dégradé, pouce rond. */
+.range-pref {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-accent-2) 0%, var(--color-line-strong) 50%, var(--color-accent) 100%);
+  outline: none;
+  cursor: pointer;
+}
+
+.range-pref::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-fg);
+  border: 2px solid var(--color-ink);
+  cursor: pointer;
+}
+
+.range-pref::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-fg);
+  border: 2px solid var(--color-ink);
+  cursor: pointer;
+}

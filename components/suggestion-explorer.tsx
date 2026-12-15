@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountryFlag } from "./country-flag";
 import { COUNTRY_FR } from "@/lib/countries";
@@ -360,7 +359,6 @@ export function SuggestionExplorer({
   /** Notes déjà données, par identifiant TMDB (1 à 5 étoiles). */
   ratings?: Record<number, number>;
 }) {
-  const router = useRouter();
   const [selected, setSelected] = useState<SuggestionView | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -394,34 +392,32 @@ export function SuggestionExplorer({
     if (selected && !visible.some((i) => i.id === selected.id)) setSelected(null);
   }, [visible, selected]);
 
-  const rate = useCallback(
-    async (item: SuggestionView, stars: number) => {
-      setBusyId(item.tmdbId);
-      setRateError(null);
-      setHiddenIds((prev) => new Set(prev).add(item.tmdbId));
-      try {
-        const res = await fetch("/api/notes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: item.mediaKind, tmdbId: item.tmdbId, stars }),
-        });
-        const json = (await res.json().catch(() => ({}))) as { error?: string };
-        if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
-        router.refresh();
-      } catch (err) {
-        // Échec : la carte revient et le message s'affiche.
-        setHiddenIds((prev) => {
-          const next = new Set(prev);
-          next.delete(item.tmdbId);
-          return next;
-        });
-        setRateError(err instanceof Error ? err.message : "Note impossible à enregistrer.");
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [router],
-  );
+  // Enregistre la note sans recalculer les propositions : le titre sort juste
+  // de la liste. Le recalcul se fait avec le bouton « Actualiser les préférences ».
+  const rate = useCallback(async (item: SuggestionView, stars: number) => {
+    setBusyId(item.tmdbId);
+    setRateError(null);
+    setHiddenIds((prev) => new Set(prev).add(item.tmdbId));
+    try {
+      const res = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: item.mediaKind, tmdbId: item.tmdbId, stars }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+    } catch (err) {
+      // Échec : la carte revient et le message s'affiche.
+      setHiddenIds((prev) => {
+        const next = new Set(prev);
+        next.delete(item.tmdbId);
+        return next;
+      });
+      setRateError(err instanceof Error ? err.message : "Note impossible à enregistrer.");
+    } finally {
+      setBusyId(null);
+    }
+  }, []);
 
   if (!items.length) {
     return (
@@ -446,7 +442,7 @@ export function SuggestionExplorer({
           )}
           {busyId != null && (
             <p className="text-xs text-muted" role="status">
-              Enregistrement de la note et mise à jour des propositions…
+              Enregistrement de la note…
             </p>
           )}
         </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NotesBoard, type RatedItem } from "@/components/notes-board";
+import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
 import { findNotesProfile } from "@/lib/analyze";
 import { getViewer } from "@/lib/owner";
@@ -35,6 +36,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   let rated: RatedItem[] = [];
   let withDirector = false;
   let warning: string | null = null;
+  let needsRefresh = false;
   if (notes) {
     const effective: PrefsView = {
       ...prefs,
@@ -56,6 +58,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
     items = sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score");
     withDirector = kind === "film" && entries.filter((e) => e.director).length >= 5;
     warning = profile?.lastError ?? null;
+    needsRefresh = Boolean(notes.prefsDirty && entries.length > 0);
   }
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
   const weights = weightsDescription(kind, withDirector, withSeriesGraph);
@@ -68,8 +71,8 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
         Note ce que tu as vu.
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        Donne de 1 à 5 étoiles aux films ou aux séries que tu as vus. Les propositions se calculent comme pour un
-        import, avec les mêmes pourcentages, et s&apos;affinent à chaque note.
+        Donne de 1 à 5 étoiles aux films ou aux séries que tu as vus. Quand tu as fini, clique sur « Actualiser les
+        préférences » : les propositions se recalculent comme pour un import, avec les mêmes pourcentages.
       </p>
 
       <nav className="mt-8 flex flex-wrap gap-2" aria-label="Films ou séries">
@@ -118,16 +121,26 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
         <section className="min-w-0 space-y-6" aria-label="Propositions">
           <div>
             <p className="label text-accent">Propositions {label.toLowerCase()}</p>
-            <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
-              {items.length > 0 ? `${items.length} ${kind === "film" ? "film" : "série"}${items.length > 1 ? "s" : ""} pour toi` : "Tes propositions arrivent"}
-            </h2>
+            <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+              <h2 className="font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
+                {items.length > 0 ? `${items.length} ${kind === "film" ? "film" : "série"}${items.length > 1 ? "s" : ""} pour toi` : "Tes propositions arrivent"}
+              </h2>
+              {rated.length > 0 && <RefreshNotesButton kind={kind} dirty={needsRefresh} />}
+            </div>
+            {needsRefresh && (
+              <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
+                Tes notes ont changé : clique sur « Actualiser les préférences » pour recalculer les propositions.
+              </p>
+            )}
             {items.length > 0 ? (
               <p className="mt-3 text-[11px] leading-relaxed text-faint">
                 Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
               </p>
             ) : (
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
-                Note au moins un titre avec 3 étoiles ou plus pour lancer les suggestions.
+                {rated.length > 0
+                  ? "Clique sur « Actualiser les préférences » pour lancer les suggestions."
+                  : "Note au moins un titre avec 3 étoiles ou plus pour lancer les suggestions."}
               </p>
             )}
             {warning && (
