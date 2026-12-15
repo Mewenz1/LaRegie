@@ -20,9 +20,9 @@ export default async function HomePage() {
               Tes goûts méritent mieux qu&apos;un algorithme.
             </h1>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-muted">
-              Importe ton export Letterboxd pour les films, ou ton export TV Time / Trakt pour les séries. Sans
-              compte : note les titres avec des étoiles, ou règle chaque genre sur 10 (0 = tu ne veux pas, 10 = tu
-              adores). On propose ensuite des films et des séries disponibles en France, avec une raison pour chacun,
+              Importe ton export Letterboxd pour les films, ou ton export Trakt (ou un export TV Time sauvegardé)
+              pour les séries. Sans compte : note les titres avec des étoiles, ou règle chaque genre sur 10 (0 = tu
+              ne veux pas, 10 = tu adores). On propose ensuite des films et des séries disponibles en France, avec une raison pour chacun,
               et tu peux recalculer tes préférences quand tu veux.
             </p>
 
@@ -76,7 +76,7 @@ export default async function HomePage() {
               {
                 n: "01",
                 title: "Importe, note ou choisis des genres",
-                text: "Export Letterboxd (Settings → Data) pour les films, export TV Time ou Trakt (Settings → Data → Raw Export) pour les séries. Ou note des titres avec des étoiles, ou choisis des genres sur 10 : sans compte, tes notes restent dans le navigateur ; avec un compte, elles sont gardées.",
+                text: "Export Letterboxd (Settings → Data) pour les films, export Trakt (Settings → Data → Raw Export) ou ancien export TV Time pour les séries. Ou note des titres avec des étoiles, ou choisis des genres sur 10 : sans compte, tes notes restent dans le navigateur ; avec un compte, elles sont gardées.",
               },
               {
                 n: "02",

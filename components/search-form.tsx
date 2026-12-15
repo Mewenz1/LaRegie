@@ -212,8 +212,8 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
             Export TV Time (CSV ou ZIP)
           </label>
           <p className="text-[11px] leading-relaxed text-muted">
-            Dans TV Time : <strong className="text-fg">Settings → Account → Download your data</strong>. Choisis le
-            fichier CSV ou ZIP téléchargé.
+            TV Time a fermé le 15 juillet 2026 : utilise l&apos;export CSV ou ZIP que tu as téléchargé à l&apos;époque
+            (sinon, passe par Trakt ci-dessous).
           </p>
           <input
             ref={fileRef}
