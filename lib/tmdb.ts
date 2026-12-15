@@ -375,6 +375,38 @@ export async function recommendFromSeed(seedTmdbId: number, kind: MediaKind) {
   return out;
 }
 
+export type TitleSearchResult = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  poster: string | null;
+  voteAverage: number;
+  voteCount: number;
+};
+
+/** Recherche libre de titres (champ « ajouter un film / une série vu »). */
+export async function searchTitles(kind: MediaKind, query: string): Promise<TitleSearchResult[]> {
+  const q = query.trim().slice(0, 120);
+  if (q.length < 2) return [];
+  const path = kind === "film" ? "/search/movie" : "/search/tv";
+  const data = await tmdbGet<{ results: SearchResult[] }>(
+    path,
+    { query: q, include_adult: "false", page: 1 },
+    1000 * 60 * 60 * 24 * 7,
+  );
+  return (data.results ?? [])
+    .filter((r) => Boolean(r.poster_path))
+    .slice(0, 8)
+    .map((r) => ({
+      tmdbId: r.id,
+      title: r.title ?? r.name ?? "Sans titre",
+      year: resultYear(r),
+      poster: `${IMG}/w342${r.poster_path}`,
+      voteAverage: r.vote_average ?? 0,
+      voteCount: r.vote_count ?? 0,
+    }));
+}
+
 /**
  * Genre slug d'URL -> identifiant TMDB + libellé français.
  * La liste des genres est mise en cache 30 jours par tmdbGet.

@@ -20,6 +20,7 @@ import {
   loadProfile,
   loadSuggestions,
   sortSuggestions,
+  weightsDescription,
   type SortKey,
 } from "@/lib/results";
 import type { MediaKind } from "@/lib/types";
@@ -58,18 +59,7 @@ export async function ResultsPage({
   const withDirector = kind === "film" && profile.entries.filter((e) => e.director).length >= 5;
   // Letterboxd ne suit que les films ; Series Graph note les séries.
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
-  const qualityLabel =
-    kind === "film"
-      ? "qualité TMDB + Letterboxd"
-      : withSeriesGraph
-        ? "note TMDB + Series Graph"
-        : "note TMDB";
-  const weights =
-    kind === "tv"
-      ? `goût 35 % · genres 25 % · pays 10 % · ${qualityLabel} 30 %`
-      : withDirector
-        ? `goût 25 % · genres 20 % · pays 20 % · réalisateur 15 % · ${qualityLabel} 20 %`
-        : `goût 30 % · genres 25 % · pays 25 % · ${qualityLabel} 20 %`;
+  const weights = weightsDescription(kind, withDirector, withSeriesGraph);
   const base = kind === "film" ? "/films" : "/series";
   const sourceNotice =
     profile.source === "demo"
@@ -80,8 +70,10 @@ export async function ResultsPage({
           ? "Analyse basée sur l'API publique non officielle de Serializd."
           : profile.source === "letterboxd-csv"
             ? "Analyse basée sur ton export CSV Letterboxd."
-            : "Analyse basée sur ton export TV Time.";
-  const isImport = profile.source === "letterboxd-csv" || profile.source === "tvtime";
+            : profile.source === "notes"
+              ? "Analyse basée sur les notes que tu as données sur le site (étoiles sur 5)."
+              : "Analyse basée sur ton export TV Time.";
+  const isImport = profile.source === "letterboxd-csv" || profile.source === "tvtime" || profile.source === "notes";
   const analysed = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
     day: "numeric",
     month: "long",
@@ -94,14 +86,20 @@ export async function ResultsPage({
         <div className="min-w-0">
           <p className="label text-accent">
             Profil {kindLabel(kind)} ·{" "}
-            {profile.source === "demo" ? "démo" : profile.source === "tvtime" || profile.source === "letterboxd-csv" ? "import" : profile.source}
+            {profile.source === "demo"
+              ? "démo"
+              : profile.source === "tvtime" || profile.source === "letterboxd-csv"
+                ? "import"
+                : profile.source === "notes"
+                  ? "mes notes"
+                  : profile.source}
           </p>
           <h1 className="mt-3 font-display text-[clamp(3.5rem,7vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {profile.displayName ?? `@${profile.username}`}
           </h1>
           {profile.bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>}
           <p className="mt-3 text-[11px] leading-relaxed text-faint">
-            {isImport ? "" : `${sourceNotice} `}Analysé le {analysed}.
+            {isImport && profile.source !== "notes" ? "" : `${sourceNotice} `}Analysé le {analysed}.
           </p>
           {profile.lastError && (
             <p className="mt-3 max-w-xl rounded-card border border-line bg-inset px-3 py-2 text-[11px] leading-relaxed text-muted">

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireOwner } from "@/lib/owner";
 import { getPrefs, savePrefs, type PlatformMode } from "@/lib/prefs";
 import { userMessage } from "@/lib/errors";
 
@@ -30,8 +31,9 @@ export async function POST(request: Request) {
     }
     if (body.includeWatchlist !== undefined) patch.includeWatchlist = Boolean(body.includeWatchlist);
 
-    await savePrefs(patch);
-    return NextResponse.json({ ok: true, prefs: await getPrefs() });
+    const { ownerId } = await requireOwner();
+    await savePrefs(patch, ownerId);
+    return NextResponse.json({ ok: true, prefs: await getPrefs(ownerId) });
   } catch (err) {
     console.error("[prefs]", err);
     return NextResponse.json({ error: userMessage(err) }, { status: 500 });

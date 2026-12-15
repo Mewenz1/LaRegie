@@ -21,8 +21,9 @@ export default async function HomePage() {
             </h1>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-muted">
               Importe ton export Letterboxd pour les films, ou entre ton nom d&apos;utilisateur Serializd pour les
-              séries. Sans compte, choisis simplement des genres. On croise les métadonnées TMDB et on propose des
-              films et des séries — avec une raison pour chacun, et leur disponibilité en France.
+              séries. Sans compte, note ce que tu as vu avec des étoiles ou choisis simplement des genres. On croise
+              les métadonnées TMDB et on propose des films et des séries — avec une raison pour chacun, et leur
+              disponibilité en France.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -74,7 +75,7 @@ export default async function HomePage() {
             {[
               {
                 n: "01",
-                title: "Tu importes, ou tu choisis des genres",
+                title: "Importe, note ou choisis des genres",
                 text: "Export Letterboxd (Settings → Data) pour les films, pseudo Serializd ou export TV Time pour les séries. Sans compte : choisis juste des genres.",
               },
               {

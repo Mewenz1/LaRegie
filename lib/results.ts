@@ -32,9 +32,9 @@ function parseJson<T>(value: string, fallback: T): T {
   }
 }
 
-export async function loadProfile(kind: MediaKind): Promise<ProfileView | null> {
-  const prefs = await getPrefs();
-  const id = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+export async function loadProfile(kind: MediaKind, prefs?: PrefsView): Promise<ProfileView | null> {
+  const p = prefs ?? (await getPrefs());
+  const id = kind === "film" ? p.filmProfileId : p.tvProfileId;
   if (!id) return null;
   const profile = await db.profile.findUnique({
     where: { id },
@@ -455,6 +455,24 @@ export function parseSort(value: string | string[] | undefined): SortKey {
 
 export function basePath(kind: MediaKind) {
   return kind === "film" ? "/films" : "/series";
+}
+
+/**
+ * Texte des poids affiché sous les listes, identique pour un import et pour
+ * les notes éphémères (mêmes pourcentages, même calcul dans lib/recommend.ts).
+ */
+export function weightsDescription(kind: MediaKind, withDirector: boolean, withSeriesGraph: boolean): string {
+  const qualityLabel =
+    kind === "film"
+      ? "qualité TMDB + Letterboxd"
+      : withSeriesGraph
+        ? "note TMDB + Series Graph"
+        : "note TMDB";
+  return kind === "tv"
+    ? `goût 35 % · genres 25 % · pays 10 % · ${qualityLabel} 30 %`
+    : withDirector
+      ? `goût 25 % · genres 20 % · pays 20 % · réalisateur 15 % · ${qualityLabel} 20 %`
+      : `goût 30 % · genres 25 % · pays 25 % · ${qualityLabel} 20 %`;
 }
 
 export function kindLabel(kind: MediaKind) {

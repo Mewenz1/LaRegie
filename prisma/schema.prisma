@@ -103,6 +103,25 @@ model TmdbCache {
   createdAt DateTime @default(now())
 }
 
+model Account {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  displayName  String?
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+}
+
+model Session {
+  token     String   @id
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([accountId])
+}
+
 model Prefs {
   id           String  @id @default("default")
   platforms    String  @default("[]") // JSON : codes plateformes FR

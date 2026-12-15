@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 function LogoMark({ className }: { className?: string }) {
   return (
@@ -31,6 +32,22 @@ export function SiteHeader() {
   const isSeries = pathname.startsWith("/series");
   const isFilms = pathname.startsWith("/films");
   const isWatched = pathname.startsWith("/vus");
+  const [accountLabel, setAccountLabel] = useState("Créer un compte");
+
+  // Bouton de compte : « Créer un compte » pour un invité, « Mon compte » une fois connecté.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/account/status")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { viewer?: { kind?: string } | null } | null) => {
+        if (!alive) return;
+        setAccountLabel(json?.viewer?.kind === "account" ? "Mon compte" : "Créer un compte");
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
 
   const tab = (active: boolean) =>
     `relative inline-flex h-16 items-center px-3 text-sm transition-colors duration-200 sm:px-4 ${
@@ -61,6 +78,12 @@ export function SiteHeader() {
           <Link href="/series" className={tab(isSeries)} aria-current={isSeries ? "page" : undefined}>
             Séries
             {isSeries && <span aria-hidden="true" className="tab-underline" />}
+          </Link>
+          <Link
+            href="/compte"
+            className="ml-2 hidden rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg sm:inline-flex"
+          >
+            {accountLabel}
           </Link>
           <Link
             href="/#analyser"

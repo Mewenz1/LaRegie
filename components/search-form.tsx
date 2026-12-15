@@ -314,9 +314,16 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
       <div className="mt-6 border-t border-line-soft pt-5">
         <h2 className="text-sm font-medium">Sans compte</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted">
-          Pas d&apos;export sous la main ? Choisis simplement des genres, on propose des films ou des séries.
+          Pas d&apos;export sous la main ? Choisis simplement des genres, ou note avec des étoiles les films et
+          séries que tu as vus : les propositions s&apos;affinent à chaque note.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
+          <Link
+            href="/notes"
+            className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
+          >
+            Noter ce que j&apos;ai vu
+          </Link>
           <Link
             href="/sans-compte?type=film"
             className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
@@ -330,6 +337,13 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
             Séries par genre
           </Link>
         </div>
+        <p className="mt-3 text-xs text-faint">
+          Compte éphémère : tes notes restent dans ce navigateur.{" "}
+          <Link href="/compte" className="underline underline-offset-2 transition-colors duration-200 hover:text-accent">
+            Créer un compte pour les garder
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );

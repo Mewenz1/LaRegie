@@ -14,7 +14,7 @@ function parseKind(value: string | string[] | undefined): MediaKind {
   return v === "tv" || v === "series" ? "tv" : "film";
 }
 
-function parseGenreSlugs(value: string | string[] | undefined): string[] {
+function parseSlugs(value: string | string[] | undefined): string[] {
   const raw = Array.isArray(value) ? value : value ? [value] : [];
   return [...new Set(raw.flatMap((v) => v.split(",")).map((v) => v.trim().toLowerCase()).filter(Boolean))].slice(0, 5);
 }
@@ -22,9 +22,13 @@ function parseGenreSlugs(value: string | string[] | undefined): string[] {
 export default async function SansComptePage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const kind = parseKind(sp.type);
-  const requested = parseGenreSlugs(sp.genre);
+  const requested = parseSlugs(sp.genre);
+  const excludedRequested = parseSlugs(sp.sans);
   const options = await genreOptions(kind);
-  const result = requested.length > 0 ? await loadGenrePicks(kind, requested) : { selected: [], items: [] };
+  const result =
+    requested.length > 0
+      ? await loadGenrePicks(kind, requested, excludedRequested)
+      : { selected: [], excluded: [], items: [] };
   const label = kind === "film" ? "Films" : "Séries";
   const noun = kind === "film" ? "film" : "série";
 
@@ -36,7 +40,7 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
         Pas besoin de compte : choisis films ou séries, coche quelques genres, et on propose des titres bien notés,
-        avec leur disponibilité en France.
+        avec leur disponibilité en France. Tu peux aussi exclure un genre.
       </p>
 
       <nav className="mt-8 flex flex-wrap gap-2" aria-label="Films ou séries">
@@ -79,6 +83,31 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
               </label>
             ))}
           </div>
+
+          <fieldset className="mt-6 border-t border-line-soft pt-5">
+            <legend className="label text-faint">Genres à exclure (facultatif)</legend>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Les titres qui portent un de ces genres ne seront pas proposés.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {options.map((g) => (
+                <label
+                  key={`sans-${g.slug}`}
+                  className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-[13px] text-muted transition-colors duration-200 hover:border-accent-2 hover:text-fg"
+                >
+                  <input
+                    type="checkbox"
+                    name="sans"
+                    value={g.slug}
+                    defaultChecked={excludedRequested.includes(g.slug)}
+                    className="h-3.5 w-3.5 accent-[var(--color-accent-2)]"
+                  />
+                  {g.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <button
             type="submit"
             className="mt-5 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
@@ -88,8 +117,8 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
         </form>
       )}
 
-      {requested.length > 0 && result.selected.length === 0 && options.length > 0 && (
-        <p className="mt-6 text-sm text-accent-2">Coche au moins un genre dans la liste.</p>
+      {(requested.length > 0 || excludedRequested.length > 0) && result.selected.length === 0 && options.length > 0 && (
+        <p className="mt-6 text-sm text-accent-2">Coche au moins un genre à voir (différent des genres exclus).</p>
       )}
 
       {result.selected.length > 0 && (
@@ -97,6 +126,9 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
           <div>
             <p className="label text-accent">
               {label} · {result.selected.map((g) => g.name).join(", ")}
+              {result.excluded.length > 0 && (
+                <span className="text-faint"> · sans {result.excluded.map((g) => g.name).join(", ")}</span>
+              )}
             </p>
             <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
               {result.items.length} {noun}

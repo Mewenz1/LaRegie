@@ -25,6 +25,8 @@ export type GenreOption = { id: number; name: string; slug: string };
 export type GenrePicksResult = {
   /** Genres reconnus parmi ceux demandés. */
   selected: GenreOption[];
+  /** Genres exclus reconnus. */
+  excluded: GenreOption[];
   items: SuggestionView[];
   /** Message à afficher quand TMDB manque ou ne répond pas. */
   notice?: string;
@@ -56,30 +58,43 @@ export function genrePickScore(matched: number, total: number, voteAverage: numb
   return Math.round(50 + 49 * (0.6 * genrePart + 0.4 * qualityPart));
 }
 
-export async function loadGenrePicks(kind: MediaKind, slugs: string[]): Promise<GenrePicksResult> {
+export async function loadGenrePicks(
+  kind: MediaKind,
+  slugs: string[],
+  excludeSlugs: string[] = [],
+): Promise<GenrePicksResult> {
   const catalog = await genreCatalog(kind).catch(() => []);
   const bySlug = new Map(catalog.map((g) => [g.slug, g]));
   const wanted = [...new Set(slugs.map((s) => s.trim()).filter(Boolean))];
   const selected = wanted.map((s) => bySlug.get(s)).filter((g): g is GenreOption => Boolean(g));
-  if (selected.length === 0) return { selected: [], items: [] };
+  const excluded = [...new Set(excludeSlugs.map((s) => s.trim()).filter(Boolean))]
+    .map((s) => bySlug.get(s))
+    .filter((g): g is GenreOption => Boolean(g));
+  // Un genre exclu ne sert jamais de genre choisi.
+  const excludedIds = new Set(excluded.map((g) => g.id));
+  const kept = selected.filter((g) => !excludedIds.has(g.id));
+  if (kept.length === 0) return { selected: kept, excluded, items: [] };
   if (!hasTmdbKey()) {
     return {
-      selected,
+      selected: kept,
+      excluded,
       items: [],
       notice: "Aucune clé TMDB n'est configurée : impossible de chercher des titres par genre pour l'instant.",
     };
   }
 
-  const selectedIds = new Set(selected.map((g) => g.id));
+  const selectedIds = new Set(kept.map((g) => g.id));
   const list = await discoverByGenres(kind, [...selectedIds], PAGES).catch(() => []);
 
   // Un titre peut couvrir plusieurs genres choisis : on note combien il en couvre.
   const ranked = list
+    // Un titre qui porte un genre exclu est écarté.
+    .filter((c) => !c.genreIds.some((id) => excludedIds.has(id)))
     // Mêmes critères que le reste du site : affiche, synopsis, votes suffisants.
     .filter((c) => c.poster && c.overview && c.voteCount >= MIN_VOTES)
     .map((candidate) => {
       const matched = new Set(
-        selected.filter((g) => selectedIds.has(g.id) && candidate.genreIds.includes(g.id)).map((g) => g.slug),
+        kept.filter((g) => candidate.genreIds.includes(g.id)).map((g) => g.slug),
       );
       return { candidate, matched };
     })
@@ -88,7 +103,7 @@ export async function loadGenrePicks(kind: MediaKind, slugs: string[]): Promise<
       ...entry,
       score: genrePickScore(
         entry.matched.size,
-        selected.length,
+        kept.length,
         entry.candidate.voteAverage,
         entry.candidate.voteCount,
       ),
@@ -110,7 +125,7 @@ export async function loadGenrePicks(kind: MediaKind, slugs: string[]): Promise<
   const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
   const items: SuggestionView[] = ranked.map(({ candidate: c, matched, score }) => {
     const names = c.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
-    const matchedNames = selected.filter((g) => matched.has(g.slug)).map((g) => g.name);
+    const matchedNames = kept.filter((g) => matched.has(g.slug)).map((g) => g.name);
     const primary = matchedNames[0] ?? names[0] ?? "";
     return {
       id: `genre-${kind}-${c.tmdbId}`,
@@ -136,5 +151,5 @@ export async function loadGenrePicks(kind: MediaKind, slugs: string[]): Promise<
     };
   });
 
-  return { selected, items };
+  return { selected: kept, excluded, items };
 }

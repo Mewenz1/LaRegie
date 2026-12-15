@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { getOwnerId, requireOwner } from "./owner";
 import { FR_PLATFORMS } from "./providers";
 
 export type PlatformMode = "all" | "only" | "hide";
@@ -11,10 +12,25 @@ export type PrefsView = {
   includeWatchlist: boolean;
 };
 
-export async function getPrefs(): Promise<PrefsView> {
+const EMPTY_PREFS: PrefsView = {
+  platforms: [],
+  mode: "all",
+  filmProfileId: null,
+  tvProfileId: null,
+  includeWatchlist: false,
+};
+
+/**
+ * Préférences du propriétaire courant (compte ou invité).
+ * Sans cookie (première visite), renvoie des préférences vides sans écrire en base.
+ * `ownerId` permet de cibler un propriétaire précis.
+ */
+export async function getPrefs(ownerId?: string | null): Promise<PrefsView> {
+  const id = ownerId === undefined ? await getOwnerId() : ownerId;
+  if (!id) return { ...EMPTY_PREFS };
   const row = await db.prefs.upsert({
-    where: { id: "default" },
-    create: { id: "default" },
+    where: { id },
+    create: { id },
     update: {},
   });
   let platforms: string[] = [];
@@ -32,7 +48,12 @@ export async function getPrefs(): Promise<PrefsView> {
   };
 }
 
-export async function savePrefs(patch: Partial<PrefsView>) {
+/**
+ * Enregistre les préférences du propriétaire courant. Sans cookie, crée un
+ * compte éphémère (cookie invité). À appeler depuis une route API ou une action.
+ */
+export async function savePrefs(patch: Partial<PrefsView>, ownerId?: string | null) {
+  const id = ownerId ?? (await requireOwner()).ownerId;
   const data: {
     platforms?: string;
     mode?: string;
@@ -46,8 +67,8 @@ export async function savePrefs(patch: Partial<PrefsView>) {
   if (patch.tvProfileId !== undefined) data.tvProfileId = patch.tvProfileId;
   if (patch.includeWatchlist !== undefined) data.includeWatchlist = patch.includeWatchlist;
   await db.prefs.upsert({
-    where: { id: "default" },
-    create: { id: "default", ...data },
+    where: { id },
+    create: { id, ...data },
     update: data,
   });
 }

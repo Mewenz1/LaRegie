@@ -21,10 +21,19 @@ import { countryCodeFromName, countryName } from "./countries";
 import { buildAffinities, MIN_SCORE, rankCandidates, scoreCandidate, type Candidate } from "./recommend";
 import { seriesGraphRatings } from "./seriesgraph";
 import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
-import { savePrefs } from "./prefs";
+import { requireOwner } from "./owner";
+import { getPrefs, savePrefs } from "./prefs";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
 
 export class AnalyzeError extends Error {}
+
+/** Profils créés par les notes étoilées du site (mode éphémère ou compte). */
+export const NOTES_SOURCE = "notes";
+
+/** Préfixe le nom interne d'un import pour que chaque propriétaire ait le sien. */
+function scopedUsername(ownerId: string, name: string): string {
+  return `${ownerId}~${name}`.slice(0, 80);
+}
 
 const CACHE_MS = 1000 * 60 * 60 * 24; // 24 h
 const MAX_SEEDS = 30;
@@ -78,10 +87,11 @@ export async function analyzeUser(
 ): Promise<{ profileId: string; cached: boolean; warning?: string }> {
   const username = usernameRaw.trim();
   if (!username) throw new AnalyzeError("Indique un nom d'utilisateur.");
+  const { ownerId } = await requireOwner();
 
   const stored = await getStoredProfile(kind, source, username);
   if (stored && !force && isFresh(stored.fetchedAt) && stored.suggestions.length > 0) {
-    await activate(kind, stored.id);
+    await activate(kind, stored.id, ownerId);
     return { profileId: stored.id, cached: true };
   }
 
@@ -89,7 +99,7 @@ export async function analyzeUser(
 
   const scraped = source === "letterboxd" ? await fetchLetterboxdProfile(username, { includeWatchlist: true }) : await fetchSerializdProfile(username);
   const watchlistTitles = "watchlist" in scraped ? (scraped as ScrapedProfile & { watchlist: RawTitle[] }).watchlist : [];
-  const result = await saveAndRecommend(kind, source, username, scraped, watchlistTitles, stored?.id);
+  const result = await saveAndRecommend(kind, source, username, scraped, watchlistTitles, ownerId, stored?.id);
   return { ...result, cached: false };
 }
 
@@ -105,7 +115,8 @@ export async function importTvTime(
     );
   }
   await assertTmdb();
-  const username = fileName.replace(/\.(zip|csv)$/i, "").slice(0, 60) || "Import TV Time";
+  const { ownerId } = await requireOwner();
+  const username = scopedUsername(ownerId, fileName.replace(/\.(zip|csv)$/i, "").slice(0, 60) || "Import TV Time");
   const existing = await getStoredProfile("tv", "tvtime", username);
   const saved = await saveAndRecommend(
     "tv",
@@ -120,6 +131,7 @@ export async function importTvTime(
       historyComplete: true,
     },
     [],
+    ownerId,
     existing?.id,
   );
   return { ...saved, titles: titles.length };
@@ -140,7 +152,8 @@ export async function importLetterboxd(
     );
   }
   await assertTmdb();
-  const username = fileName.replace(/\.(zip|csv)$/i, "").slice(0, 60) || "Import Letterboxd";
+  const { ownerId } = await requireOwner();
+  const username = scopedUsername(ownerId, fileName.replace(/\.(zip|csv)$/i, "").slice(0, 60) || "Import Letterboxd");
   const existing = await getStoredProfile("film", "letterboxd-csv", username);
   const saved = await saveAndRecommend(
     "film",
@@ -156,6 +169,7 @@ export async function importLetterboxd(
       historyComplete: parsed.complete,
     },
     [],
+    ownerId,
     existing?.id,
   );
   return { ...saved, titles: parsed.titles.length };
@@ -163,6 +177,7 @@ export async function importLetterboxd(
 
 /** Démo : écrit les profils et suggestions sans aucun appel réseau. */
 export async function loadDemo(): Promise<{ filmProfileId: string; tvProfileId: string }> {
+  const { ownerId } = await requireOwner();
   const { buildDemo } = await import("./demo");
   const ids: Record<string, string> = {};
   for (const kind of ["film", "tv"] as const) {
@@ -225,12 +240,12 @@ export async function loadDemo(): Promise<{ filmProfileId: string; tvProfileId: 
     });
     ids[kind] = id;
   }
-  await savePrefs({ filmProfileId: ids.film, tvProfileId: ids.tv, includeWatchlist: false });
+  await savePrefs({ filmProfileId: ids.film, tvProfileId: ids.tv, includeWatchlist: false }, ownerId);
   return { filmProfileId: ids.film, tvProfileId: ids.tv };
 }
 
-async function activate(kind: MediaKind, profileId: string) {
-  await savePrefs(kind === "film" ? { filmProfileId: profileId } : { tvProfileId: profileId });
+async function activate(kind: MediaKind, profileId: string | null, ownerId?: string) {
+  await savePrefs(kind === "film" ? { filmProfileId: profileId } : { tvProfileId: profileId }, ownerId);
 }
 
 /** Associe chaque titre lu à son identifiant TMDB quand on l'a. */
@@ -266,6 +281,7 @@ async function saveAndRecommend(
   username: string,
   scraped: ScrapedProfile,
   watchlistTitles: RawTitle[],
+  ownerId: string,
   existingId?: string,
 ): Promise<{ profileId: string; warning?: string }> {
   const profileId = existingId ?? `${kind}-${source}-${username}`.replace(/[^a-zA-Z0-9-_]/g, "-").slice(0, 60);
@@ -365,7 +381,7 @@ async function saveAndRecommend(
 
   // Historique partiel : on s'arrête ici, sans aucune suggestion.
   if (!historyComplete) {
-    await activate(kind, profileId);
+    await activate(kind, profileId, ownerId);
     return { profileId, warning: warnings.join(" ") };
   }
 
@@ -377,7 +393,7 @@ async function saveAndRecommend(
     await db.profile.update({ where: { id: profileId }, data: { lastError: warnings.join(" ") } });
   }
 
-  await activate(kind, profileId);
+  await activate(kind, profileId, ownerId);
   return { profileId, warning: warnings.length ? warnings.join(" ") : undefined };
 }
 
@@ -386,8 +402,13 @@ async function saveAndRecommend(
  * les réalisateurs du profil, puis en complétant avec les mieux notées.
  * Une graine sert seulement à demander des titres proches à TMDB.
  */
-export function pickSeeds(entries: EnrichedTitle[], kind: MediaKind, limit = MAX_SEEDS): EnrichedTitle[] {
-  const minRating = MIN_SEED_RATING[kind];
+export function pickSeeds(
+  entries: EnrichedTitle[],
+  kind: MediaKind,
+  limit = MAX_SEEDS,
+  minRatingOverride?: number,
+): EnrichedTitle[] {
+  const minRating = minRatingOverride ?? MIN_SEED_RATING[kind];
   const eligible = entries
     .filter((e) => e.rating != null && e.rating >= minRating)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
@@ -456,23 +477,33 @@ function topCountries(entries: EnrichedTitle[], limit: number): string[] {
  * Candidats = recommendations (+ similar pour les films) + découvertes par pays,
  * dédoublonnés, puis score de correspondance du moteur (lib/recommend.ts).
  */
+type BuildOptions = {
+  /** Note minimale d'une graine (sur 10). Par défaut celle de la source. */
+  seedMinRating?: number;
+  /** Évite les requêtes Letterboxd (notes éphémères : réponse rapide). */
+  skipLetterboxd?: boolean;
+};
+
 async function buildSuggestions(
   kind: MediaKind,
   profileId: string,
   entries: EnrichedTitle[],
   watchlistIds: Set<number>,
   watchedKeys: WatchedKey[] = [],
+  options: BuildOptions = {},
 ): Promise<{ count: number; excluded: number; warning?: string }> {
-  const seeds = pickSeeds(entries, kind);
+  const seeds = pickSeeds(entries, kind, MAX_SEEDS, options.seedMinRating);
 
   if (seeds.length === 0) {
     return {
       count: 0,
       excluded: 0,
       warning:
-        kind === "film"
-          ? "Pas assez de notes : ajoute des notes d'au moins 4,5/5 sur Letterboxd pour lancer les recommandations."
-          : "Pas assez de notes : ajoute des notes d'au moins 7/10 sur Serializd (ou TV Time) pour lancer les recommandations.",
+        options.seedMinRating !== undefined
+          ? "Note quelques titres avec au moins 3 étoiles pour lancer les recommandations."
+          : kind === "film"
+            ? "Pas assez de notes : ajoute des notes d'au moins 4,5/5 sur Letterboxd pour lancer les recommandations."
+            : "Pas assez de notes : ajoute des notes d'au moins 7/10 sur Serializd (ou TV Time) pour lancer les recommandations.",
     };
   }
 
@@ -636,7 +667,7 @@ async function buildSuggestions(
   // politeFetchText sérialise les appels (~1 par seconde) et le cache de 30 jours
   // évite de relire les mêmes pages à chaque analyse.
   const letterboxd = new Map<number, LetterboxdRating>();
-  if (kind === "film") {
+  if (kind === "film" && !options.skipLetterboxd) {
     await Promise.all(
       shortlist.slice(0, LETTERBOXD_RATING_LIMIT).map(async (c) => {
         letterboxd.set(c.tmdbId, await letterboxdRating(c.tmdbId));
@@ -759,13 +790,14 @@ function parseGenres(raw: string): string[] {
  * Recalcule les recommandations d'un profil déjà stocké, sans nouvelle collecte.
  * Sert aux imports CSV/ZIP, dont la première analyse a pu s'arrêter en chemin.
  */
-export async function rebuildProfile(kind: MediaKind, profileId: string) {
+export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId?: string, activateProfile = true) {
   const profile = await db.profile.findUnique({ where: { id: profileId } });
   if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Réimporte ton fichier depuis l'accueil.");
   if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
 
   const rows = await db.entry.findMany({ where: { profileId } });
   if (!rows.length) throw new AnalyzeError("Ce profil n'a aucun titre enregistré. Réimporte ton fichier.");
+  const buildOptions = profile.source === NOTES_SOURCE ? { seedMinRating: 6, skipLetterboxd: true } : undefined;
   const entries: EnrichedTitle[] = rows.map((r) => ({
     tmdbId: r.tmdbId,
     title: r.title,
@@ -782,33 +814,146 @@ export async function rebuildProfile(kind: MediaKind, profileId: string) {
   const watchedKeys = parseWatchedKeys(profile.watchedKeys);
   const watchlistIds = new Set((await db.watchItem.findMany({ where: { profileId } })).map((w) => w.tmdbId));
   await db.suggestion.deleteMany({ where: { profileId } });
-  const result = await buildSuggestions(kind, profileId, entries, watchlistIds, watchedKeys);
+  const result = await buildSuggestions(kind, profileId, entries, watchlistIds, watchedKeys, buildOptions);
   await db.profile.update({
     where: { id: profileId },
     data: {
       fetchedAt: new Date(),
       excludedCount: result.excluded,
-      lastError: result.warning ?? profile.lastError,
+      lastError: result.warning ?? (profile.source === NOTES_SOURCE ? null : profile.lastError),
     },
   });
-  await activate(kind, profileId);
+  if (activateProfile) await activate(kind, profileId, ownerId);
   return { profileId, count: result.count, warning: result.warning };
 }
 
 /** Relance l'analyse d'un profil stocké (bouton « Actualiser »). */
 export async function refreshProfile(kind: MediaKind) {
-  const { getPrefs } = await import("./prefs");
-  const prefs = await getPrefs();
+  const { ownerId } = await requireOwner();
+  const prefs = await getPrefs(ownerId);
   const id = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
   if (!id) throw new AnalyzeError("Aucun profil à actualiser.");
   const profile = await db.profile.findUnique({ where: { id } });
   if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Relance une analyse depuis l'accueil.");
   if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
-  // Import CSV/ZIP : pas de collecte à refaire, on recalcule depuis la base.
-  if (profile.source === "letterboxd-csv" || profile.source === "tvtime") {
-    return rebuildProfile(kind, profile.id);
+  // Import CSV/ZIP ou notes : pas de collecte à refaire, on recalcule depuis la base.
+  if (profile.source === "letterboxd-csv" || profile.source === "tvtime" || profile.source === NOTES_SOURCE) {
+    return rebuildProfile(kind, profile.id, ownerId);
   }
   return analyzeUser(kind, profile.source as "letterboxd" | "serializd", profile.username, true);
+}
+
+/* ----------------- Notes étoilées (compte éphémère ou compte) ----------------- */
+
+function notesProfileId(ownerId: string, kind: MediaKind): string {
+  return `${ownerId}-notes-${kind}`.replace(/[^a-zA-Z0-9-_]/g, "-").slice(0, 80);
+}
+
+/** Profil « notes » d'un propriétaire pour ce type (ou null s'il n'a encore rien noté). */
+export async function findNotesProfile(kind: MediaKind, ownerId: string) {
+  return db.profile.findUnique({ where: { kind_source_username: { kind, source: NOTES_SOURCE, username: ownerId } } });
+}
+
+/** Met à jour le nombre de titres notés et la liste des titres exclus. */
+async function syncNotesProfile(profileId: string): Promise<number> {
+  const rows = await db.entry.findMany({
+    where: { profileId },
+    select: { tmdbId: true, title: true, year: true },
+  });
+  const watchedKeys: WatchedKey[] = rows.map((r) => ({ tmdbId: r.tmdbId, title: r.title, year: r.year }));
+  await db.profile.update({
+    where: { id: profileId },
+    data: {
+      totalCount: rows.length,
+      historyRead: rows.length,
+      historyComplete: true,
+      watchedKeys: JSON.stringify(watchedKeys),
+      fetchedAt: new Date(),
+    },
+  });
+  return rows.length;
+}
+
+/** Le profil « notes » devient actif s'il n'y en a pas, ou s'il remplace la démo / un autre profil notes. */
+async function shouldActivateNotes(ownerId: string, kind: MediaKind, profileId: string): Promise<boolean> {
+  const prefs = await getPrefs(ownerId);
+  const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  if (!activeId || activeId === profileId) return true;
+  const active = await db.profile.findUnique({ where: { id: activeId }, select: { source: true } });
+  return !active || active.source === NOTES_SOURCE || active.source === "demo";
+}
+
+/**
+ * Note un film ou une série (1 à 5 étoiles, stockées sur 10 comme un import).
+ * Recalcule aussitôt les propositions avec le même moteur et les mêmes poids.
+ */
+export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number, stars: number) {
+  if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
+    throw new AnalyzeError("La note doit être comprise entre 1 et 5 étoiles.");
+  }
+  await assertTmdb();
+  const detail = await getTitle(kind, tmdbId).catch((err) => {
+    if (err instanceof TmdbError) throw err;
+    throw new AnalyzeError("Ce titre est introuvable sur TMDB.");
+  });
+  const existing = await findNotesProfile(kind, ownerId);
+  const profileId = existing?.id ?? notesProfileId(ownerId, kind);
+  if (!existing) {
+    await db.profile.create({
+      data: {
+        id: profileId,
+        kind,
+        source: NOTES_SOURCE,
+        username: ownerId,
+        displayName: "Mes notes",
+        bio: kind === "film" ? "Films notés sur le site (étoiles sur 5)." : "Séries notées sur le site (étoiles sur 5).",
+        totalCount: 0,
+        historyRead: 0,
+        historyComplete: true,
+      },
+    });
+  }
+  const rating = Math.round(stars * 20) / 10; // 3 étoiles -> 6/10
+  const data = {
+    title: detail.title,
+    year: detail.year,
+    rating,
+    poster: detail.poster,
+    genres: JSON.stringify(detail.genres),
+    countryCode: detail.countryCode,
+    countryName: detail.countryName,
+    director: detail.director,
+  };
+  await db.entry.upsert({
+    where: { profileId_tmdbId: { profileId, tmdbId } },
+    create: { profileId, tmdbId, ...data },
+    update: data,
+  });
+  await syncNotesProfile(profileId);
+  const activateNotes = await shouldActivateNotes(ownerId, kind, profileId);
+  if (activateNotes) await activate(kind, profileId, ownerId);
+  const result = await rebuildProfile(kind, profileId, ownerId, false);
+  return { profileId, count: result.count, warning: result.warning };
+}
+
+/** Retire une note. Supprime le profil « notes » quand il ne reste aucun titre. */
+export async function unrateTitle(ownerId: string, kind: MediaKind, tmdbId: number) {
+  const existing = await findNotesProfile(kind, ownerId);
+  if (!existing) return { profileId: null, count: 0 };
+  await db.entry.deleteMany({ where: { profileId: existing.id, tmdbId } });
+  const remaining = await syncNotesProfile(existing.id);
+  const activateNotes = await shouldActivateNotes(ownerId, kind, existing.id);
+  if (remaining === 0) {
+    await db.suggestion.deleteMany({ where: { profileId: existing.id } });
+    const prefs = await getPrefs(ownerId);
+    const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+    if (activeId === existing.id) await activate(kind, null, ownerId);
+    await db.profile.delete({ where: { id: existing.id } }).catch(() => undefined);
+    return { profileId: null, count: 0 };
+  }
+  if (activateNotes) await activate(kind, existing.id, ownerId);
+  const result = await rebuildProfile(kind, existing.id, ownerId, false);
+  return { profileId: existing.id, count: result.count, warning: result.warning };
 }
 
 export { TmdbError };
