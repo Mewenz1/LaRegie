@@ -6,6 +6,7 @@ import { CountryFlag } from "./country-flag";
 import { COUNTRY_FR } from "@/lib/countries";
 import { Poster } from "./poster";
 import { ScoreRing } from "./score-ring";
+import { StarPicker } from "./star-picker";
 import type { Provider, SuggestionView } from "@/lib/types";
 
 const TYPE_LABEL: Record<Provider["type"], string> = {
@@ -43,36 +44,6 @@ function ProviderDots({ providers }: { providers: Provider[] }) {
           <span aria-hidden="true">+{providers.length - 4}</span>
         </span>
       )}
-    </div>
-  );
-}
-
-function StarPicker({
-  value,
-  disabled,
-  onSelect,
-}: {
-  value: number;
-  disabled: boolean;
-  onSelect: (stars: number) => void;
-}) {
-  return (
-    <div className="flex items-center gap-0.5" role="group" aria-label="Ma note sur 5 étoiles">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          disabled={disabled}
-          onClick={() => onSelect(n)}
-          aria-label={`${n} étoile${n > 1 ? "s" : ""} sur 5`}
-          aria-pressed={value >= n}
-          className={`px-0.5 text-base leading-none transition-colors duration-150 disabled:opacity-50 ${
-            value >= n ? "text-accent" : "text-faint hover:text-accent"
-          }`}
-        >
-          ★
-        </button>
-      ))}
     </div>
   );
 }
@@ -169,7 +140,7 @@ function Card({
         {rateable && (
           <div className="mt-2 flex items-center justify-between gap-2 border-t border-line-soft pt-2">
             <span className="label text-faint">Ma note</span>
-            <StarPicker value={stars} disabled={busy} onSelect={onRate} />
+            <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass="text-base" />
           </div>
         )}
       </div>
@@ -394,6 +365,9 @@ export function SuggestionExplorer({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
+  // Titres notés : retirés de la liste tout de suite, sans attendre le serveur.
+  const [hiddenIds, setHiddenIds] = useState<Set<number>>(() => new Set());
+  const visible = items.filter((i) => !hiddenIds.has(i.tmdbId));
 
   const open = useCallback((item: SuggestionView, el: HTMLButtonElement) => {
     triggerRef.current = el;
@@ -405,15 +379,26 @@ export function SuggestionExplorer({
     triggerRef.current?.focus();
   }, []);
 
+  // Après le rafraîchissement serveur, un titre retiré ne figure plus dans items :
+  // on oublie son identifiant masqué.
+  useEffect(() => {
+    setHiddenIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set([...prev].filter((id) => items.some((i) => i.tmdbId === id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [items]);
+
   // Un titre noté quitte les propositions : la fiche ouverte se ferme.
   useEffect(() => {
-    if (selected && !items.some((i) => i.id === selected.id)) setSelected(null);
-  }, [items, selected]);
+    if (selected && !visible.some((i) => i.id === selected.id)) setSelected(null);
+  }, [visible, selected]);
 
   const rate = useCallback(
     async (item: SuggestionView, stars: number) => {
       setBusyId(item.tmdbId);
       setRateError(null);
+      setHiddenIds((prev) => new Set(prev).add(item.tmdbId));
       try {
         const res = await fetch("/api/notes", {
           method: "POST",
@@ -424,6 +409,12 @@ export function SuggestionExplorer({
         if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
         router.refresh();
       } catch (err) {
+        // Échec : la carte revient et le message s'affiche.
+        setHiddenIds((prev) => {
+          const next = new Set(prev);
+          next.delete(item.tmdbId);
+          return next;
+        });
         setRateError(err instanceof Error ? err.message : "Note impossible à enregistrer.");
       } finally {
         setBusyId(null);
@@ -460,20 +451,24 @@ export function SuggestionExplorer({
           )}
         </div>
       )}
-      <div className="list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
-        {items.map((item, index) => (
-          <Card
-            key={item.id}
-            item={item}
-            glow={index === 0}
-            onOpen={open}
-            rateable={rateable}
-            stars={ratings[item.tmdbId] ?? 0}
-            busy={busyId === item.tmdbId}
-            onRate={(stars) => void rate(item, stars)}
-          />
-        ))}
-      </div>
+      {visible.length === 0 ? (
+        <p className="card-surface p-6 text-sm text-muted">Mise à jour des propositions…</p>
+      ) : (
+        <div className="list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+          {visible.map((item, index) => (
+            <Card
+              key={item.id}
+              item={item}
+              glow={index === 0}
+              onOpen={open}
+              rateable={rateable}
+              stars={ratings[item.tmdbId] ?? 0}
+              busy={busyId === item.tmdbId}
+              onRate={(stars) => void rate(item, stars)}
+            />
+          ))}
+        </div>
+      )}
       {selected && (
         <DetailPanel
           item={selected}

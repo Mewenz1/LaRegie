@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { StarPicker } from "./star-picker";
 
 type Kind = "film" | "tv";
 
@@ -20,36 +21,6 @@ type SearchResult = {
   poster: string | null;
   voteAverage: number;
 };
-
-function StarRow({
-  value,
-  disabled,
-  onSelect,
-}: {
-  value: number;
-  disabled: boolean;
-  onSelect: (stars: number) => void;
-}) {
-  return (
-    <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Note sur 5 étoiles">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button
-          key={n}
-          type="button"
-          disabled={disabled}
-          onClick={() => onSelect(n)}
-          aria-label={`${n} étoile${n > 1 ? "s" : ""} sur 5`}
-          aria-pressed={value >= n}
-          className={`px-0.5 text-xl leading-none transition-colors duration-150 disabled:opacity-50 ${
-            value >= n ? "text-accent" : "text-faint hover:text-accent"
-          }`}
-        >
-          ★
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) {
   const router = useRouter();
@@ -151,7 +122,13 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
                     .join(" — ")}
                 </p>
               </div>
-              <StarRow value={starsOf(r.tmdbId)} disabled={busy} onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })} />
+              <StarPicker
+                value={starsOf(r.tmdbId)}
+                disabled={busy}
+                onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
+                label="Note sur 5 étoiles"
+                sizeClass="text-xl"
+              />
             </li>
           ))}
         </ul>
@@ -192,7 +169,13 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
                       .join(" — ")}
                   </p>
                 </div>
-                <StarRow value={r.stars} disabled={busy} onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })} />
+                <StarPicker
+                  value={r.stars}
+                  disabled={busy}
+                  onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
+                  label="Note sur 5 étoiles"
+                  sizeClass="text-xl"
+                />
                 <button
                   type="button"
                   disabled={busy}
