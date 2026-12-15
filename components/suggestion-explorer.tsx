@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountryFlag } from "./country-flag";
 import { COUNTRY_FR } from "@/lib/countries";
@@ -46,6 +47,36 @@ function ProviderDots({ providers }: { providers: Provider[] }) {
   );
 }
 
+function StarPicker({
+  value,
+  disabled,
+  onSelect,
+}: {
+  value: number;
+  disabled: boolean;
+  onSelect: (stars: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-0.5" role="group" aria-label="Ma note sur 5 étoiles">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          disabled={disabled}
+          onClick={() => onSelect(n)}
+          aria-label={`${n} étoile${n > 1 ? "s" : ""} sur 5`}
+          aria-pressed={value >= n}
+          className={`px-0.5 text-base leading-none transition-colors duration-150 disabled:opacity-50 ${
+            value >= n ? "text-accent" : "text-faint hover:text-accent"
+          }`}
+        >
+          ★
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** « Réalisation » pour un film, « Création » pour une série. */
 function creditLabel(item: SuggestionView) {
   return item.mediaKind === "film" ? "Réalisation" : "Création";
@@ -61,10 +92,18 @@ function Card({
   item,
   glow,
   onOpen,
+  rateable,
+  stars,
+  busy,
+  onRate,
 }: {
   item: SuggestionView;
   glow: boolean;
   onOpen: (item: SuggestionView, el: HTMLButtonElement) => void;
+  rateable: boolean;
+  stars: number;
+  busy: boolean;
+  onRate: (stars: number) => void;
 }) {
   const availability = item.providers.length ? TYPE_LABEL[item.providers[0].type] : null;
   return (
@@ -127,12 +166,32 @@ function Card({
         {!item.providers.length && (
           <p className="mt-2 text-[11px] text-accent-2">Non disponible en France</p>
         )}
+        {rateable && (
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-line-soft pt-2">
+            <span className="label text-faint">Ma note</span>
+            <StarPicker value={stars} disabled={busy} onSelect={onRate} />
+          </div>
+        )}
       </div>
     </article>
   );
 }
 
-function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => void }) {
+function DetailPanel({
+  item,
+  onClose,
+  rateable,
+  stars,
+  busy,
+  onRate,
+}: {
+  item: SuggestionView;
+  onClose: () => void;
+  rateable: boolean;
+  stars: number;
+  busy: boolean;
+  onRate: (stars: number) => void;
+}) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -218,6 +277,15 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
             <p className="text-sm leading-relaxed text-fg">{item.reason}</p>
             <p className="mt-2 text-xs leading-relaxed text-muted">{item.common}</p>
           </div>
+
+          {rateable && (
+            <div className="flex items-center justify-between gap-3 rounded-card border border-line px-4 py-3">
+              <span className="text-xs leading-relaxed text-muted">
+                Ta note (le titre quitte ensuite les propositions)
+              </span>
+              <StarPicker value={stars} disabled={busy} onSelect={onRate} />
+            </div>
+          )}
 
           <section>
             <h3 className="label text-faint">Synopsis</h3>
@@ -310,9 +378,22 @@ function DetailPanel({ item, onClose }: { item: SuggestionView; onClose: () => v
   );
 }
 
-export function SuggestionExplorer({ items }: { items: SuggestionView[] }) {
+export function SuggestionExplorer({
+  items,
+  rateable = false,
+  ratings = {},
+}: {
+  items: SuggestionView[];
+  /** Affiche les étoiles pour noter chaque titre (sans compte, par genre). */
+  rateable?: boolean;
+  /** Notes déjà données, par identifiant TMDB (1 à 5 étoiles). */
+  ratings?: Record<number, number>;
+}) {
+  const router = useRouter();
   const [selected, setSelected] = useState<SuggestionView | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [rateError, setRateError] = useState<string | null>(null);
 
   const open = useCallback((item: SuggestionView, el: HTMLButtonElement) => {
     triggerRef.current = el;
@@ -323,6 +404,33 @@ export function SuggestionExplorer({ items }: { items: SuggestionView[] }) {
     setSelected(null);
     triggerRef.current?.focus();
   }, []);
+
+  // Un titre noté quitte les propositions : la fiche ouverte se ferme.
+  useEffect(() => {
+    if (selected && !items.some((i) => i.id === selected.id)) setSelected(null);
+  }, [items, selected]);
+
+  const rate = useCallback(
+    async (item: SuggestionView, stars: number) => {
+      setBusyId(item.tmdbId);
+      setRateError(null);
+      try {
+        const res = await fetch("/api/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: item.mediaKind, tmdbId: item.tmdbId, stars }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+        router.refresh();
+      } catch (err) {
+        setRateError(err instanceof Error ? err.message : "Note impossible à enregistrer.");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [router],
+  );
 
   if (!items.length) {
     return (
@@ -338,12 +446,44 @@ export function SuggestionExplorer({ items }: { items: SuggestionView[] }) {
 
   return (
     <>
+      {rateable && (
+        <div className="space-y-2">
+          {rateError && (
+            <p className="rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-xs text-accent-2" role="alert">
+              {rateError}
+            </p>
+          )}
+          {busyId != null && (
+            <p className="text-xs text-muted" role="status">
+              Enregistrement de la note et mise à jour des propositions…
+            </p>
+          )}
+        </div>
+      )}
       <div className="list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
         {items.map((item, index) => (
-          <Card key={item.id} item={item} glow={index === 0} onOpen={open} />
+          <Card
+            key={item.id}
+            item={item}
+            glow={index === 0}
+            onOpen={open}
+            rateable={rateable}
+            stars={ratings[item.tmdbId] ?? 0}
+            busy={busyId === item.tmdbId}
+            onRate={(stars) => void rate(item, stars)}
+          />
         ))}
       </div>
-      {selected && <DetailPanel item={selected} onClose={close} />}
+      {selected && (
+        <DetailPanel
+          item={selected}
+          onClose={close}
+          rateable={rateable}
+          stars={ratings[selected.tmdbId] ?? 0}
+          busy={busyId === selected.tmdbId}
+          onRate={(stars) => void rate(selected, stars)}
+        />
+      )}
     </>
   );
 }

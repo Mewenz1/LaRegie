@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
-import { genreOptions, loadGenrePicks } from "@/lib/genre-picks";
+import { genreOptions, loadGenrePicks, loadNotesContext } from "@/lib/genre-picks";
+import { getViewer } from "@/lib/owner";
 import type { MediaKind } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Sans compte" };
@@ -25,9 +26,15 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   const requested = parseSlugs(sp.genre);
   const excludedRequested = parseSlugs(sp.sans);
   const options = await genreOptions(kind);
+  const viewer = await getViewer();
+  const notesCtx = viewer ? await loadNotesContext(kind, viewer.ownerId) : null;
+  const ratedCount = notesCtx?.ratedIds.size ?? 0;
   const result =
     requested.length > 0
-      ? await loadGenrePicks(kind, requested, excludedRequested)
+      ? await loadGenrePicks(kind, requested, excludedRequested, {
+          ratedIds: notesCtx?.ratedIds,
+          affinities: notesCtx?.affinities,
+        })
       : { selected: [], excluded: [], items: [] };
   const label = kind === "film" ? "Films" : "Séries";
   const noun = kind === "film" ? "film" : "série";
@@ -40,7 +47,8 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
         Pas besoin de compte : choisis films ou séries, coche quelques genres, et on propose des titres bien notés,
-        avec leur disponibilité en France. Tu peux aussi exclure un genre.
+        avec leur disponibilité en France. Tu peux exclure un genre, et noter les titres proposés avec des étoiles :
+        la liste s&apos;actualise selon tes notes.
       </p>
 
       <nav className="mt-8 flex flex-wrap gap-2" aria-label="Films ou séries">
@@ -137,13 +145,30 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
             <p className="mt-3 text-xs leading-relaxed text-faint">
               Classés selon les genres choisis et la note TMDB. Les titres sans affiche ou sans synopsis sont écartés.
             </p>
+            {ratedCount > 0 ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Classement ajusté selon tes {ratedCount} note{ratedCount > 1 ? "s" : ""}. Les titres notés sont
+                retirés des propositions.{" "}
+                <Link href={`/notes?type=${kind}`} className="underline underline-offset-2 hover:text-accent">
+                  Voir mes notes
+                </Link>
+              </p>
+            ) : (
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Note un titre avec les étoiles : il quitte les propositions et la liste se reclasse selon tes goûts.
+              </p>
+            )}
             {result.notice && (
               <p className="mt-3 max-w-xl rounded-card border border-line bg-inset px-3 py-2 text-xs leading-relaxed text-muted">
                 {result.notice}
               </p>
             )}
           </div>
-          <SuggestionExplorer items={result.items} />
+          <SuggestionExplorer
+            items={result.items}
+            rateable
+            ratings={notesCtx?.ratedStars ?? {}}
+          />
         </section>
       )}
     </main>

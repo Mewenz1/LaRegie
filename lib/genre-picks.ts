@@ -1,6 +1,7 @@
 import { countryName } from "./countries";
+import { db } from "./db";
 import { parseFrProviders } from "./providers";
-import { COMMON_PHRASES } from "./recommend";
+import { buildAffinities, COMMON_PHRASES, scoreCandidate, type Affinities, type Candidate } from "./recommend";
 import { discoverByGenres, genreCatalog, hasTmdbKey, watchProvidersFr } from "./tmdb";
 import type { MediaKind, Provider, SuggestionView } from "./types";
 
@@ -21,6 +22,66 @@ const QUALITY_PRIOR_VOTES = 750;
 const QUALITY_PRIOR_NOTE = 6.9;
 
 export type GenreOption = { id: number; name: string; slug: string };
+
+/** Contexte de notes d'un invité (ou d'un compte) pour ce type de titre. */
+export type NotesContext = {
+  /** Note en étoiles (1 à 5) par identifiant TMDB. */
+  ratedStars: Record<number, number>;
+  /** Titres déjà notés, à retirer des propositions. */
+  ratedIds: Set<number>;
+  /** Affinités issues des notes, pour reclasser les propositions. */
+  affinities: Affinities | null;
+};
+
+function parseGenres(raw: string): string[] {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Notes déjà données par le propriétaire pour ce type (aucune note : contexte vide). */
+export async function loadNotesContext(kind: MediaKind, ownerId: string): Promise<NotesContext> {
+  const profile = await db.profile.findUnique({
+    where: { kind_source_username: { kind, source: "notes", username: ownerId } },
+    include: {
+      entries: {
+        select: {
+          tmdbId: true,
+          title: true,
+          year: true,
+          rating: true,
+          poster: true,
+          genres: true,
+          countryCode: true,
+          countryName: true,
+          director: true,
+        },
+      },
+    },
+  });
+  const ratedStars: Record<number, number> = {};
+  const ratedIds = new Set<number>();
+  if (!profile) return { ratedStars, ratedIds, affinities: null };
+  const entries = profile.entries.map((e) => ({
+    tmdbId: e.tmdbId,
+    title: e.title,
+    year: e.year,
+    rating: e.rating,
+    poster: e.poster,
+    genres: parseGenres(e.genres),
+    countryCode: e.countryCode,
+    countryName: e.countryName,
+    director: e.director,
+  }));
+  for (const e of entries) {
+    ratedIds.add(e.tmdbId);
+    if (e.rating != null) ratedStars[e.tmdbId] = Math.round(e.rating / 2);
+  }
+  return { ratedStars, ratedIds, affinities: entries.length ? buildAffinities(entries) : null };
+}
 
 export type GenrePicksResult = {
   /** Genres reconnus parmi ceux demandés. */
@@ -62,6 +123,7 @@ export async function loadGenrePicks(
   kind: MediaKind,
   slugs: string[],
   excludeSlugs: string[] = [],
+  notes?: { ratedIds?: Set<number>; affinities?: Affinities | null },
 ): Promise<GenrePicksResult> {
   const catalog = await genreCatalog(kind).catch(() => []);
   const bySlug = new Map(catalog.map((g) => [g.slug, g]));
@@ -84,12 +146,18 @@ export async function loadGenrePicks(
   }
 
   const selectedIds = new Set(kept.map((g) => g.id));
-  const list = await discoverByGenres(kind, [...selectedIds], PAGES).catch(() => []);
+  const affinities = notes?.affinities ?? null;
+  // Un peu plus de pages quand des titres sont déjà notés ou reclassés.
+  const pages = affinities || (notes?.ratedIds?.size ?? 0) > 0 ? 4 : PAGES;
+  const list = await discoverByGenres(kind, [...selectedIds], pages).catch(() => []);
+  const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
 
   // Un titre peut couvrir plusieurs genres choisis : on note combien il en couvre.
   const ranked = list
     // Un titre qui porte un genre exclu est écarté.
     .filter((c) => !c.genreIds.some((id) => excludedIds.has(id)))
+    // Un titre déjà noté n'est plus proposé.
+    .filter((c) => !notes?.ratedIds?.has(c.tmdbId))
     // Mêmes critères que le reste du site : affiche, synopsis, votes suffisants.
     .filter((c) => c.poster && c.overview && c.voteCount >= MIN_VOTES)
     .map((candidate) => {
@@ -99,15 +167,32 @@ export async function loadGenrePicks(
       return { candidate, matched };
     })
     .filter((entry) => entry.matched.size > 0)
-    .map((entry) => ({
-      ...entry,
-      score: genrePickScore(
+    .map((entry) => {
+      let score = genrePickScore(
         entry.matched.size,
         kept.length,
         entry.candidate.voteAverage,
         entry.candidate.voteCount,
-      ),
-    }))
+      );
+      // Avec des notes : même moteur que les imports, les genres aimés remontent.
+      if (affinities) {
+        const names = entry.candidate.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
+        const candidate: Candidate = {
+          tmdbId: entry.candidate.tmdbId,
+          title: entry.candidate.title,
+          year: entry.candidate.year,
+          genres: names,
+          countryName: entry.candidate.countryCode ? countryName(entry.candidate.countryCode) : null,
+          director: null,
+          kind,
+          voteAverage: entry.candidate.voteAverage,
+          voteCount: entry.candidate.voteCount,
+          seeds: [],
+        };
+        score = scoreCandidate(candidate, affinities).score;
+      }
+      return { ...entry, score };
+    })
     .sort((a, b) => b.score - a.score || b.candidate.voteCount - a.candidate.voteCount)
     .slice(0, GENRE_PICK_LIMIT);
 
@@ -122,7 +207,6 @@ export async function loadGenrePicks(
     );
   }
 
-  const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
   const items: SuggestionView[] = ranked.map(({ candidate: c, matched, score }) => {
     const names = c.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
     const matchedNames = kept.filter((g) => matched.has(g.slug)).map((g) => g.name);
