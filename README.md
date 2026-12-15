@@ -188,7 +188,8 @@ Si ton PC est éteint, la collecte échoue avec un message clair ; le reste du s
 ## Limites connues
 
 - Letterboxd et Serializd sont des sources non officielles : leur HTML ou leur API peut changer.
-  Dans ce cas, le site affiche un message clair et l'import CSV reste disponible.
+  Dans ce cas, le site affiche un message clair. Pour Letterboxd, l'import CSV/ZIP reste disponible ;
+  Serializd n'a pas d'export : les séries passent seulement par le nom d'utilisateur d'un profil public.
   Un profil privé ne peut pas être analysé.
 - Les deux sites sont derrière Cloudflare. Depuis certaines machines (hébergement, IP datacenter),
   les requêtes reçoivent un 403 : le site répond alors « La source nous bloque momentanément ».

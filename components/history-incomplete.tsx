@@ -20,7 +20,9 @@ export function HistoryIncomplete({ profile }: { profile: ProfileView }) {
         pour éviter de te montrer un film déjà vu.
       </p>
       <p className="mt-2 text-xs leading-relaxed text-faint">
-        Réessaie dans quelques minutes. Si le problème reste, importe un export CSV de ta source.
+        {profile.source === "serializd"
+          ? "Réessaie dans quelques minutes. Serializd ne propose pas d'export : l'historique est relu depuis ton profil public, vérifie qu'il est bien public."
+          : "Réessaie dans quelques minutes. Si le problème reste, importe un export CSV de ta source."}
       </p>
     </section>
   );
