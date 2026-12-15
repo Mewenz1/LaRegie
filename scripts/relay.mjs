@@ -1,11 +1,11 @@
 /**
- * Relais local pour Letterboxd et Serializd.
+ * Relais local pour Letterboxd.
  *
  * Le site en ligne peut envoyer UNIQUEMENT ces deux sources par ici, avec
  * `SCRAPE_PROXY_URL=https://<tunnel>/<jeton>`. Le relais tourne sur ta machine,
  * donc les requêtes sortent avec ton adresse résidentielle.
  *
- * - n'accepte que letterboxd.com et serializd.onrender.com ;
+ * - n'accepte que letterboxd.com ;
  * - exige le jeton du fichier `.env.relay` ;
  * - renvoie le code et le corps de la source, sans transformation.
  *
@@ -16,7 +16,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const PORT = Number(process.env.RELAY_PORT ?? 8787);
 const TOKEN_FILE = ".env.relay";
-const HOSTS = new Set(["letterboxd.com", "www.letterboxd.com", "serializd.onrender.com"]);
+const HOSTS = new Set(["letterboxd.com", "www.letterboxd.com"]);
 const SKIP_HEADERS = new Set([
   "host",
   "connection",

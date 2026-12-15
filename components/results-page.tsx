@@ -66,14 +66,20 @@ export async function ResultsPage({
       ? "Profil de démonstration : données fictives, aucun compte requis."
       : profile.source === "letterboxd"
         ? "Analyse basée sur tes pages publiques Letterboxd, non officielles."
-        : profile.source === "serializd"
-          ? "Analyse basée sur l'API publique non officielle de Serializd."
-          : profile.source === "letterboxd-csv"
-            ? "Analyse basée sur ton export CSV Letterboxd."
-            : profile.source === "notes"
-              ? "Analyse basée sur les notes que tu as données sur le site (étoiles sur 5)."
-              : "Analyse basée sur ton export TV Time.";
-  const isImport = profile.source === "letterboxd-csv" || profile.source === "tvtime" || profile.source === "notes";
+        : profile.source === "letterboxd-csv"
+          ? "Analyse basée sur ton export CSV Letterboxd."
+          : profile.source === "tvtime"
+            ? "Analyse basée sur ton export TV Time."
+            : profile.source === "trakt"
+              ? "Analyse basée sur ton export Trakt."
+              : profile.source === "notes"
+                ? "Analyse basée sur les notes que tu as données sur le site (étoiles sur 5)."
+                : "Analyse basée sur ton profil importé.";
+  const isImport =
+    profile.source === "letterboxd-csv" ||
+    profile.source === "tvtime" ||
+    profile.source === "trakt" ||
+    profile.source === "notes";
   const analysed = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
     day: "numeric",
     month: "long",
@@ -88,7 +94,7 @@ export async function ResultsPage({
             Profil {kindLabel(kind)} ·{" "}
             {profile.source === "demo"
               ? "démo"
-              : profile.source === "tvtime" || profile.source === "letterboxd-csv"
+              : profile.source === "tvtime" || profile.source === "letterboxd-csv" || profile.source === "trakt"
                 ? "import"
                 : profile.source === "notes"
                   ? "mes notes"

@@ -1,5 +1,5 @@
 /**
- * Client HTTP poli pour les pages et API non officielles (Letterboxd, Serializd).
+ * Client HTTP poli pour les pages publiques non officielles (Letterboxd).
  * - une requête à la fois (~1,1 s d'écart minimum, toutes sources confondues) ;
  * - User-Agent identifiable ;
  * - 429 / 403 : on attend puis on réessaie, puis on remonte une erreur lisible.
@@ -21,7 +21,7 @@ export class FetchError extends Error {
 const UA = `CineList/0.1 (site personnel de recommandations${process.env.CONTACT_EMAIL ? `; ${process.env.CONTACT_EMAIL}` : ""})`;
 
 /**
- * Relais facultatif pour Letterboxd et Serializd.
+ * Relais facultatif pour Letterboxd.
  * `SCRAPE_PROXY_URL` pointe vers scripts/relay.mjs lancé sur ta machine.
  * Variable absente ou vide : accès direct, rien ne change.
  * Ces deux sources sont les seuls appelants de politeFetchText.

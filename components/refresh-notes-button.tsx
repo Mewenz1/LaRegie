@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /** Recalcule les propositions à partir de toutes les notes enregistrées. */
 export function RefreshNotesButton({
@@ -18,6 +18,20 @@ export function RefreshNotesButton({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Passe en évidence dès qu'un titre est noté sur la page, sans recharger.
+  const [localDirty, setLocalDirty] = useState(dirty);
+  useEffect(() => {
+    setLocalDirty(dirty);
+  }, [dirty]);
+  useEffect(() => {
+    function onRated(e: Event) {
+      const detail = (e as CustomEvent<{ kind?: string }>).detail;
+      if (!detail?.kind || detail.kind !== kind) return;
+      setLocalDirty(true);
+    }
+    window.addEventListener("regie:rated", onRated);
+    return () => window.removeEventListener("regie:rated", onRated);
+  }, [kind]);
 
   async function refresh() {
     setBusy(true);
@@ -48,7 +62,7 @@ export function RefreshNotesButton({
         onClick={refresh}
         disabled={busy}
         className={`rounded-full px-4 py-2 text-sm transition-colors duration-200 disabled:opacity-60 ${
-          dirty
+          localDirty
             ? "bg-accent font-semibold text-ink hover:bg-accent/90"
             : "border border-line text-fg hover:border-accent hover:text-accent"
         }`}

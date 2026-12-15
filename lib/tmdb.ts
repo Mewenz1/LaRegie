@@ -240,6 +240,15 @@ export async function getTitle(kind: MediaKind, id: number): Promise<TmdbTitle> 
  * Sans cette vérification, « A Cop » (1972) recevait l'identifiant du « Parrain ».
  */
 export async function matchTitle(kind: MediaKind, raw: RawTitle): Promise<TmdbTitle | null> {
+  // Identifiant TMDB fourni par l'export (Trakt) : fiche directe, sans recherche par titre.
+  if (raw.sourceId && /^\d+$/.test(raw.sourceId)) {
+    try {
+      const direct = await getTitle(kind, Number(raw.sourceId));
+      if (!raw.year || direct.year == null || Math.abs(raw.year - direct.year) <= 2) return direct;
+    } catch {
+      // Identifiant absent de TMDB : on retombe sur la recherche par titre.
+    }
+  }
   const candidates = await searchCandidates(kind, raw.title, raw.year);
   if (!candidates.length) return null;
 

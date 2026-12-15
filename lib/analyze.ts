@@ -2,8 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { fetchLetterboxdProfile } from "./letterboxd";
 import { letterboxdRating, type LetterboxdRating } from "./letterboxd-rating";
-import { fetchSerializdProfile } from "./serializd";
 import { parseTvTimeFile } from "./tvtime";
+import { parseTraktFile } from "./trakt";
 import { parseLetterboxdFile } from "./letterboxdImport";
 import {
   TmdbError,
@@ -60,10 +60,6 @@ async function assertTmdb() {
   }
 }
 
-export function sourceFor(kind: MediaKind): "letterboxd" | "serializd" {
-  return kind === "film" ? "letterboxd" : "serializd";
-}
-
 export async function getStoredProfile(kind: MediaKind, source: string, username: string) {
   return db.profile.findUnique({
     where: { kind_source_username: { kind, source, username } },
@@ -81,7 +77,7 @@ export function isFresh(fetchedAt: Date) {
  */
 export async function analyzeUser(
   kind: MediaKind,
-  source: "letterboxd" | "serializd",
+  source: "letterboxd",
   usernameRaw: string,
   force = false,
 ): Promise<{ profileId: string; cached: boolean; warning?: string }> {
@@ -97,7 +93,7 @@ export async function analyzeUser(
 
   await assertTmdb();
 
-  const scraped = source === "letterboxd" ? await fetchLetterboxdProfile(username, { includeWatchlist: true }) : await fetchSerializdProfile(username);
+  const scraped = await fetchLetterboxdProfile(username, { includeWatchlist: true });
   const watchlistTitles = "watchlist" in scraped ? (scraped as ScrapedProfile & { watchlist: RawTitle[] }).watchlist : [];
   const result = await saveAndRecommend(kind, source, username, scraped, watchlistTitles, ownerId, stored?.id);
   return { ...result, cached: false };
@@ -135,6 +131,45 @@ export async function importTvTime(
     existing?.id,
   );
   return { ...saved, titles: titles.length };
+}
+
+/** Import de l'export Trakt (ZIP JSON) — séries vues et notes sur 10. */
+export async function importTrakt(
+  fileName: string,
+  bytes: Uint8Array,
+): Promise<{ profileId: string; titles: number }> {
+  const parsed = parseTraktFile(fileName, bytes);
+  if (!parsed.titles.length) {
+    throw new AnalyzeError(
+      "Aucune série reconnue dans ce fichier. Vérifie qu'il s'agit bien de l'export Trakt (Settings → Data → Raw Export, fichier ZIP).",
+    );
+  }
+  if (!parsed.complete) {
+    throw new AnalyzeError(
+      "Le fichier ne contient pas l'historique des séries vues (watched-shows.json). Utilise le ZIP complet de Trakt (Settings → Data → Raw Export).",
+    );
+  }
+  await assertTmdb();
+  const { ownerId } = await requireOwner();
+  const username = scopedUsername(ownerId, fileName.replace(/\.(zip|json)$/i, "").slice(0, 60) || "Import Trakt");
+  const existing = await getStoredProfile("tv", "trakt", username);
+  const saved = await saveAndRecommend(
+    "tv",
+    "trakt",
+    username,
+    {
+      displayName: "Import Trakt",
+      avatarUrl: null,
+      bio: "Import du fichier d'export Trakt.",
+      filmsCount: parsed.titles.length,
+      titles: parsed.titles,
+      historyComplete: true,
+    },
+    [],
+    ownerId,
+    existing?.id,
+  );
+  return { ...saved, titles: parsed.titles.length };
 }
 
 /** Import de l'export Letterboxd (CSV ou ZIP) — tout l'historique, notes incluses. */
@@ -503,7 +538,7 @@ async function buildSuggestions(
           ? "Note quelques titres avec au moins 3 étoiles pour lancer les recommandations."
           : kind === "film"
             ? "Pas assez de notes : ajoute des notes d'au moins 4,5/5 sur Letterboxd pour lancer les recommandations."
-            : "Pas assez de notes : ajoute des notes d'au moins 7/10 sur Serializd (ou TV Time) pour lancer les recommandations.",
+            : "Pas assez de notes : ajoute des notes d'au moins 7/10 (TV Time, Trakt ou étoiles sur le site) pour lancer les recommandations.",
     };
   }
 
@@ -838,10 +873,18 @@ export async function refreshProfile(kind: MediaKind) {
   if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Relance une analyse depuis l'accueil.");
   if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
   // Import CSV/ZIP ou notes : pas de collecte à refaire, on recalcule depuis la base.
-  if (profile.source === "letterboxd-csv" || profile.source === "tvtime" || profile.source === NOTES_SOURCE) {
+  if (
+    profile.source === "letterboxd-csv" ||
+    profile.source === "tvtime" ||
+    profile.source === "trakt" ||
+    profile.source === NOTES_SOURCE
+  ) {
     return rebuildProfile(kind, profile.id, ownerId);
   }
-  return analyzeUser(kind, profile.source as "letterboxd" | "serializd", profile.username, true);
+  if (profile.source === "letterboxd") return analyzeUser(kind, "letterboxd", profile.username, true);
+  throw new AnalyzeError(
+    "Cette ancienne analyse par pseudo n'est plus disponible. Importe ton export Letterboxd, TV Time ou Trakt depuis l'accueil.",
+  );
 }
 
 /* ----------------- Notes étoilées (compte éphémère ou compte) ----------------- */

@@ -20,10 +20,10 @@ export default async function HomePage() {
               Tes goûts méritent mieux qu&apos;un algorithme.
             </h1>
             <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-muted">
-              Importe ton export Letterboxd pour les films, ou entre ton nom d&apos;utilisateur Serializd pour les
-              séries. Sans compte, note ce que tu as vu avec des étoiles ou choisis simplement des genres. On croise
-              les métadonnées TMDB et on propose des films et des séries — avec une raison pour chacun, et leur
-              disponibilité en France.
+              Importe ton export Letterboxd pour les films, ou ton export TV Time / Trakt pour les séries. Sans
+              compte : note les titres avec des étoiles, ou règle chaque genre sur 10 (0 = tu ne veux pas, 10 = tu
+              adores). On propose ensuite des films et des séries disponibles en France, avec une raison pour chacun,
+              et tu peux recalculer tes préférences quand tu veux.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -76,17 +76,17 @@ export default async function HomePage() {
               {
                 n: "01",
                 title: "Importe, note ou choisis des genres",
-                text: "Export Letterboxd (Settings → Data) pour les films, pseudo Serializd ou export TV Time pour les séries. Sans compte : choisis juste des genres.",
+                text: "Export Letterboxd (Settings → Data) pour les films, export TV Time ou Trakt (Settings → Data → Raw Export) pour les séries. Ou note des titres avec des étoiles, ou choisis des genres sur 10 : sans compte, tes notes restent dans le navigateur ; avec un compte, elles sont gardées.",
               },
               {
                 n: "02",
-                title: "On lit tes notes",
-                text: "Genres, pays, décennies, coups de cœur : ton profil se construit à partir de tes pages publiques.",
+                title: "On lit tes goûts",
+                text: "Genres, pays, décennies, réalisateurs, coups de cœur : ton profil se construit à partir de ton export ou de tes notes. Tu peux ensuite recalculer tes préférences avec toutes tes notes.",
               },
               {
                 n: "03",
                 title: "Tu choisis tes plateformes",
-                text: "Netflix, Canal+, Arte… On garde les titres disponibles en France, ou on les masque, selon ton mode.",
+                text: "Netflix, Canal+, Arte… On garde les titres disponibles en France, ou on les masque, selon ton mode. Tu peux filtrer par genre, pays ou continent.",
               },
             ].map((step) => (
               <div key={step.n}>
@@ -104,16 +104,17 @@ export default async function HomePage() {
           <div className="card-surface p-6">
             <h2 className="font-display text-[28px] uppercase leading-none">Sources non officielles, assumées</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              Letterboxd et Serializd n&apos;ont pas d&apos;API publique ouverte. Le site lit leurs pages
-              publiques avec politesse : une requête à la fois, cache de 24 h, bouton « Actualiser ».
-              Si une page change, on te le dit clairement et l&apos;import CSV reste disponible.
+              Tes exports Letterboxd, TV Time et Trakt sont lus directement depuis le fichier que tu déposes. Pour
+              les films, la note Letterboxd des titres proposés est lue sur les pages publiques de Letterboxd
+              (source non officielle, une requête à la fois, cache de 24 h). Les séries utilisent en plus la note
+              communautaire de Series Graph. Si une source change, on te le dit clairement.
             </p>
           </div>
           <div className="card-surface p-6">
             <h2 className="font-display text-[28px] uppercase leading-none">Ce que tu ne trouveras pas ici</h2>
             <ul className="mt-4 space-y-2 text-sm text-muted">
-              <li>— Pas de compte ni de mot de passe.</li>
-              <li>— Pas de notes ou d&apos;avis à écrire ici.</li>
+              <li>— Pas de compte obligatoire : les notes restent dans le navigateur 30 jours. Un compte (e-mail et mot de passe) sert seulement à les garder.</li>
+              <li>— Pas de commentaires ni d&apos;avis écrits à publier.</li>
               <li>— Pas de lecture de vidéos, pas de paiement.</li>
             </ul>
             <p className="mt-4 text-xs text-faint">

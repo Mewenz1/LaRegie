@@ -1,6 +1,6 @@
 export type MediaKind = "film" | "tv";
 
-/** Format interne unique, produit par Letterboxd, Serializd, TV Time et la démo. */
+/** Format interne unique, produit par Letterboxd, TV Time, Trakt et la démo. */
 export type RawTitle = {
   title: string;
   year: number | null;

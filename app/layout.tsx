@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s · La Régie",
   },
   description:
-    "Analyse tes goûts Letterboxd et Serializd, puis des recommandations de films et de séries disponibles en France.",
+    "Importe tes films Letterboxd et tes séries TV Time ou Trakt, note des titres et choisis des genres : recommandations de films et séries disponibles en France.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

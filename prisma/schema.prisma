@@ -13,7 +13,7 @@ datasource db {
 model Profile {
   id          String   @id
   kind        String // "film" | "tv"
-  source      String // "letterboxd" | "serializd" | "tvtime" | "demo"
+  source      String // "letterboxd" | "letterboxd-csv" | "tvtime" | "trakt" | "notes" | "demo"
   username    String
   displayName String?
   avatarUrl   String?

@@ -149,7 +149,13 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
               </p>
             )}
           </div>
-          {items.length > 0 && <SuggestionExplorer items={items} />}
+          {items.length > 0 && (
+            <SuggestionExplorer
+              items={items}
+              rateable
+              ratings={Object.fromEntries(rated.map((r) => [r.tmdbId, r.stars]))}
+            />
+          )}
         </section>
       </div>
     </main>

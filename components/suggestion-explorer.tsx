@@ -200,8 +200,7 @@ function DetailPanel({
   const letterboxd = isDemo
     ? `https://letterboxd.com/search/${encodeURIComponent(item.title)}/`
     : `https://letterboxd.com/tmdb/${item.tmdbId}/`;
-  // Serializd et Series Graph utilisent l'identifiant TMDB de la série.
-  const serializd = isDemo ? null : `https://serializd.com/show/${item.tmdbId}`;
+  // Series Graph utilise l'identifiant TMDB de la série.
   const seriesGraph = isDemo ? null : `https://seriesgraph.com/show/${item.tmdbId}`;
   const tmdb = item.tmdbLink ?? `https://www.themoviedb.org/search?query=${encodeURIComponent(item.title)}`;
 
@@ -337,16 +336,6 @@ function DetailPanel({
               </a>
             ) : (
               <>
-                {serializd && (
-                  <a
-                    href={serializd}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-                  >
-                    Voir sur Serializd
-                  </a>
-                )}
                 {seriesGraph && (
                   <a
                     href={seriesGraph}
@@ -427,6 +416,19 @@ export function SuggestionExplorer({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+      // Prévient la liste « Mes titres notés » et le bouton « Actualiser les préférences ».
+      window.dispatchEvent(
+        new CustomEvent("regie:rated", {
+          detail: {
+            kind: item.mediaKind,
+            tmdbId: item.tmdbId,
+            title: item.title,
+            year: item.year,
+            poster: item.poster,
+            stars,
+          },
+        }),
+      );
     } catch (err) {
       // Échec : la carte revient et le message s'affiche.
       setHiddenIds((prev) => {

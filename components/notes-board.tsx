@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
 
 type Kind = "film" | "tv";
@@ -32,7 +32,25 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
   const [searched, setSearched] = useState(false);
 
   const noun = kind === "film" ? "film" : "série";
-  const starsOf = (tmdbId: number) => rated.find((r) => r.tmdbId === tmdbId)?.stars ?? 0;
+  // Titres notés depuis les propositions (sans recharger la page).
+  const [extraRated, setExtraRated] = useState<RatedItem[]>([]);
+  useEffect(() => {
+    setExtraRated([]);
+  }, [rated]);
+  useEffect(() => {
+    function onRated(e: Event) {
+      const d = (e as CustomEvent<{ kind?: string; tmdbId: number; title: string; year: number | null; poster: string | null; stars: number }>).detail;
+      if (!d || d.kind !== kind) return;
+      setExtraRated((prev) => [
+        { tmdbId: d.tmdbId, title: d.title, year: d.year, poster: d.poster, stars: d.stars },
+        ...prev.filter((r) => r.tmdbId !== d.tmdbId),
+      ]);
+    }
+    window.addEventListener("regie:rated", onRated);
+    return () => window.removeEventListener("regie:rated", onRated);
+  }, [kind]);
+  const allRated = [...extraRated.filter((e) => !rated.some((r) => r.tmdbId === e.tmdbId)), ...rated];
+  const starsOf = (tmdbId: number) => allRated.find((r) => r.tmdbId === tmdbId)?.stars ?? 0;
 
   async function onSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -80,7 +98,8 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
       <div>
         <h2 className="label text-faint">Ajouter un {noun} vu</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted">
-          Cherche un titre, puis donne-lui de 1 à 5 étoiles. Les propositions se recalculent aussitôt.
+          Cherche un titre, puis donne-lui de 1 à 5 étoiles. Ensuite, « Actualiser les préférences » recalcule les
+          propositions à partir de toutes tes notes.
         </p>
         <form onSubmit={onSearch} className="mt-3 flex gap-2">
           <input
@@ -136,7 +155,7 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
 
       {busy && (
         <p className="text-xs text-muted" role="status">
-          Enregistrement et recalcul des propositions… quelques secondes.
+          Enregistrement de la note…
         </p>
       )}
       {error && (
@@ -147,13 +166,13 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
 
       <div className="border-t border-line-soft pt-4">
         <h2 className="label text-faint">
-          Mes {kind === "film" ? "films" : "séries"} notés ({rated.length})
+          Mes {kind === "film" ? "films" : "séries"} notés ({allRated.length})
         </h2>
-        {rated.length === 0 ? (
+        {allRated.length === 0 ? (
           <p className="mt-2 text-xs text-muted">Aucune note pour l&apos;instant.</p>
         ) : (
           <ul className="mt-3 space-y-2">
-            {rated.map((r) => (
+            {allRated.map((r) => (
               <li key={r.tmdbId} className="flex items-center gap-3 rounded-card border border-line bg-inset p-2">
                 {r.poster ? (
                   // eslint-disable-next-line @next/next/no-img-element

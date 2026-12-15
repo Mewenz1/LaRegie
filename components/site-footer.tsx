@@ -6,8 +6,9 @@ export function SiteFooter() {
       <div className="card-surface space-y-6 px-6 py-8 text-xs leading-relaxed text-faint sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="max-w-xl">
-            Analyse basée sur tes pages publiques Letterboxd et sur l&apos;API publique de Serializd :
-            sources non officielles, qui peuvent changer. Aucune donnée n&apos;est revendue.
+            Analyse basée sur tes imports Letterboxd, TV Time ou Trakt et sur tes notes : données TMDB et
+            JustWatch, note Letterboxd lue sur ses pages publiques et Series Graph pour les séries. Sources non
+            officielles, qui peuvent changer. Aucune donnée n&apos;est revendue.
           </p>
           <p className="flex items-center gap-2">
             <span className="brand-tmdb inline-flex h-6 items-center rounded px-2 text-[10px] font-bold tracking-widest">

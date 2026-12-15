@@ -49,15 +49,18 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
   const sourceLabel =
     profile.source === "letterboxd"
       ? "Letterboxd"
-      : profile.source === "serializd"
-        ? "Serializd"
-        : profile.source === "tvtime"
-          ? "Import TV Time"
+      : profile.source === "tvtime"
+        ? "Import TV Time"
+        : profile.source === "trakt"
+          ? "Import Trakt"
           : profile.source === "letterboxd-csv"
             ? "Import Letterboxd"
-            : "Démo";
+            : profile.source === "notes"
+              ? "Mes notes"
+              : "Démo";
   // Un import n'a pas de compte : on montre la date du fichier, pas son identifiant.
-  const isImport = profile.source === "letterboxd-csv" || profile.source === "tvtime";
+  const isImport =
+    profile.source === "letterboxd-csv" || profile.source === "tvtime" || profile.source === "trakt";
   const importedOn = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
     day: "numeric",
     month: "long",
@@ -66,7 +69,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
   const subtitle = isImport ? `Importé le ${importedOn}` : `@${profile.username} · ${sourceLabel}`;
   // Import : la source donne une lettre lisible (« L », « T ») au lieu du « I » de « Import ».
   const initial = isImport
-    ? (profile.source === "tvtime" ? "T" : "L")
+    ? (profile.source === "letterboxd-csv" ? "L" : "T")
     : (profile.displayName ?? profile.username).slice(0, 1).toUpperCase();
 
   return (

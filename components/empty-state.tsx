@@ -49,10 +49,10 @@ export function NoProfile({ kind }: { kind: "film" | "tv" }) {
         description={
           kind === "film"
             ? "Importe ton export Letterboxd sur l'accueil pour voir tes goûts et tes recommandations de films. Tu peux aussi choisir des genres sans compte."
-            : "Entre ton nom d'utilisateur Serializd, ou importe ton export TV Time, pour voir tes recommandations de séries. Tu peux aussi choisir des genres sans compte."
+            : "Importe ton export TV Time ou Trakt, ou note des séries avec des étoiles, pour voir tes recommandations de séries. Tu peux aussi choisir des genres sans compte."
         }
         actionHref="/#analyser"
-        actionLabel={kind === "film" ? "Importer mon export" : "Analyser mes séries"}
+        actionLabel={kind === "film" ? "Importer mon export" : "Importer mes séries"}
         secondaryHref={`/sans-compte?type=${kind}`}
         secondaryLabel="Choisir des genres"
       />
