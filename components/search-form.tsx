@@ -178,7 +178,7 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
           <ImportStatus status={letterboxdImportStatus} seconds={importSeconds} href="/films" link="Voir mes films" />
         </form>
         <p className="mt-4 text-[11px] leading-relaxed text-faint">
-          Pas d&apos;export ? Utilise l&apos;espace films ci-dessus : note des films, choisis des genres ou exclus-en.
+          Pas d&apos;export ? Ouvre l&apos;espace films en bas de page : note des films, choisis des genres ou exclus-en.
         </p>
       </div>
 
@@ -249,7 +249,7 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
           <ImportStatus status={importStatus} seconds={importSeconds} href="/series" link="Voir mes séries" />
         </form>
         <p className="mt-4 text-[11px] leading-relaxed text-faint">
-          Pas d&apos;export ? Utilise l&apos;espace séries ci-dessus : note des séries, choisis des genres ou exclus-en.
+          Pas d&apos;export ? Ouvre l&apos;espace séries en bas de page : note des séries, choisis des genres ou exclus-en.
         </p>
       </div>
     </div>

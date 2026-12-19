@@ -7,6 +7,7 @@ export function AccountForm() {
   const router = useRouter();
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [email, setEmail] = useState("");
+  const [pseudo, setPseudo] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +20,7 @@ export function AccountForm() {
       const res = await fetch(mode === "signup" ? "/api/account/signup" : "/api/account/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(mode === "signup" ? { displayName: pseudo } : {}) }),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Une erreur est survenue.");
@@ -62,6 +63,25 @@ export function AccountForm() {
       </div>
 
       <form onSubmit={onSubmit} className="mt-5 space-y-4">
+        {mode === "signup" && (
+          <div>
+            <label htmlFor="account-pseudo" className="block text-sm font-medium">
+              Pseudo du profil
+            </label>
+            <input
+              id="account-pseudo"
+              type="text"
+              required
+              minLength={2}
+              maxLength={30}
+              autoComplete="nickname"
+              value={pseudo}
+              onChange={(e) => setPseudo(e.target.value)}
+              className="field mt-2 w-full px-3 py-2.5 text-[15px] text-fg placeholder:text-faint/70 focus:outline-none"
+              placeholder="Ton pseudo"
+            />
+          </div>
+        )}
         <div>
           <label htmlFor="account-email" className="block text-sm font-medium">
             Adresse e-mail

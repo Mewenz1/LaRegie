@@ -10,6 +10,7 @@ import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
 import { hasSeriesGraphKey } from "@/lib/seriesgraph";
 import { CountrySelect } from "./country-select";
+import { profileDisplayName } from "@/lib/profile";
 import { GenreExclude } from "./genre-exclude";
 import { CONTINENTS } from "@/lib/countries";
 import { excludeGenres } from "@/lib/collections";
@@ -111,7 +112,7 @@ export async function ResultsPage({
                   : profile.source}
           </p>
           <h1 className="mt-3 font-display text-[clamp(3.5rem,7vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-            {profile.displayName ?? `@${profile.username}`}
+            {profileDisplayName({ ...profile, kind })}
           </h1>
           {profile.bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>}
           <p className="mt-3 text-[11px] leading-relaxed text-faint">
@@ -150,55 +151,50 @@ export async function ResultsPage({
           <PlatformControls options={options} prefs={prefs} watchlistCount={profile.watchlist.length} />
         </div>
 
-        <div className="min-w-0 space-y-10">
+        <div className="min-w-0 space-y-6">
           {!historyComplete ? (
             <HistoryIncomplete profile={profile} />
           ) : (
             <>
-          {genres.length > 0 && (
-            <nav className="card-surface p-5" aria-label="Genres">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="label text-faint">Genre</h2>
-                <div className="flex items-center gap-3">
-                  <span className="hidden text-[11px] text-faint sm:inline">titres déjà vus exclus</span>
-                  <GenreExclude path={base} sort={sort} genres={genres} current={current} />
+          <div className="card-surface relative z-20 space-y-2.5 p-3.5" aria-label="Filtres genre, continent et pays">
+            {genres.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                <h2 className="label w-16 shrink-0 text-faint">Genre</h2>
+                <div className="scroll-x min-w-0 flex-1 py-0.5">
+                  {genres.map((g) => (
+                    <Link
+                      key={g.slug}
+                      href={hrefWith(`${base}/genre/${g.slug}`, { exclude: current })}
+                      className="chip shrink-0 px-2.5 py-1 text-[11px]"
+                    >
+                      <span>{g.name}</span>
+                    </Link>
+                  ))}
                 </div>
+                <GenreExclude path={base} sort={sort} genres={genres} current={current} />
               </div>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {genres.map((g) => (
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-line-soft pt-2.5">
+              <h2 className="label w-16 shrink-0 text-faint">Continent</h2>
+              <div className="flex flex-wrap gap-1.5">
+                {CONTINENTS.map((c) => (
                   <Link
-                    key={g.slug}
-                    href={hrefWith(`${base}/genre/${g.slug}`, { exclude: current })}
-                    className="chip px-3 py-1.5 text-[13px]"
+                    key={c.slug}
+                    href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
+                    className="chip px-2.5 py-1 text-[11px]"
                   >
-                    <span>{g.name}</span>
+                    {c.name}
                   </Link>
                 ))}
               </div>
-            </nav>
-          )}
-
-          <nav className="card-surface relative z-20 p-5" aria-label="Continents">
-            <h2 className="label text-faint">Continent</h2>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {CONTINENTS.map((c) => (
-                <Link
-                  key={c.slug}
-                  href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
-                  className="chip px-3 py-1.5 text-[13px]"
-                >
-                  {c.name}
-                </Link>
-              ))}
             </div>
-          </nav>
 
-          <nav className="card-surface relative z-20 p-5" aria-label="Pays">
-            <h2 className="label text-faint">Pays</h2>
-            <div className="mt-3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-line-soft pt-2.5">
+              <h2 className="label w-16 shrink-0 text-faint">Pays</h2>
               <CountrySelect base={base} sans={current} />
             </div>
-          </nav>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">

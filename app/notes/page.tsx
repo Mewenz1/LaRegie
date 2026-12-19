@@ -66,18 +66,22 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   }
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
   const weights = weightsDescription(kind, withDirector, withSeriesGraph);
+  const isFilm = kind === "film";
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
       <div className="mb-6">
         <SpaceNav kind={kind} active="notes" />
       </div>
-      <p className="label text-accent">Sans compte · éphémère</p>
+      <p className="label text-accent">
+        {isFilm ? "Espace films" : "Espace séries"} · {viewer?.kind === "account" ? "mon compte" : "sans compte"}
+      </p>
       <h1 className="mt-3 max-w-2xl font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Note ce que tu as vu.
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        Donne de 1 à 5 étoiles aux films ou aux séries que tu as vus. Quand tu as fini, clique sur « Actualiser les
-        préférences » : les propositions se recalculent comme pour un import, avec les mêmes pourcentages.
+        {isFilm
+          ? "Donne de 1 à 5 étoiles aux films que tu as vus. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de films se recalculent comme pour un import, avec les mêmes pourcentages."
+          : "Donne de 1 à 5 étoiles aux séries que tu as vues. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de séries se recalculent comme pour un import, avec les mêmes pourcentages."}
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
@@ -110,7 +114,9 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
                 {rated.length > 0
                   ? "Clique sur « Actualiser les préférences » pour lancer les suggestions."
-                  : "Note au moins un titre avec 3 étoiles ou plus pour lancer les suggestions."}
+                  : isFilm
+                    ? "Note au moins un film avec 3 étoiles ou plus pour lancer les suggestions."
+                    : "Note au moins une série avec 3 étoiles ou plus pour lancer les suggestions."}
               </p>
             )}
             {warning && (

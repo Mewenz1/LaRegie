@@ -27,16 +27,14 @@ function ProviderDots({ providers }: { providers: Provider[] }) {
   return (
     <div className="flex items-center gap-1.5">
       {providers.slice(0, 4).map((p) => (
-        <span key={`${p.code}-${p.type}`} className="provider-dot" title={`${p.name} — ${TYPE_LABEL[p.type]}`}>
+        <span key={`${p.code}-${p.type}`} className="provider-dot" title={p.name}>
           {p.logo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.logo} alt={p.name} loading="lazy" />
           ) : (
             <span aria-hidden="true">{providerInitials(p.name)}</span>
           )}
-          <span className="sr-only">
-            {p.name} ({TYPE_LABEL[p.type]})
-          </span>
+          <span className="sr-only">{p.name}</span>
         </span>
       ))}
       {providers.length > 4 && (
@@ -80,7 +78,6 @@ function Card({
   compact: boolean;
   onExclude: (item: SuggestionView) => void;
 }) {
-  const availability = item.providers.length ? TYPE_LABEL[item.providers[0].type] : null;
   return (
     <article className={`suggestion-card group relative rounded-card border border-line bg-panel ${glow ? "is-glow" : ""}`}>
       <div className="relative">
@@ -97,14 +94,9 @@ function Card({
               kindLabel={item.mediaKind === "film" ? "Film" : "Série"}
               year={item.year}
             />
-            <span className="absolute right-2 top-2">
+            <span className="absolute left-2 top-2">
               <ScoreRing score={item.score} />
             </span>
-            {availability && (
-              <span className="poster-badge label absolute left-2 top-2 rounded-full px-2 py-[4px] text-[10px]">
-                {availability}
-              </span>
-            )}
             <span className="absolute inset-x-2 bottom-2 flex items-center">
               <ProviderDots providers={item.providers} />
             </span>
@@ -119,7 +111,7 @@ function Card({
           }}
           aria-label={`Exclure ${item.title} des propositions`}
           title="Exclure des propositions"
-          className="absolute bottom-2 right-2 z-10 grid h-8 w-8 place-items-center rounded-full border border-line bg-panel-solid/90 text-lg leading-none text-fg shadow-sm transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 focus-visible:outline-offset-2"
+          className="absolute right-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full border border-line bg-panel-solid/90 text-lg leading-none text-fg shadow-sm transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 focus-visible:outline-offset-2"
         >
           ×
         </button>

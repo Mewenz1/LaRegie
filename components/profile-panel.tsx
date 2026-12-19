@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { profileDisplayName } from "@/lib/profile";
 import type { Stats } from "@/lib/recommend";
 import { countrySlug, genreSlug } from "@/lib/slug";
 import type { MediaKind, ProfileView } from "@/lib/types";
@@ -66,7 +67,13 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
     month: "long",
     year: "numeric",
   });
-  const subtitle = isImport ? `Importé le ${importedOn}` : `@${profile.username} · ${sourceLabel}`;
+  const isNotes = profile.source === "notes";
+  const subtitle = isImport
+    ? `Importé le ${importedOn}`
+    : isNotes
+      ? "Tes notes sur le site"
+      : `@${profile.username} · ${sourceLabel}`;
+  const title = profileDisplayName({ ...profile, kind });
   // Import : la source donne une lettre lisible (« L », « T ») au lieu du « I » de « Import ».
   const initial = isImport
     ? (profile.source === "letterboxd-csv" ? "L" : "T")
@@ -91,7 +98,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
             </span>
           )}
           <div className="min-w-0">
-            <p className="truncate font-display text-xl uppercase leading-tight">{profile.displayName ?? `@${profile.username}`}</p>
+            <p className="truncate font-display text-xl uppercase leading-tight">{title}</p>
             <p className="mt-0.5 truncate text-xs text-faint">{subtitle}</p>
           </div>
         </div>

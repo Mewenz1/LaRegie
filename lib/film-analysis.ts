@@ -1,7 +1,7 @@
-import type { EnrichedTitle } from "./types";
+import type { EnrichedTitle, MediaKind } from "./types";
 
 /**
- * Analyse d'un film vu, écrite à partir des données du profil.
+ * Analyse d'un titre vu, écrite à partir des données du profil.
  * Aucun appel réseau, aucun texte inventé : les chiffres viennent des entrées
  * et, quand TMDB répond, de la note du public.
  */
@@ -30,11 +30,24 @@ function bareNote(value: number) {
   return formatNote10(value).replace("/10", "");
 }
 
-export function analyzeFilm(
+export function analyzeTitle(
   entry: EnrichedTitle,
   entries: EnrichedTitle[],
   consensus: { voteAverage: number; voteCount: number } | null = null,
+  kind: MediaKind = "film",
 ): FilmAnalysis {
+  const isFilm = kind === "film";
+  const one = isFilm ? "film" : "série";
+  const many = isFilm ? "films" : "séries";
+  const notéOne = isFilm ? "film noté" : "série notée";
+  const notéMany = isFilm ? "films notés" : "séries notées";
+  const vuOne = isFilm ? "film vu" : "série vue";
+  const vuMany = isFilm ? "films vus" : "séries vues";
+  const otherOne = isFilm ? "autre film" : "autre série";
+  const otherMany = isFilm ? "autres films" : "autres séries";
+  const thisOne = isFilm ? "ce film" : "cette série";
+  const thisUpper = isFilm ? "Ce film" : "Cette série";
+
   const rated = entries.filter((e) => e.rating != null);
   const average = rated.length ? rated.reduce((sum, e) => sum + (e.rating ?? 0), 0) / rated.length : null;
   const rating = entry.rating;
@@ -55,38 +68,39 @@ export function analyzeFilm(
               : "Sous ta moyenne";
 
   // 1. La note personnelle, comparée à la moyenne du profil.
+  const favoriteWord = isFilm ? "l'un" : "l'une";
   const note =
     rating != null && average != null
-      ? `Tu lui as mis ${formatNote10(rating)}. Ta moyenne est de ${formatNote10(average)} sur ${count(rated.length, "film noté", "films notés")}. ${
+      ? `Tu lui as mis ${formatNote10(rating)}. Ta moyenne est de ${formatNote10(average)} sur ${count(rated.length, notéOne, notéMany)}. ${
           percentile != null && percentile > 0
-            ? `Ce film passe devant ${percentile} % de tes notes.`
-            : "C'est l'un de tes films les moins notés."
+            ? `${thisUpper} passe devant ${percentile} % de tes notes.`
+            : `C'est ${favoriteWord} de tes ${many} les moins noté${isFilm ? "s" : "es"}.`
         }`
       : rating != null
         ? `Tu lui as mis ${formatNote10(rating)}. Tu n'as pas encore assez de notes pour comparer.`
-        : `Tu n'as pas noté ce film. Il figure parmi tes ${count(entries.length, "film vu", "films vus")}, mais il ne compte pas dans ta moyenne.`;
+        : `Tu n'as pas noté ${thisOne}. ${isFilm ? "Il figure" : "Elle figure"} parmi tes ${count(entries.length, vuOne, vuMany)}, mais ${isFilm ? "il" : "elle"} ne compte pas dans ta moyenne.`;
 
-  // 2. Sa place dans tes goûts : genres, réalisateur, pays.
+  // 2. Sa place dans tes goûts : genres, réalisateur/créateur, pays.
   const genreParts = entry.genres
     .map((g) => ({ name: g, n: entries.filter((e) => e.genres.includes(g)).length }))
     .sort((a, b) => b.n - a.n)
     .slice(0, 2)
-    .map((g) => `${g.name} (${count(g.n, "film")})`);
+    .map((g) => `${g.name} (${count(g.n, one, many)})`);
   const directorCount = entry.director ? entries.filter((e) => e.director === entry.director).length : 0;
   const countryCount = entry.countryName ? entries.filter((e) => e.countryName === entry.countryName).length : 0;
   const tasteParts: string[] = [];
   if (genreParts.length) tasteParts.push(`Genres : ${genreParts.join(", ")} dans ton historique.`);
   if (entry.director && directorCount > 1) {
-    tasteParts.push(`Tu as ${count(directorCount - 1, "autre film", "autres films")} de ${entry.director}.`);
+    tasteParts.push(`Tu as ${count(directorCount - 1, otherOne, otherMany)} ${isFilm ? "de" : "de"} ${entry.director}.`);
   } else if (entry.director) {
-    tasteParts.push(`C'est ton seul film de ${entry.director}.`);
+    tasteParts.push(`C'est ${isFilm ? "ton seul film" : "ta seule série"} de ${entry.director}.`);
   }
   if (entry.countryName && countryCount > 1) {
-    tasteParts.push(`Pays d'origine : ${entry.countryName}, ${count(countryCount, "film")} de ce pays dans ton historique.`);
+    tasteParts.push(`Pays d'origine : ${entry.countryName}, ${count(countryCount, one, many)} de ce pays dans ton historique.`);
   }
   const taste = tasteParts.length
     ? tasteParts.join(" ")
-    : "TMDB n'a pas donné de genre ni de pays pour ce film, il reste hors des statistiques de goût.";
+    : `TMDB n'a pas donné de genre ni de pays pour ${thisOne}, ${isFilm ? "il reste" : "elle reste"} hors des statistiques de goût.`;
 
   // 3. Toi face au public TMDB.
   let publicNote: string;
@@ -94,7 +108,7 @@ export function analyzeFilm(
     const gap = rating != null ? rating - consensus.voteAverage : null;
     const compare =
       gap == null
-        ? "Il est dans ton historique sans note de ta part."
+        ? `${isFilm ? "Il est" : "Elle est"} dans ton historique sans note de ta part.`
         : gap >= 0.8
           ? `Tu es plus généreux que le public (+${bareNote(gap)}).`
           : gap <= -0.8
@@ -102,14 +116,14 @@ export function analyzeFilm(
             : "Tu es proche du public.";
     publicNote = `TMDB lui donne ${formatNote10(consensus.voteAverage)} sur ${count(consensus.voteCount, "vote")}. ${compare}`;
   } else {
-    publicNote = "TMDB n'a pas assez de votes pour ce film, il n'y a pas de note du public à comparer.";
+    publicNote = `TMDB n'a pas assez de votes pour ${thisOne}, il n'y a pas de note du public à comparer.`;
   }
 
   const facts: { label: string; value: string }[] = [
     { label: "Année", value: entry.year ? String(entry.year) : "—" },
     { label: "Genres", value: entry.genres.length ? entry.genres.join(" · ") : "—" },
     { label: "Pays", value: entry.countryName ?? "—" },
-    { label: "Réalisation", value: entry.director ?? "—" },
+    { label: isFilm ? "Réalisation" : "Création", value: entry.director ?? "—" },
     { label: "Ta note", value: rating != null ? formatNote10(rating) : "Non noté" },
     {
       label: "Note TMDB",
@@ -118,4 +132,12 @@ export function analyzeFilm(
   ];
 
   return { verdict, paragraphs: [note, taste, publicNote], facts };
+}
+
+export function analyzeFilm(
+  entry: EnrichedTitle,
+  entries: EnrichedTitle[],
+  consensus: { voteAverage: number; voteCount: number } | null = null,
+): FilmAnalysis {
+  return analyzeTitle(entry, entries, consensus, "film");
 }

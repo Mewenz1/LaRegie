@@ -88,14 +88,16 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
       <div className="mb-6">
         <SpaceNav kind={kind} active="genres" />
       </div>
-      <p className="label text-accent">Sans compte</p>
+      <p className="label text-accent">
+        {kind === "film" ? "Espace films" : "Espace séries"} · sans compte
+      </p>
       <h1 className="mt-3 max-w-2xl font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Choisis tes genres.
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        Pas besoin de compte : note chaque genre sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose
-        ensuite des titres bien notés, avec leur disponibilité en France. Tu peux aussi noter les titres proposés
-        avec des étoiles : ils sortent de la liste, et « Actualiser les préférences » recalcule le classement.
+        {kind === "film"
+          ? "Pas besoin de compte : note chaque genre de films sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des films bien notés, avec leur disponibilité en France. Tu peux aussi noter les films proposés avec des étoiles : ils sortent de la liste, et « Actualiser les préférences » recalcule le classement."
+          : "Pas besoin de compte : note chaque genre de séries sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des séries bien notées, avec leur disponibilité en France. Tu peux aussi noter les séries proposées avec des étoiles : elles sortent de la liste, et « Actualiser les préférences » recalcule le classement."}
       </p>
 
       {options.length === 0 ? (

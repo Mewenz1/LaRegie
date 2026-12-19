@@ -105,12 +105,16 @@ model TmdbCache {
 }
 
 model Account {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
-  displayName  String?
-  createdAt    DateTime  @default(now())
-  sessions     Session[]
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  displayName    String?
+  filmFavourites String    @default("[]") // JSON [{ tmdbId, title, year, poster }]
+  tvFavourites   String    @default("[]")
+  filmBackdrop   String?
+  tvBackdrop     String?
+  createdAt      DateTime  @default(now())
+  sessions       Session[]
 }
 
 model Session {

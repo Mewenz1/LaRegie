@@ -1,0 +1,533 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { FavouriteItem } from "@/lib/profile";
+import type { MediaKind } from "@/lib/types";
+
+type SearchResult = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  poster: string | null;
+};
+
+/** Champ pseudo du profil : demande un pseudo et l'enregistre. */
+export function PseudoForm({ initial }: { initial: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+
+  useEffect(() => {
+    setValue(initial);
+  }, [initial]);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setOk(false);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "displayName", displayName: value.trim() }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string; displayName?: string };
+      if (!res.ok) throw new Error(json.error || "Pseudo impossible à enregistrer.");
+      setOk(true);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Pseudo impossible à enregistrer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      <div>
+        <label htmlFor="profile-pseudo" className="label block text-faint">
+          Pseudo du profil
+        </label>
+        <input
+          id="profile-pseudo"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setOk(false);
+          }}
+          required
+          minLength={2}
+          maxLength={30}
+          placeholder="Ton pseudo"
+          className="field mt-1.5 w-52 px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+        />
+      </div>
+      <button
+        type="submit"
+        disabled={busy}
+        className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60"
+      >
+        {busy ? "Enregistrement…" : "Enregistrer le pseudo"}
+      </button>
+      {ok && (
+        <p className="w-full text-[11px] text-accent" role="status">
+          Pseudo enregistré.
+        </p>
+      )}
+      {error && (
+        <p className="w-full text-[11px] text-accent-2" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Choix des favoris du profil : jusqu'à 3 titres, parmi les titres notés ou par recherche. */
+export function FavouritesEditor({
+  kind,
+  initial,
+  suggestions,
+}: {
+  kind: MediaKind;
+  initial: FavouriteItem[];
+  suggestions: (FavouriteItem & { rating: number | null })[];
+}) {
+  const router = useRouter();
+  const isFilm = kind === "film";
+  const noun = isFilm ? "film" : "série";
+  const base = isFilm ? "/films" : "/series";
+  const [items, setItems] = useState<FavouriteItem[]>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    setItems(initial);
+  }, [initial]);
+
+  async function save(next: FavouriteItem[]) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "favourites", kind, items: next }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Favoris impossibles à enregistrer.");
+      setItems(next);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Favoris impossibles à enregistrer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function add(raw: FavouriteItem) {
+    if (items.some((i) => i.tmdbId === raw.tmdbId)) return;
+    if (items.length >= 3) {
+      setError("Retire un favori avant d'en ajouter un autre.");
+      return;
+    }
+    setQuery("");
+    setResults([]);
+    void save([...items, { tmdbId: raw.tmdbId, title: raw.title, year: raw.year, poster: raw.poster }]);
+  }
+
+  function remove(tmdbId: number) {
+    void save(items.filter((i) => i.tmdbId !== tmdbId));
+  }
+
+  async function onSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    if (q.length < 2) {
+      setError("Tape au moins deux lettres.");
+      return;
+    }
+    setError(null);
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/search?kind=${kind}&q=${encodeURIComponent(q)}`);
+      const json = (await res.json().catch(() => ({}))) as { results?: SearchResult[]; error?: string };
+      if (!res.ok) throw new Error(json.error || "Recherche impossible.");
+      setResults(json.results ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Recherche impossible.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  const slots: (FavouriteItem | null)[] = [items[0] ?? null, items[1] ?? null, items[2] ?? null];
+  const remaining = suggestions.filter((s) => !items.some((i) => i.tmdbId === s.tmdbId)).slice(0, 12);
+
+  return (
+    <div className="mt-5 space-y-5">
+      {error && (
+        <p className="rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-xs text-accent-2" role="alert">
+          {error}
+        </p>
+      )}
+      {busy && (
+        <p className="text-xs text-muted" role="status">
+          Enregistrement des favoris…
+        </p>
+      )}
+
+      <ul className="grid max-w-3xl grid-cols-3 gap-3 sm:gap-4">
+        {slots.map((item, index) => (
+          <li key={item ? item.tmdbId : `vide-${index}`}>
+            {item ? (
+              <div className="suggestion-card group overflow-hidden rounded-card border border-line bg-panel">
+                <div className="relative block aspect-[2/3] overflow-hidden bg-raised">
+                  {item.poster ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.poster} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ) : (
+                    <span className="grid h-full w-full place-items-center px-2 text-center font-display text-sm uppercase text-faint">
+                      {item.title}
+                    </span>
+                  )}
+                </div>
+                <div className="px-2.5 pb-3 pt-2.5">
+                  <p className="truncate font-display text-[15px] uppercase leading-tight text-fg">{item.title}</p>
+                  <p className="label mt-1 text-faint">{item.year ?? "—"}</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => remove(item.tmdbId)}
+                    className="mt-2 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 disabled:opacity-60"
+                  >
+                    Retirer
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid aspect-[2/3] place-items-center rounded-card border border-dashed border-line bg-inset p-3 text-center">
+                <p className="text-[11px] leading-relaxed text-faint">
+                  Choisis un {noun} préféré
+                </p>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <div className="max-w-3xl space-y-4">
+        <form onSubmit={onSearch} className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="favourites-search" className="label block text-faint">
+              Chercher un {noun}
+            </label>
+            <input
+              id="favourites-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={isFilm ? "Titre d'un film" : "Titre d'une série"}
+              className="field mt-1.5 w-full px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={searching || busy}
+            className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 disabled:opacity-60"
+          >
+            {searching ? "Cherche…" : "Chercher"}
+          </button>
+        </form>
+
+        {results.length > 0 && (
+          <ul className="space-y-2">
+            {results.map((r) => (
+              <li key={r.tmdbId} className="flex items-center gap-3 rounded-card border border-line bg-inset p-2">
+                {r.poster ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+                ) : (
+                  <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-fg">{r.title}</p>
+                  <p className="text-[11px] text-faint">{r.year ?? "—"}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => add(r)}
+                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60"
+                >
+                  Choisir
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {remaining.length > 0 && (
+          <div>
+            <p className="label text-faint">Parmi tes titres notés</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {remaining.map((s) => (
+                <button
+                  key={s.tmdbId}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => add(s)}
+                  className="chip px-3 py-1.5 text-xs disabled:opacity-60"
+                >
+                  {s.title}
+                  {s.year ? ` (${s.year})` : ""}
+                  {s.rating != null ? ` · ${Math.round(s.rating / 2)}★` : ""}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <p className="text-[11px] leading-relaxed text-faint">
+          <a href={base} className="underline underline-offset-2 hover:text-accent">
+            Voir tous les {isFilm ? "films" : "séries"}
+          </a>{" "}
+          pour trouver d&apos;autres idées.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Choix de l'image de fond du profil parmi les photos TMDB de films ou séries. */
+export function BackdropPicker({
+  kind,
+  current,
+  favourites,
+}: {
+  kind: MediaKind;
+  current: string | null;
+  favourites: FavouriteItem[];
+}) {
+  const router = useRouter();
+  const isFilm = kind === "film";
+  const noun = isFilm ? "film" : "série";
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState<string | null>(current);
+  const [groups, setGroups] = useState<{ title: string; urls: string[] }[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    setUrl(current);
+  }, [current]);
+
+  async function fetchBackdrops(tmdbId: number): Promise<string[]> {
+    const res = await fetch(`/api/backdrops?kind=${kind}&tmdbId=${tmdbId}`);
+    const json = (await res.json().catch(() => ({}))) as { backdrops?: string[]; error?: string };
+    if (!res.ok) throw new Error(json.error || "Images indisponibles.");
+    return (json.backdrops ?? []).slice(0, 4);
+  }
+
+  async function toggleOpen() {
+    const next = !open;
+    setOpen(next);
+    if (!next) return;
+    setError(null);
+    if (!favourites.length || groups.length > 0) return;
+    setLoading(true);
+    try {
+      const loaded = await Promise.all(
+        favourites.map(async (f) => ({
+          title: f.title,
+          urls: await fetchBackdrops(f.tmdbId).catch(() => []),
+        })),
+      );
+      setGroups(loaded.filter((g) => g.urls.length > 0));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Images indisponibles.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    if (q.length < 2) {
+      setError("Tape au moins deux lettres.");
+      return;
+    }
+    setError(null);
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/search?kind=${kind}&q=${encodeURIComponent(q)}`);
+      const json = (await res.json().catch(() => ({}))) as { results?: SearchResult[]; error?: string };
+      if (!res.ok) throw new Error(json.error || "Recherche impossible.");
+      setResults(json.results ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Recherche impossible.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function addTitle(title: string, tmdbId: number) {
+    setLoading(true);
+    setError(null);
+    setResults([]);
+    setQuery("");
+    try {
+      const urls = await fetchBackdrops(tmdbId);
+      if (!urls.length) {
+        setError(`Aucune image de fond pour « ${title} ».`);
+        return;
+      }
+      setGroups((prev) => [{ title, urls }, ...prev.filter((g) => g.title !== title)]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Images indisponibles.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function choose(next: string | null) {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "backdrop", kind, url: next }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Fond impossible à enregistrer.");
+      setUrl(next);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Fond impossible à enregistrer.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="w-full">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void toggleOpen()}
+          className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+        >
+          {url ? "Changer le fond" : "Choisir un fond"}
+        </button>
+        {url && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void choose(null)}
+            className="rounded-full border border-line px-3 py-1.5 text-xs text-muted transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 disabled:opacity-60"
+          >
+            {saving ? "Enregistrement…" : "Retirer le fond"}
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div className="card-surface mt-3 space-y-4 p-4">
+          <p className="text-xs leading-relaxed text-muted">
+            Choisis une image de {noun} pour l&apos;arrière-plan de ton profil. Les images viennent de TMDB.
+          </p>
+          <form onSubmit={onSearch} className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="backdrop-search" className="label block text-faint">
+                Chercher un {noun} pour ses images
+              </label>
+              <input
+                id="backdrop-search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={isFilm ? "Titre d'un film" : "Titre d'une série"}
+                className="field mt-1.5 w-full px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={searching || loading}
+              className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 disabled:opacity-60"
+            >
+              {searching ? "Cherche…" : "Chercher"}
+            </button>
+          </form>
+          {results.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {results.map((r) => (
+                <li key={r.tmdbId}>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void addTitle(r.title, r.tmdbId)}
+                    className="chip px-3 py-1.5 text-xs disabled:opacity-60"
+                  >
+                    {r.title}
+                    {r.year ? ` (${r.year})` : ""}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {loading && <p className="text-xs text-muted">Chargement des images…</p>}
+          {error && (
+            <p className="text-xs text-accent-2" role="alert">
+              {error}
+            </p>
+          )}
+          {!loading && !groups.length && !error && (
+            <p className="text-xs text-muted">
+              {favourites.length
+                ? "Les images de tes favoris arrivent ici."
+                : "Choisis d'abord un favori ou cherche un titre pour voir ses images."}
+            </p>
+          )}
+          {groups.map((g) => (
+            <div key={g.title}>
+              <p className="label text-faint">{g.title}</p>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {g.urls.map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void choose(u)}
+                    aria-label={`Utiliser une image de ${g.title} comme fond`}
+                    aria-pressed={url === u}
+                    className={`relative overflow-hidden rounded-card border transition-colors duration-200 disabled:opacity-60 ${
+                      url === u ? "border-accent" : "border-line hover:border-accent"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={u} alt="" className="aspect-video w-full object-cover" loading="lazy" />
+                    {url === u && (
+                      <span className="absolute left-1.5 top-1.5 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-ink">
+                        Fond actuel
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -13,9 +13,17 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => ({}))) as { email?: unknown; password?: unknown };
+    const body = (await request.json().catch(() => ({}))) as {
+      email?: unknown;
+      password?: unknown;
+      displayName?: unknown;
+    };
     if (typeof body.email !== "string" || typeof body.password !== "string") {
       return NextResponse.json({ error: "Renseigne ton e-mail et un mot de passe." }, { status: 400 });
+    }
+    const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
+    if (displayName.length < 2 || displayName.length > 30) {
+      return NextResponse.json({ error: "Choisis un pseudo de 2 à 30 caractères." }, { status: 400 });
     }
     const email = normalizeEmail(body.email);
     const password = body.password;
@@ -39,7 +47,7 @@ export async function POST(request: Request) {
 
     const viewer = await getViewer();
     const account = await db.account.create({
-      data: { email, passwordHash: hashPassword(password) },
+      data: { email, passwordHash: hashPassword(password), displayName },
     });
     const ownerId = `u_${account.id}`;
     if (viewer?.kind === "guest") {

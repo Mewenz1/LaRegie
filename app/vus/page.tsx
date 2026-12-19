@@ -4,6 +4,7 @@ import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
 import { WatchedList } from "@/components/watched-list";
 import { formatNote10 } from "@/lib/film-analysis";
+import { profileDisplayName } from "@/lib/profile";
 import { loadProfile } from "@/lib/results";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -81,7 +82,7 @@ export default async function WatchedPage({
 
       <header className="mt-6 flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
-          <p className="label text-accent">Historique · {profile.displayName ?? `@${profile.username}`}</p>
+          <p className="label text-accent">Historique · {profileDisplayName({ ...profile, kind })}</p>
           <h1 className="mt-3 font-display text-[clamp(2.75rem,6.5vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {kind === "film" ? "Mes films vus" : "Mes séries vues"}
           </h1>
@@ -94,9 +95,8 @@ export default async function WatchedPage({
             .
           </p>
           <p className="mt-1 text-[11px] text-faint">
-            {kind === "film"
-              ? "Clique sur une affiche pour ouvrir la fiche du film."
-              : "Tes séries vues et leur note, de la meilleure à la moins bonne."}
+            Clique sur une affiche pour ouvrir la fiche {kind === "film" ? "du film" : "de la série"}. Les étoiles
+            sous chaque carte changent ta note.
           </p>
         </div>
         <nav className="flex flex-wrap gap-1.5" aria-label={`Trier les ${kind === "film" ? "films" : "séries"} vus`}>
