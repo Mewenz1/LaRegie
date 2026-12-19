@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SearchForm } from "@/components/search-form";
+import { getViewer } from "@/lib/owner";
 import { getPrefs } from "@/lib/prefs";
 
 // La page lit la base (profil actif) : jamais générée au build.
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const prefs = await getPrefs();
+  const viewer = await getViewer();
   const hasFilm = Boolean(prefs.filmProfileId);
   const hasTv = Boolean(prefs.tvProfileId);
 
@@ -36,6 +38,14 @@ export default async function HomePage() {
             >
               Noter ce que j&apos;ai vu
             </Link>
+            {viewer?.kind === "account" && (
+              <Link
+                href="/profil"
+                className="rounded-full border border-line px-5 py-2.5 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+              >
+                Mon profil
+              </Link>
+            )}
             {(hasFilm || hasTv) && (
               <span className="flex flex-wrap items-center gap-4 sm:ml-2">
                 {hasFilm && (
@@ -103,7 +113,7 @@ export default async function HomePage() {
               },
               {
                 title: "Tu filtres",
-                text: "Plateformes, genres, pays ou continents : on garde les titres disponibles en France, ou on les masque, selon ton mode.",
+                text: "Plateformes, genres, pays ou continents : on garde les titres disponibles en France, ou on les masque. Une croix sur une carte exclut un titre ; retrouve-le dans « Exclus » pour le noter ou l'enlever de la liste.",
               },
               {
                 title: "Tu recalcules quand tu veux",

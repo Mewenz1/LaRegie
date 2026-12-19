@@ -13,10 +13,10 @@ import type { MediaKind, Provider, SuggestionView } from "./types";
  */
 
 /** Nombre de titres proposés au maximum. */
-export const GENRE_PICK_LIMIT = 30;
+export const GENRE_PICK_LIMIT = 60;
 /** En dessous, un titre n'a pas assez de votes pour être conseillé. */
 const MIN_VOTES = 50;
-const PAGES = 3;
+const PAGES = 8;
 const PROVIDER_CHUNK = 6;
 /** Même lissage que la note de qualité du moteur (lib/recommend.ts). */
 const QUALITY_PRIOR_VOTES = 750;
@@ -143,7 +143,7 @@ export function genrePickScore(part: number, voteAverage: number, voteCount: num
 export async function loadGenrePicks(
   kind: MediaKind,
   genreNotes: GenreNote[],
-  notes?: { ratedIds?: Set<number>; affinities?: Affinities | null },
+  notes?: { ratedIds?: Set<number>; excludedIds?: Set<number>; affinities?: Affinities | null },
 ): Promise<GenrePicksResult> {
   const catalog = await genreCatalog(kind).catch(() => []);
   const bySlug = new Map(catalog.map((g) => [g.slug, g]));
@@ -173,16 +173,16 @@ export async function loadGenrePicks(
   const likedIds = new Map(liked.map((l) => [l.option.id, (l.note - 5) / 5])); // 0,1 à 1
   const avoidedIds = new Set(avoided.map((a) => a.option.id));
   const affinities = notes?.affinities ?? null;
-  // Un peu plus de pages quand des titres sont déjà notés ou reclassés.
-  const pages = affinities || (notes?.ratedIds?.size ?? 0) > 0 ? 4 : PAGES;
+  // Plus de pages quand des titres sont déjà notés, exclus ou reclassés.
+  const pages = affinities || (notes?.ratedIds?.size ?? 0) > 0 || (notes?.excludedIds?.size ?? 0) > 0 ? 10 : PAGES;
   const list = await discoverByGenres(kind, [...likedIds.keys()], pages).catch(() => []);
   const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
 
   const ranked = list
     // Un titre qui porte un genre évité (note sous 5) est écarté.
     .filter((c) => !c.genreIds.some((id) => avoidedIds.has(id)))
-    // Un titre déjà noté n'est plus proposé.
-    .filter((c) => !notes?.ratedIds?.has(c.tmdbId))
+    // Un titre déjà noté ou exclu n'est plus proposé.
+    .filter((c) => !notes?.ratedIds?.has(c.tmdbId) && !notes?.excludedIds?.has(c.tmdbId))
     // Mêmes critères que le reste du site : affiche, synopsis, votes suffisants.
     .filter((c) => c.poster && c.overview && c.voteCount >= MIN_VOTES)
     .map((candidate) => ({ candidate, match: genrePart(candidate.genreIds, likedIds) }))

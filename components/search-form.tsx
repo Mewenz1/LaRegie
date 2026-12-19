@@ -281,8 +281,9 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
         <h3 className="mt-2 font-display text-[26px] uppercase leading-none">Noter ou choisir des genres</h3>
         <p className="mt-2 text-xs leading-relaxed text-muted">
           Note les films et séries que tu as vus avec des étoiles : ils quittent les propositions. Ou règle chaque
-          genre sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). « Actualiser les préférences » recalcule
-          ensuite le classement.
+          genre sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). Une croix sur une carte exclut un titre ;
+          retrouve-le dans « Exclus » pour le noter ou l&apos;enlever. « Actualiser les préférences » recalcule ensuite le
+          classement.
         </p>
         <div className="mt-4 flex flex-col gap-2">
           <Link

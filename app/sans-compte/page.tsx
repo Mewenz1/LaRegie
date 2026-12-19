@@ -4,6 +4,7 @@ import Link from "next/link";
 import { GenreNotesForm } from "@/components/genre-notes-form";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
+import { loadExcluded, withoutExcluded } from "@/lib/excluded";
 import { GENRES_COOKIE, parseSavedGenreNotes } from "@/lib/genre-prefs";
 import { genreOptions, loadGenrePicks, loadNotesContext, type GenreNote } from "@/lib/genre-picks";
 import { getViewer } from "@/lib/owner";
@@ -69,13 +70,17 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   const options = await genreOptions(kind);
   const viewer = await getViewer();
   const notesCtx = viewer ? await loadNotesContext(kind, viewer.ownerId) : null;
+  const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
+  const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
   const ratedCount = notesCtx?.ratedIds.size ?? 0;
-  const result = hasSelection
+  const rawResult = hasSelection
     ? await loadGenrePicks(kind, genreNotes, {
         ratedIds: notesCtx?.ratedIds,
+        excludedIds,
         affinities: notesCtx?.affinities,
       })
     : { liked: [], avoided: [], items: [] };
+  const result = { ...rawResult, items: withoutExcluded(rawResult.items, excludedIds) };
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-10 pt-12">
@@ -159,7 +164,10 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
                     <Link href={`/notes?type=${kind}`} className="underline underline-offset-2 hover:text-accent">
                       Voir mes notes
                     </Link>
-                  )}
+                  )}{" "}
+                  <Link href={`/exclues?type=${kind}`} className="underline underline-offset-2 hover:text-accent">
+                    Titres exclus ({excludedIds.size})
+                  </Link>
                 </p>
               </div>
               <RefreshNotesButton kind={kind} dirty={notesCtx?.needsRefresh ?? false} />

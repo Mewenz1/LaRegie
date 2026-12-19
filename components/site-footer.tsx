@@ -25,6 +25,9 @@ export function SiteFooter() {
           <Link href="/" className="text-muted transition-colors duration-200 hover:text-accent">
             Recommencer une analyse
           </Link>
+          <Link href="/exclues" className="text-muted transition-colors duration-200 hover:text-accent">
+            Titres exclus
+          </Link>
         </div>
       </div>
     </footer>

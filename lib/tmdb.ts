@@ -494,7 +494,8 @@ export async function discoverByGenres(kind: MediaKind, genreIds: number[], page
   const ids = [...new Set(genreIds.filter(Boolean))];
   if (ids.length === 0) return [];
   const out = new Map<number, DiscoverCandidate>();
-  const last = Math.max(1, Math.min(5, pages));
+  // Jusqu'à 12 pages pour remplir 60 propositions après les filtres.
+  const last = Math.max(1, Math.min(12, pages));
   for (let page = 1; page <= last; page++) {
     const list = await discoverPage(
       kind,

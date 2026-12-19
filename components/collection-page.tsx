@@ -7,6 +7,8 @@ import { CountrySelect } from "./country-select";
 import { GenreExclude } from "./genre-exclude";
 import { CONTINENTS } from "@/lib/countries";
 import { excludeGenres } from "@/lib/collections";
+import { loadExcluded, withoutExcluded } from "@/lib/excluded";
+import { getViewer } from "@/lib/owner";
 import { getPrefs } from "@/lib/prefs";
 import {
   applyPlatformFilter,
@@ -57,10 +59,16 @@ export async function CollectionPage({
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
 
+  const viewer = await getViewer();
+  const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
+  const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
   const collection = await loadCollection(kind, type, slug, prefs, profile, exclude);
   const { removed, historyComplete, label, notice } = collection;
   const current = exclude[0] ?? null;
-  const items = sortSuggestions(excludeGenres(applyPlatformFilter(collection.items, prefs), exclude), sort);
+  const items = withoutExcluded(
+    sortSuggestions(excludeGenres(applyPlatformFilter(collection.items, prefs), exclude), sort),
+    excludedIds,
+  );
 
   const base = kind === "film" ? "/films" : "/series";
   const path = `${base}/${TYPE_PATH[type]}/${slug}`;
@@ -93,6 +101,15 @@ export async function CollectionPage({
             {current ? " Un genre est exclu de cette liste." : ""}
           </p>
           {notice && <p className="mt-1 text-[11px] text-faint">{notice}</p>}
+          <p className="mt-1 text-[11px] text-faint">
+            Une croix sur une carte exclut le titre des propositions.{" "}
+            <Link
+              href={`/exclues?type=${kind}`}
+              className="text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+            >
+              Titres exclus ({excludedIds.size})
+            </Link>
+          </p>
           {historyComplete && (
             <p className="mt-1 text-[11px] tabular-nums text-faint">
               {removed} titre{removed > 1 ? "s" : ""} déjà vu{removed > 1 ? "s" : ""} retiré

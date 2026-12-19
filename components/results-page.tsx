@@ -12,6 +12,8 @@ import { CountrySelect } from "./country-select";
 import { GenreExclude } from "./genre-exclude";
 import { CONTINENTS } from "@/lib/countries";
 import { excludeGenres } from "@/lib/collections";
+import { loadExcluded, withoutExcluded } from "@/lib/excluded";
+import { getViewer } from "@/lib/owner";
 import {
   applyPlatformFilter,
   hrefWith,
@@ -45,12 +47,16 @@ export async function ResultsPage({
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
 
+  const viewer = await getViewer();
+  const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
+  const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
+
   const [{ items: all, removed, historyComplete }, options] = await Promise.all([
     loadSuggestions(kind, prefs),
     platformOptions(kind),
   ]);
   const current = exclude[0] ?? null;
-  const visible = excludeGenres(applyPlatformFilter(all, prefs), exclude);
+  const visible = withoutExcluded(excludeGenres(applyPlatformFilter(all, prefs), exclude), excludedIds);
   const sorted = sortSuggestions(visible, sort);
   const stats = computeStats(profile.entries);
   const genres = await loadGenres(kind, visible);
@@ -125,6 +131,12 @@ export async function ResultsPage({
             </p>
           )}
           <RefreshButton kind={kind} />
+          <Link
+            href={`/exclues?type=${kind}`}
+            className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+          >
+            Titres exclus ({excludedIds.size})
+          </Link>
         </div>
       </header>
 
@@ -191,6 +203,7 @@ export async function ResultsPage({
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-faint">
                 Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
+                Une croix sur une carte exclut le titre des propositions.
                 {current ? " Un genre est exclu de cette liste." : ""}
               </p>
             </div>

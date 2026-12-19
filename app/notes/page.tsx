@@ -4,6 +4,7 @@ import { NotesBoard, type RatedItem } from "@/components/notes-board";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
 import { findNotesProfile } from "@/lib/analyze";
+import { loadExcluded, withoutExcluded } from "@/lib/excluded";
 import { getViewer } from "@/lib/owner";
 import { getPrefs, type PrefsView } from "@/lib/prefs";
 import { hasSeriesGraphKey } from "@/lib/seriesgraph";
@@ -31,6 +32,8 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   const ownerId = viewer?.ownerId ?? null;
   const prefs = await getPrefs(ownerId);
   const notes = ownerId ? await findNotesProfile(kind, ownerId) : null;
+  const excludedRows = ownerId ? await loadExcluded(ownerId) : [];
+  const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
 
   let items: SuggestionView[] = [];
   let rated: RatedItem[] = [];
@@ -55,7 +58,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       poster: e.poster,
       stars: Math.round((e.rating ?? 0) / 2),
     }));
-    items = sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score");
+    items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
     withDirector = kind === "film" && entries.filter((e) => e.director).length >= 5;
     warning = profile?.lastError ?? null;
     needsRefresh = Boolean(notes.prefsDirty && entries.length > 0);
@@ -94,10 +97,10 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
             Connecté avec <span className="text-fg">{viewer?.email}</span>. Tes notes sont gardées sur ton compte.
           </p>
           <Link
-            href="/compte"
+            href="/profil"
             className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
           >
-            Mon compte
+            Mon profil
           </Link>
         </div>
       ) : (
@@ -134,7 +137,12 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
             )}
             {items.length > 0 ? (
               <p className="mt-3 text-[11px] leading-relaxed text-faint">
-                Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
+                Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne). Une
+                croix sur une carte exclut le titre des propositions.{" "}
+                <Link href={`/exclues?type=${kind}`} className="text-muted underline underline-offset-2 hover:text-accent">
+                  Voir les titres exclus ({excludedIds.size})
+                </Link>
+                .
               </p>
             ) : (
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">

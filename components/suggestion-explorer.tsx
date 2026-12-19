@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountryFlag } from "./country-flag";
 import { COUNTRY_FR } from "@/lib/countries";
@@ -67,6 +68,7 @@ function Card({
   busy,
   onRate,
   compact,
+  onExclude,
 }: {
   item: SuggestionView;
   glow: boolean;
@@ -76,37 +78,52 @@ function Card({
   busy: boolean;
   onRate: (stars: number) => void;
   compact: boolean;
+  onExclude: (item: SuggestionView) => void;
 }) {
   const availability = item.providers.length ? TYPE_LABEL[item.providers[0].type] : null;
   return (
     <article className={`suggestion-card group relative rounded-card border border-line bg-panel ${glow ? "is-glow" : ""}`}>
-      <button
-        type="button"
-        onClick={(e) => onOpen(item, e.currentTarget)}
-        className="block aspect-[2/3] w-full overflow-hidden rounded-t-card bg-raised text-left focus-visible:outline-offset-[-3px]"
-        aria-label={`Voir la fiche de ${item.title}`}
-      >
-        <span className="relative block h-full w-full">
-          <Poster
-            title={item.title}
-            poster={item.poster}
-            kindLabel={item.mediaKind === "film" ? "Film" : "Série"}
-            year={item.year}
-          />
-          <span className="absolute right-2 top-2">
-            <ScoreRing score={item.score} />
-          </span>
-          {availability && (
-            <span className="poster-badge label absolute left-2 top-2 rounded-full px-2 py-[4px] text-[10px]">
-              {availability}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={(e) => onOpen(item, e.currentTarget)}
+          className="block aspect-[2/3] w-full overflow-hidden rounded-t-card bg-raised text-left focus-visible:outline-offset-[-3px]"
+          aria-label={`Voir la fiche de ${item.title}`}
+        >
+          <span className="relative block h-full w-full">
+            <Poster
+              title={item.title}
+              poster={item.poster}
+              kindLabel={item.mediaKind === "film" ? "Film" : "Série"}
+              year={item.year}
+            />
+            <span className="absolute right-2 top-2">
+              <ScoreRing score={item.score} />
             </span>
-          )}
-          <span className="absolute inset-x-2 bottom-2 flex items-center">
-            <ProviderDots providers={item.providers} />
+            {availability && (
+              <span className="poster-badge label absolute left-2 top-2 rounded-full px-2 py-[4px] text-[10px]">
+                {availability}
+              </span>
+            )}
+            <span className="absolute inset-x-2 bottom-2 flex items-center">
+              <ProviderDots providers={item.providers} />
+            </span>
+            <span className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-wall" />
           </span>
-          <span className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-wall" />
-        </span>
-      </button>
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onExclude(item);
+          }}
+          aria-label={`Exclure ${item.title} des propositions`}
+          title="Exclure des propositions"
+          className="absolute bottom-2 right-2 z-10 grid h-8 w-8 place-items-center rounded-full border border-line bg-panel-solid/90 text-lg leading-none text-fg shadow-sm transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 focus-visible:outline-offset-2"
+        >
+          ×
+        </button>
+      </div>
 
       <div className={compact ? "px-2.5 pb-3 pt-2.5" : "px-3.5 pb-4 pt-3"}>
         <h3
@@ -373,9 +390,34 @@ export function SuggestionExplorer({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
-  // Titres notés : retirés de la liste tout de suite, sans attendre le serveur.
+  // Titres notés ou exclus : retirés de la liste tout de suite, sans attendre le serveur.
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(() => new Set());
   const visible = items.filter((i) => !hiddenIds.has(i.tmdbId));
+  // Croix « exclure » : demande de confirmation avant d'enregistrer.
+  const [pendingExclude, setPendingExclude] = useState<SuggestionView | null>(null);
+  const [excludeBusy, setExcludeBusy] = useState(false);
+  const [excludeError, setExcludeError] = useState<string | null>(null);
+  const [excludedNotice, setExcludedNotice] = useState<{ title: string; kind: SuggestionView["mediaKind"] } | null>(null);
+
+  const requestExclude = useCallback((item: SuggestionView) => {
+    setExcludeError(null);
+    setPendingExclude(item);
+  }, []);
+
+  const cancelExclude = useCallback(() => {
+    if (excludeBusy) return;
+    setPendingExclude(null);
+    setExcludeError(null);
+  }, [excludeBusy]);
+
+  useEffect(() => {
+    if (!pendingExclude) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !excludeBusy) cancelExclude();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingExclude, excludeBusy, cancelExclude]);
 
   const open = useCallback((item: SuggestionView, el: HTMLButtonElement) => {
     triggerRef.current = el;
@@ -442,6 +484,36 @@ export function SuggestionExplorer({
     }
   }, []);
 
+  async function confirmExclude() {
+    if (!pendingExclude || excludeBusy) return;
+    const item = pendingExclude;
+    setExcludeBusy(true);
+    setExcludeError(null);
+    try {
+      const res = await fetch("/api/excluded", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add",
+          kind: item.mediaKind,
+          tmdbId: item.tmdbId,
+          title: item.title,
+          year: item.year,
+          poster: item.poster,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Exclusion impossible.");
+      setHiddenIds((prev) => new Set(prev).add(item.tmdbId));
+      setExcludedNotice({ title: item.title, kind: item.mediaKind });
+      setPendingExclude(null);
+    } catch (err) {
+      setExcludeError(err instanceof Error ? err.message : "Exclusion impossible.");
+    } finally {
+      setExcludeBusy(false);
+    }
+  }
+
   if (!items.length) {
     return (
       <div className="card-surface p-8 text-center">
@@ -470,6 +542,17 @@ export function SuggestionExplorer({
           )}
         </div>
       )}
+      {excludedNotice && (
+        <p className="mb-3 text-xs leading-relaxed text-muted" role="status">
+          « {excludedNotice.title} » exclu des propositions.{" "}
+          <Link
+            href={`/exclues?type=${excludedNotice.kind}`}
+            className="text-accent underline underline-offset-2 hover:text-accent/80"
+          >
+            Voir les titres exclus
+          </Link>
+        </p>
+      )}
       {visible.length === 0 ? (
         <p className="card-surface p-6 text-sm text-muted">Mise à jour des propositions…</p>
       ) : (
@@ -491,8 +574,59 @@ export function SuggestionExplorer({
               busy={busyId === item.tmdbId}
               onRate={(stars) => void rate(item, stars)}
               compact={compact}
+              onExclude={requestExclude}
             />
           ))}
+        </div>
+      )}
+      {pendingExclude && (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center p-5"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exclude-titre"
+        >
+          <button
+            type="button"
+            onClick={cancelExclude}
+            aria-label="Fermer"
+            className="fade-in absolute inset-0 cursor-default bg-overlay"
+            tabIndex={-1}
+          />
+          <div className="quick-panel relative w-full max-w-sm rounded-panel border border-line bg-panel-solid p-5">
+            <p className="label text-accent">Exclure des propositions</p>
+            <h2 id="exclude-titre" className="mt-2 font-display text-2xl uppercase leading-none">
+              Exclure « {pendingExclude.title} » ?
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              Ce titre ne sera plus proposé. Tu le retrouveras dans « Exclus » pour le noter ou l&apos;enlever de la
+              liste.
+            </p>
+            {excludeError && (
+              <p className="mt-3 text-xs text-accent-2" role="alert">
+                {excludeError}
+              </p>
+            )}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={cancelExclude}
+                disabled={excludeBusy}
+                autoFocus
+                className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmExclude()}
+                disabled={excludeBusy}
+                className="rounded-full bg-accent-2 px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent-2/90 disabled:opacity-60"
+              >
+                {excludeBusy ? "Exclusion…" : "Exclure"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {selected && (

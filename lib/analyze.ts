@@ -978,6 +978,8 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
     update: data,
   });
   await syncNotesProfile(profileId, true);
+  // Un titre noté n'a plus besoin d'être exclu : il sort déjà des propositions.
+  await db.excludedTitle.deleteMany({ where: { ownerId, kind, tmdbId } }).catch(() => undefined);
   const activateNotes = await shouldActivateNotes(ownerId, kind, profileId);
   if (activateNotes) await activate(kind, profileId, ownerId);
   return { profileId, needsRefresh: true };

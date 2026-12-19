@@ -32,6 +32,7 @@ export function SiteHeader() {
   const isSeries = pathname.startsWith("/series");
   const isFilms = pathname.startsWith("/films");
   const isWatched = pathname.startsWith("/vus");
+  const isExcluded = pathname.startsWith("/exclues");
   const [accountLabel, setAccountLabel] = useState("Créer un compte");
 
   // Bouton de compte : « Créer un compte » pour un invité, « Mon compte » une fois connecté.
@@ -41,7 +42,7 @@ export function SiteHeader() {
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { viewer?: { kind?: string } | null } | null) => {
         if (!alive) return;
-        setAccountLabel(json?.viewer?.kind === "account" ? "Mon compte" : "Créer un compte");
+        setAccountLabel(json?.viewer?.kind === "account" ? "Mon profil" : "Créer un compte");
       })
       .catch(() => undefined);
     return () => {
@@ -79,6 +80,12 @@ export function SiteHeader() {
             Séries
             {isSeries && <span aria-hidden="true" className="tab-underline" />}
           </Link>
+          <span className="hidden sm:inline-flex">
+            <Link href="/exclues" className={tab(isExcluded)} aria-current={isExcluded ? "page" : undefined}>
+              Exclus
+              {isExcluded && <span aria-hidden="true" className="tab-underline" />}
+            </Link>
+          </span>
           <Link
             href="/compte"
             className="ml-2 hidden rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg sm:inline-flex"

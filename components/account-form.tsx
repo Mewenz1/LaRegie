@@ -23,7 +23,7 @@ export function AccountForm() {
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Une erreur est survenue.");
-      router.push("/notes");
+      router.push("/profil");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue.");
