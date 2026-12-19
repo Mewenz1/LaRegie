@@ -58,7 +58,7 @@ export function StarPicker({
             aria-pressed={value >= n}
             className={`relative inline-flex items-center justify-center px-0.5 leading-none transition-colors duration-150 disabled:opacity-50 ${sizeClass}`}
           >
-            <span className="relative inline-block w-[1.05em] text-center">
+            <span className="relative inline-block w-[1.05em] scale-[1.3] text-center">
               <span className="block text-faint" aria-hidden="true">
                 ★
               </span>
