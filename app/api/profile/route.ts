@@ -3,7 +3,7 @@ import { hashPassword, isValidEmail, normalizeEmail, verifyPassword } from "@/li
 import { db } from "@/lib/db";
 import { userMessage } from "@/lib/errors";
 import { getViewer } from "@/lib/owner";
-import { sanitizeFavourites } from "@/lib/profile";
+import { sanitizeFavourites, sanitizeList } from "@/lib/profile";
 
 export const runtime = "nodejs";
 
@@ -96,6 +96,17 @@ export async function POST(request: Request) {
       await db.account.update({
         where: { id: accountId },
         data: kind === "film" ? { filmFavourites: JSON.stringify(items) } : { tvFavourites: JSON.stringify(items) },
+      });
+      return NextResponse.json({ ok: true, items });
+    }
+
+    if (body.action === "list") {
+      const kind = body.kind === "tv" ? "tv" : body.kind === "film" ? "film" : null;
+      if (!kind) return NextResponse.json({ error: "Type de titre inconnu." }, { status: 400 });
+      const items = sanitizeList(body.items);
+      await db.account.update({
+        where: { id: accountId },
+        data: kind === "film" ? { filmList: JSON.stringify(items) } : { tvList: JSON.stringify(items) },
       });
       return NextResponse.json({ ok: true, items });
     }

@@ -19,26 +19,43 @@ function cleanItem(raw: unknown): FavouriteItem | null {
   return { tmdbId, title: title.slice(0, 200), year, poster };
 }
 
-/** Au plus 3 favoris, sans doublon. */
-export function sanitizeFavourites(value: unknown): FavouriteItem[] {
+function sanitizeItems(value: unknown, max: number): FavouriteItem[] {
   if (!Array.isArray(value)) return [];
   const out: FavouriteItem[] = [];
   for (const raw of value) {
     const item = cleanItem(raw);
     if (!item || out.some((o) => o.tmdbId === item.tmdbId)) continue;
     out.push(item);
-    if (out.length === 3) break;
+    if (out.length === max) break;
   }
   return out;
 }
 
-export function parseFavourites(raw: string | null | undefined): FavouriteItem[] {
+/** Au plus 3 favoris, sans doublon. */
+export function sanitizeFavourites(value: unknown): FavouriteItem[] {
+  return sanitizeItems(value, 3);
+}
+
+/** Au plus 10 titres dans la liste de recommandations du profil. */
+export function sanitizeList(value: unknown): FavouriteItem[] {
+  return sanitizeItems(value, 10);
+}
+
+function parseItems(raw: string | null | undefined, sanitize: (value: unknown) => FavouriteItem[]): FavouriteItem[] {
   if (!raw) return [];
   try {
-    return sanitizeFavourites(JSON.parse(raw));
+    return sanitize(JSON.parse(raw));
   } catch {
     return [];
   }
+}
+
+export function parseFavourites(raw: string | null | undefined): FavouriteItem[] {
+  return parseItems(raw, sanitizeFavourites);
+}
+
+export function parseList(raw: string | null | undefined): FavouriteItem[] {
+  return parseItems(raw, sanitizeList);
 }
 
 /** Nom lisible d'un profil : jamais l'identifiant technique @g_… ou @u_…. */

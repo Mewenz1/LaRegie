@@ -18,13 +18,20 @@ export function ProfileEditor({
   initialEmail,
   autoOpen = false,
   closeHref,
+  kind,
+  list,
+  suggestions,
 }: {
   initialName: string;
   initialEmail: string;
   autoOpen?: boolean;
   closeHref?: string;
+  kind: MediaKind;
+  list: FavouriteItem[];
+  suggestions: (FavouriteItem & { rating: number | null })[];
 }) {
   const router = useRouter();
+  const isFilm = kind === "film";
   const [open, setOpen] = useState(autoOpen);
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
@@ -109,7 +116,7 @@ export function ProfileEditor({
             className="fade-in absolute inset-0 cursor-default bg-overlay"
             tabIndex={-1}
           />
-          <div className="quick-panel relative w-full max-w-md rounded-panel border border-line bg-panel-solid p-5 sm:p-6">
+          <div className="quick-panel relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-panel border border-line bg-panel-solid p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="label text-accent">Mon compte</p>
@@ -209,6 +216,23 @@ export function ProfileEditor({
                 </button>
               </div>
             </form>
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="label text-accent">Ma liste</p>
+              <h3 className="mt-1 font-display text-xl uppercase leading-none">
+                Liste de recommandations
+              </h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-faint">
+                Jusqu&apos;à 10 {isFilm ? "films" : "séries"} affichés sous ton pseudo sur ton profil.
+              </p>
+              <FavouritesEditor
+                key={kind}
+                kind={kind}
+                initial={list}
+                suggestions={suggestions}
+                max={10}
+                action="list"
+              />
+            </div>
           </div>
         </div>
       )}
@@ -222,14 +246,19 @@ export function FavouritesEditor({
   initial,
   suggestions,
   compact = false,
+  max = 3,
+  action = "favourites",
 }: {
   kind: MediaKind;
   initial: FavouriteItem[];
   suggestions: (FavouriteItem & { rating: number | null })[];
   compact?: boolean;
+  max?: number;
+  action?: "favourites" | "list";
 }) {
   const router = useRouter();
   const isFilm = kind === "film";
+  const dense = compact || max > 3;
   const noun = isFilm ? "film" : "série";
   const base = isFilm ? "/films" : "/series";
   const [items, setItems] = useState<FavouriteItem[]>(initial);
@@ -250,7 +279,7 @@ export function FavouritesEditor({
       const res = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "favourites", kind, items: next }),
+        body: JSON.stringify({ action, kind, items: next }),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Favoris impossibles à enregistrer.");
@@ -265,8 +294,10 @@ export function FavouritesEditor({
 
   function add(raw: FavouriteItem) {
     if (items.some((i) => i.tmdbId === raw.tmdbId)) return;
-    if (items.length >= 3) {
-      setError("Retire un favori avant d'en ajouter un autre.");
+    if (items.length >= max) {
+      setError(
+        max > 3 ? `La liste est limitée à ${max} titres. Retire-en un avant d'en ajouter un autre.` : "Retire un favori avant d'en ajouter un autre.",
+      );
       return;
     }
     setQuery("");
@@ -303,7 +334,7 @@ export function FavouritesEditor({
   const remaining = suggestions.filter((s) => !items.some((i) => i.tmdbId === s.tmdbId)).slice(0, 12);
 
   return (
-    <div className={compact ? "mt-3 space-y-3" : "mt-5 space-y-5"}>
+    <div className={dense ? "mt-3 space-y-3" : "mt-5 space-y-5"}>
       {error && (
         <p className="rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-xs text-accent-2" role="alert">
           {error}
@@ -315,7 +346,11 @@ export function FavouritesEditor({
         </p>
       )}
 
-      <ul className={`grid grid-cols-3 gap-2 ${compact ? "max-w-[360px]" : "max-w-3xl gap-3 sm:gap-4"}`}>
+      <ul
+        className={`grid gap-2 ${max > 3 ? "grid-cols-5" : "grid-cols-3"} ${
+          compact ? "max-w-[360px]" : max > 3 ? "" : "max-w-3xl gap-3 sm:gap-4"
+        }`}
+      >
         {slots.map((item, index) => (
           <li key={item ? item.tmdbId : `vide-${index}`}>
             {item ? (
@@ -330,21 +365,21 @@ export function FavouritesEditor({
                     </span>
                   )}
                 </div>
-                <div className={compact ? "px-2 pb-2 pt-2" : "px-2.5 pb-3 pt-2.5"}>
+                <div className={dense ? "px-2 pb-2 pt-2" : "px-2.5 pb-3 pt-2.5"}>
                   <p
                     className={`truncate font-display uppercase leading-tight text-fg ${
-                      compact ? "text-[13px]" : "text-[15px]"
+                      dense ? "text-[12px]" : "text-[15px]"
                     }`}
                   >
                     {item.title}
                   </p>
-                  <p className={`text-faint ${compact ? "mt-0.5 text-[10px]" : "label mt-1"}`}>{item.year ?? "—"}</p>
+                  <p className={`text-faint ${dense ? "mt-0.5 text-[10px]" : "label mt-1"}`}>{item.year ?? "—"}</p>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => remove(item.tmdbId)}
                     className={`rounded-full border border-line text-muted transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 disabled:opacity-60 ${
-                      compact ? "mt-1 px-2 py-0.5 text-[10px]" : "mt-2 px-2.5 py-1 text-[11px]"
+                      dense ? "mt-1 px-2 py-0.5 text-[10px]" : "mt-2 px-2.5 py-1 text-[11px]"
                     }`}
                   >
                     Retirer
@@ -353,7 +388,7 @@ export function FavouritesEditor({
               </div>
             ) : (
               <div className="grid aspect-[2/3] place-items-center rounded-card border border-dashed border-line bg-inset p-2 text-center">
-                <p className={`leading-relaxed text-faint ${compact ? "text-[10px]" : "text-[11px]"}`}>
+                <p className={`leading-relaxed text-faint ${dense ? "text-[10px]" : "text-[11px]"}`}>
                   Choisis un {noun} préféré
                 </p>
               </div>
@@ -362,7 +397,7 @@ export function FavouritesEditor({
         ))}
       </ul>
 
-      <div className={compact ? "space-y-3" : "max-w-3xl space-y-4"}>
+      <div className={dense ? "space-y-3" : "max-w-3xl space-y-4"}>
         <form onSubmit={onSearch} className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1">
             <label htmlFor="favourites-search" className="label block text-faint">
@@ -374,7 +409,7 @@ export function FavouritesEditor({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isFilm ? "Titre d'un film" : "Titre d'une série"}
               className={`field mt-1.5 w-full text-fg placeholder:text-faint/70 focus:outline-none ${
-                compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"
+                dense ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"
               }`}
             />
           </div>
@@ -382,7 +417,7 @@ export function FavouritesEditor({
             type="submit"
             disabled={searching || busy}
             className={`rounded-full bg-accent font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 disabled:opacity-60 ${
-              compact ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"
+              dense ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"
             }`}
           >
             {searching ? "Cherche…" : "Chercher"}
@@ -398,14 +433,14 @@ export function FavouritesEditor({
                   <img
                     src={r.poster}
                     alt=""
-                    className={`shrink-0 rounded object-cover ${compact ? "h-12 w-8" : "h-16 w-11"}`}
+                    className={`shrink-0 rounded object-cover ${dense ? "h-12 w-8" : "h-16 w-11"}`}
                     loading="lazy"
                   />
                 ) : (
-                  <span className={`shrink-0 rounded bg-raised ${compact ? "h-12 w-8" : "h-16 w-11"}`} aria-hidden="true" />
+                  <span className={`shrink-0 rounded bg-raised ${dense ? "h-12 w-8" : "h-16 w-11"}`} aria-hidden="true" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className={`truncate text-fg ${compact ? "text-xs" : "text-sm"}`}>{r.title}</p>
+                  <p className={`truncate text-fg ${dense ? "text-xs" : "text-sm"}`}>{r.title}</p>
                   <p className="text-[11px] text-faint">{r.year ?? "—"}</p>
                 </div>
                 <button
@@ -413,7 +448,7 @@ export function FavouritesEditor({
                   disabled={busy}
                   onClick={() => add(r)}
                   className={`shrink-0 rounded-full border border-line text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60 ${
-                    compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"
+                    dense ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"
                   }`}
                 >
                   Choisir
@@ -433,7 +468,7 @@ export function FavouritesEditor({
                   type="button"
                   disabled={busy}
                   onClick={() => add(s)}
-                  className={`chip disabled:opacity-60 ${compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"}`}
+                  className={`chip disabled:opacity-60 ${dense ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"}`}
                 >
                   {s.title}
                   {s.year ? ` (${s.year})` : ""}
