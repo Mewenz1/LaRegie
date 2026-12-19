@@ -30,7 +30,7 @@ export function GuestNotice() {
   }, [pathname]);
 
   if (!show || pathname.startsWith("/compte")) return null;
-  const withDock = DOCK_PAGES.some((p) => pathname.startsWith(p));
+  const withDock = pathname === "/" || DOCK_PAGES.some((p) => pathname.startsWith(p));
 
   function dismiss() {
     window.sessionStorage.setItem(STORAGE_KEY, "1");

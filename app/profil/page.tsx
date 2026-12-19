@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/account-form";
-import { BackdropPicker, FavouritesEditor, PseudoForm } from "@/components/profile-controls";
+import { BackdropPicker, FavouritesEditor, ProfileEditor } from "@/components/profile-controls";
 import { SpaceNav } from "@/components/space-nav";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
@@ -29,6 +29,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
       where: { id: accountId },
       select: {
         displayName: true,
+        email: true,
         filmFavourites: true,
         tvFavourites: true,
         filmBackdrop: true,
@@ -42,6 +43,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   const favourites = parseFavourites(isFilm ? account?.filmFavourites : account?.tvFavourites);
   const backdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   const pseudo = account?.displayName?.trim() ?? "";
+  const email = account?.email ?? viewer.email ?? "";
   const suggestions = (profile?.entries ?? [])
     .filter((e) => e.rating != null)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title, "fr"))
@@ -55,63 +57,66 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
     }));
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
-      <div className="mb-6">
-        <SpaceNav kind={kind} />
-      </div>
-
-      <header className="relative overflow-hidden rounded-panel border border-line bg-panel">
-        {backdrop && (
+    <main className="pb-24">
+      <header className="relative w-full overflow-hidden border-b border-line">
+        {backdrop ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={backdrop} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-40" />
+          <img src={backdrop} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-br from-halo via-night to-night"
+          />
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-night via-night/85 to-night/35"
+          className="absolute inset-0 bg-gradient-to-t from-night via-night/55 to-night/25"
         />
-        <div className="relative p-6 sm:p-8">
-          <p className="label text-accent">
+        <div className="relative mx-auto flex min-h-[280px] max-w-6xl flex-col justify-end px-5 pb-8 pt-20 sm:min-h-[380px] sm:pt-28">
+          <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
             Mon profil · {isFilm ? "Espace films" : "Espace séries"}
           </p>
-          <h1 className="mt-3 font-display text-[clamp(2.75rem,6vw,4.25rem)] uppercase leading-[0.9] tracking-[-0.015em]">
+          <h1 className="mt-3 font-display text-[clamp(2.75rem,7vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em]">
             {pseudo || (isFilm ? "Ton espace films." : "Ton espace séries.")}
           </h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted">
-            Connecté avec <span className="text-fg">{viewer.email}</span>.{" "}
-            {pseudo
-              ? `Choisis tes 3 ${isFilm ? "films" : "séries"} préférés et ton image de fond.`
-              : `Choisis un pseudo, puis tes 3 ${isFilm ? "films" : "séries"} préférés et ton image de fond.`}{" "}
-            Le sélecteur en bas de l&apos;écran permet de passer aux {isFilm ? "séries" : "films"}.
-          </p>
         </div>
       </header>
 
-      <section className="card-surface mt-5 flex flex-wrap items-end justify-between gap-4 p-5" aria-label="Réglages du profil">
-        <div className="min-w-0 flex-1 space-y-4">
-          <PseudoForm initial={pseudo} />
-          <BackdropPicker kind={kind} current={backdrop} favourites={favourites} />
+      <div className="mx-auto max-w-6xl px-5">
+        <div className="mt-6">
+          <SpaceNav kind={kind} />
         </div>
-        <LogoutButton />
-      </section>
 
-      <section className="mt-10" aria-labelledby="favoris-titre">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="label text-accent">{isFilm ? "Espace films" : "Espace séries"}</p>
-            <h2
-              id="favoris-titre"
-              className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
-            >
-              {isFilm ? "Films préférés" : "Séries préférées"}
-            </h2>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-              Choisis jusqu&apos;à 3 {isFilm ? "films" : "séries"} parmi tes titres notés ou par recherche. Ils
-              s&apos;affichent en grand sur ton profil.
-            </p>
+        <section className="card-surface mt-5 space-y-4 p-5" aria-label="Réglages du profil">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <ProfileEditor initialName={pseudo} initialEmail={email} />
+              <span className="text-xs text-muted">Pseudo, e-mail et mot de passe.</span>
+            </div>
+            <LogoutButton />
           </div>
-        </div>
-        <FavouritesEditor key={kind} kind={kind} initial={favourites} suggestions={suggestions} />
-      </section>
+          <BackdropPicker kind={kind} current={backdrop} favourites={favourites} />
+        </section>
+
+        <section className="mt-10" aria-labelledby="favoris-titre">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-accent label">{isFilm ? "Espace films" : "Espace séries"}</p>
+              <h2
+                id="favoris-titre"
+                className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
+              >
+                {isFilm ? "Films préférés" : "Séries préférées"}
+              </h2>
+              <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
+                Choisis jusqu&apos;à 3 {isFilm ? "films" : "séries"} parmi tes titres notés ou par recherche. Ils
+                s&apos;affichent en grand sur ton profil.
+              </p>
+            </div>
+          </div>
+          <FavouritesEditor key={kind} kind={kind} initial={favourites} suggestions={suggestions} />
+        </section>
+      </div>
     </main>
   );
 }

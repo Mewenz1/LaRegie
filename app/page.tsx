@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { SearchForm } from "@/components/search-form";
 import { getViewer } from "@/lib/owner";
-import { getPrefs } from "@/lib/prefs";
 
-// La page lit la base (profil actif) : jamais générée au build.
+// La page lit la session : jamais générée au build.
 export const dynamic = "force-dynamic";
 
 const SPACES = [
@@ -11,7 +9,7 @@ const SPACES = [
     kind: "film",
     label: "Espace films",
     title: "Films",
-    intro: "Recommandations, films vus, notes, genres et films exclus : tout ce qui concerne les films.",
+    intro: "Recommandations, import Letterboxd, films vus, notes, genres et films exclus.",
     base: "/films",
     cta: "Entrer dans l'espace films",
     links: [
@@ -26,7 +24,7 @@ const SPACES = [
     kind: "tv",
     label: "Espace séries",
     title: "Séries",
-    intro: "Recommandations, séries vues, notes, genres et séries exclues : tout ce qui concerne les séries.",
+    intro: "Recommandations, import Trakt ou TV Time, séries vues, notes, genres et séries exclues.",
     base: "/series",
     cta: "Entrer dans l'espace séries",
     links: [
@@ -40,13 +38,10 @@ const SPACES = [
 ] as const;
 
 export default async function HomePage() {
-  const prefs = await getPrefs();
   const viewer = await getViewer();
-  const hasFilm = Boolean(prefs.filmProfileId);
-  const hasTv = Boolean(prefs.tvProfileId);
 
   return (
-    <main className="mx-auto max-w-6xl px-5">
+    <main className="mx-auto max-w-6xl px-5 pb-16">
       <section className="pb-10 pt-14 sm:pt-20">
         <div className="max-w-2xl">
           <p className="label text-accent">Recommandations personnelles · France</p>
@@ -54,15 +49,15 @@ export default async function HomePage() {
             Tes goûts méritent mieux qu&apos;un algorithme.
           </h1>
           <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-            Un espace pour les films, un autre pour les séries. Importe un export ou note ce que tu as vu : on
-            propose des titres disponibles en France, avec une raison pour chacun.
+            Deux espaces séparés : Films et Séries. Choisis le tien avec le sélecteur en bas de l&apos;écran :
+            chaque espace a sa page, son import et ses notes.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
               href="#espaces"
               className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
             >
-              Choisir mon espace
+              Voir les deux espaces
             </Link>
             {viewer?.kind === "account" && (
               <Link
@@ -76,25 +71,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section aria-labelledby="commencer-titre">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="label text-accent">Commencer</p>
-            <h2
-              id="commencer-titre"
-              className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
-            >
-              Importe, par espace.
-            </h2>
-          </div>
-          <p className="max-w-sm text-xs leading-relaxed text-faint">
-            Letterboxd pour les films, Trakt ou TV Time pour les séries. Aucun compte n&apos;est obligatoire.
-          </p>
-        </div>
-        <SearchForm hasFilm={hasFilm} hasTv={hasTv} />
-      </section>
-
-      <section className="mt-12">
+      <section className="mt-4">
         <div className="card-surface p-6 sm:p-8">
           <p className="label text-accent">Mode d&apos;emploi</p>
           <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">Comment ça marche.</h2>
@@ -102,7 +79,7 @@ export default async function HomePage() {
             {[
               {
                 title: "Tes goûts",
-                text: "Un import Letterboxd pour les films, Trakt ou TV Time pour les séries. Sans export : des étoiles ou des genres sur 10.",
+                text: "Dans l'espace films, importe ton export Letterboxd. Dans l'espace séries, importe Trakt ou TV Time. Sans export : des étoiles ou des genres sur 10.",
               },
               {
                 title: "Tes filtres",

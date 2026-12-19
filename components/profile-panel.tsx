@@ -92,8 +92,25 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
               height={52}
               className="h-13 w-13 shrink-0 rounded-full object-cover ring-1 ring-line"
             />
+          ) : isNotes ? (
+            <span
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-accent via-accent-2 to-accent p-[1.5px] shadow-[0_0_24px_rgba(76,125,255,0.25)]"
+              aria-hidden="true"
+            >
+              <span className="grid h-full w-full place-items-center rounded-[14px] bg-night">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="url(#notes-star)" strokeWidth="1.8" strokeLinejoin="round">
+                  <defs>
+                    <linearGradient id="notes-star" x1="4" y1="4" x2="20" y2="20">
+                      <stop stopColor="var(--color-accent)" />
+                      <stop offset="1" stopColor="var(--color-accent-2)" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z" />
+                </svg>
+              </span>
+            </span>
           ) : (
-            <span className="grid h-13 w-13 shrink-0 place-items-center rounded-full border border-line bg-raised font-display text-xl text-accent">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-line bg-raised font-display text-xl text-accent">
               {initial}
             </span>
           )}

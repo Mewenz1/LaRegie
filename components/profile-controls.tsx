@@ -12,17 +12,42 @@ type SearchResult = {
   poster: string | null;
 };
 
-/** Champ pseudo du profil : demande un pseudo et l'enregistre. */
-export function PseudoForm({ initial }: { initial: string }) {
+/** Bouton « Modifier » : pseudo, e-mail et mot de passe dans une fenêtre. */
+export function ProfileEditor({ initialName, initialEmail }: { initialName: string; initialEmail: string }) {
   const router = useRouter();
-  const [value, setValue] = useState(initial);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
 
   useEffect(() => {
-    setValue(initial);
-  }, [initial]);
+    setName(initialName);
+  }, [initialName]);
+  useEffect(() => {
+    setEmail(initialEmail);
+  }, [initialEmail]);
+
+  function close() {
+    if (busy) return;
+    setOpen(false);
+    setError(null);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !busy) {
+        setOpen(false);
+        setError(null);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, busy]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -33,57 +58,163 @@ export function PseudoForm({ initial }: { initial: string }) {
       const res = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "displayName", displayName: value.trim() }),
+        body: JSON.stringify({
+          action: "account",
+          displayName: name.trim(),
+          email: email.trim(),
+          currentPassword,
+          newPassword,
+        }),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string; displayName?: string };
-      if (!res.ok) throw new Error(json.error || "Pseudo impossible à enregistrer.");
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Modification impossible.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setOpen(false);
       setOk(true);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Pseudo impossible à enregistrer.");
+      setError(err instanceof Error ? err.message : "Modification impossible.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
-      <div>
-        <label htmlFor="profile-pseudo" className="label block text-faint">
-          Pseudo du profil
-        </label>
-        <input
-          id="profile-pseudo"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setOk(false);
-          }}
-          required
-          minLength={2}
-          maxLength={30}
-          placeholder="Ton pseudo"
-          className="field mt-1.5 w-52 px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
-        />
-      </div>
+    <div className="flex flex-wrap items-center gap-2">
       <button
-        type="submit"
-        disabled={busy}
-        className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60"
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          setOk(false);
+        }}
+        className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
       >
-        {busy ? "Enregistrement…" : "Enregistrer le pseudo"}
+        Modifier
       </button>
       {ok && (
-        <p className="w-full text-[11px] text-accent" role="status">
-          Pseudo enregistré.
-        </p>
+        <span className="text-[11px] text-accent" role="status">
+          Profil mis à jour.
+        </span>
       )}
-      {error && (
-        <p className="w-full text-[11px] text-accent-2" role="alert">
-          {error}
-        </p>
+      {open && (
+        <div
+          className="fixed inset-0 z-[70] grid place-items-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profil-modifier-titre"
+        >
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Fermer"
+            className="fade-in absolute inset-0 cursor-default bg-overlay"
+            tabIndex={-1}
+          />
+          <div className="quick-panel relative w-full max-w-md rounded-panel border border-line bg-panel-solid p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="label text-accent">Mon compte</p>
+                <h2 id="profil-modifier-titre" className="mt-1 font-display text-2xl uppercase leading-none">
+                  Modifier mon profil
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={close}
+                aria-label="Fermer la fenêtre"
+                className="grid h-8 w-8 place-items-center rounded-full border border-line text-muted transition-colors duration-200 hover:border-accent hover:text-fg"
+              >
+                ×
+              </button>
+            </div>
+            <form onSubmit={onSubmit} className="mt-4 space-y-3">
+              <div>
+                <label htmlFor="edit-pseudo" className="label block text-faint">
+                  Pseudo
+                </label>
+                <input
+                  id="edit-pseudo"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={30}
+                  autoComplete="nickname"
+                  className="field mt-1.5 w-full px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+                  placeholder="Ton pseudo"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-email" className="label block text-faint">
+                  E-mail
+                </label>
+                <input
+                  id="edit-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                  className="field mt-1.5 w-full px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+                />
+              </div>
+              <div className="border-t border-line-soft pt-3">
+                <p className="text-[11px] leading-relaxed text-faint">
+                  Indique ton mot de passe actuel seulement pour changer d&apos;e-mail ou de mot de passe.
+                </p>
+                <label htmlFor="edit-current" className="label mt-3 block text-faint">
+                  Mot de passe actuel
+                </label>
+                <input
+                  id="edit-current"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  autoComplete="current-password"
+                  className="field mt-1.5 w-full px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+                  placeholder="Si tu changes d'e-mail ou de mot de passe"
+                />
+                <label htmlFor="edit-new" className="label mt-3 block text-faint">
+                  Nouveau mot de passe
+                </label>
+                <input
+                  id="edit-new"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                  className="field mt-1.5 w-full px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+                  placeholder="8 caractères minimum"
+                />
+              </div>
+              {error && (
+                <p className="text-xs text-accent-2" role="alert">
+                  {error}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={close}
+                  disabled={busy}
+                  className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 disabled:opacity-60"
+                >
+                  {busy ? "Enregistrement…" : "Enregistrer"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
-    </form>
+    </div>
   );
 }
 

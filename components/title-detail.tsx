@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { NoProfile } from "@/components/empty-state";
 import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
+import { TitleRating } from "@/components/title-rating";
 import { analyzeTitle, formatNote10 } from "@/lib/film-analysis";
 import { profileDisplayName } from "@/lib/profile";
 import { loadProfile } from "@/lib/results";
@@ -93,9 +94,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className={`chip px-3 py-1 text-xs ${entry.rating != null ? "chip-active" : ""}`}>
-                {entry.rating != null ? `Ta note ${formatNote10(entry.rating)}` : "Non noté"}
-              </span>
+              <TitleRating kind={kind} tmdbId={tmdbId} initialRating={entry.rating} />
               {detail && detail.voteCount > 0 && (
                 <span className="chip px-3 py-1 text-xs">
                   TMDB {formatNote10(detail.voteAverage)} · {detail.voteCount.toLocaleString("fr-FR")} votes
@@ -181,9 +180,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               </a>
             )}
           </div>
-          <p className="text-[11px] leading-relaxed text-faint">
-            Pour changer ta note sur {isFilm ? "ce film" : "cette série"}, va dans « Vus » et clique sur les étoiles.
-          </p>
+
         </aside>
       </div>
     </main>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { MediaKind } from "@/lib/types";
 
 type Status = { state: "idle" | "loading" | "error" | "success"; message?: string };
 
@@ -49,7 +50,15 @@ type ImportKind = "letterboxd" | "tvtime" | "trakt";
 const FILE_INPUT =
   "block w-full text-xs text-muted file:mr-3 file:rounded-full file:border-0 file:bg-raised file:px-3 file:py-1.5 file:text-xs file:text-fg";
 
-export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolean }) {
+export function SearchForm({
+  hasFilm = false,
+  hasTv = false,
+  only,
+}: {
+  hasFilm?: boolean;
+  hasTv?: boolean;
+  only?: MediaKind;
+}) {
   const router = useRouter();
   const [importStatus, setImportStatus] = useState<Status>({ state: "idle" });
   const [traktStatus, setTraktStatus] = useState<Status>({ state: "idle" });
@@ -140,8 +149,9 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
     letterboxdImportStatus.state === "loading";
 
   return (
-    <div id="analyser" className="grid scroll-mt-20 gap-5 lg:grid-cols-2">
+    <div id="analyser" className={`grid scroll-mt-20 gap-5 ${only ? "max-w-2xl" : "lg:grid-cols-2"}`}>
       {/* Espace films : import Letterboxd */}
+      {only !== "tv" && (
       <div className="card-surface flex flex-col p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <p className="label text-accent">Espace films</p>
@@ -178,11 +188,13 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
           <ImportStatus status={letterboxdImportStatus} seconds={importSeconds} href="/films" link="Voir mes films" />
         </form>
         <p className="mt-4 text-[11px] leading-relaxed text-faint">
-          Pas d&apos;export ? Ouvre l&apos;espace films en bas de page : note des films, choisis des genres ou exclus-en.
+          Pas d&apos;export ? Note des films, choisis des genres ou exclus-en dans cet espace.
         </p>
       </div>
+      )}
 
       {/* Espace séries : import Trakt ou ancien export TV Time */}
+      {only !== "film" && (
       <div className="card-surface flex flex-col p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <p className="label text-accent-2">Espace séries</p>
@@ -249,9 +261,10 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
           <ImportStatus status={importStatus} seconds={importSeconds} href="/series" link="Voir mes séries" />
         </form>
         <p className="mt-4 text-[11px] leading-relaxed text-faint">
-          Pas d&apos;export ? Ouvre l&apos;espace séries en bas de page : note des séries, choisis des genres ou exclus-en.
+          Pas d&apos;export ? Note des séries, choisis des genres ou exclus-en dans cet espace.
         </p>
       </div>
+      )}
     </div>
   );
 }

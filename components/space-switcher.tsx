@@ -66,10 +66,12 @@ export function SpaceSwitcher() {
   const params = useSearchParams();
   const router = useRouter();
   const active = activeSpace(pathname, params.get("type"));
-  if (!active) return null;
+  const onHome = pathname === "/";
+  if (!active && !onHome) return null;
 
   const search = new URLSearchParams(params.toString());
   const isTv = active === "tv";
+  const showThumb = active !== null;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
@@ -81,6 +83,7 @@ export function SpaceSwitcher() {
           aria-hidden="true"
           className="absolute bottom-1.5 left-1.5 top-1.5 w-[calc(50%-0.5rem)] rounded-full transition-transform duration-300 ease-out"
           style={{
+            opacity: showThumb ? 1 : 0,
             transform: isTv ? "translateX(calc(100% + 0.25rem))" : "translateX(0)",
             backgroundImage: isTv
               ? "linear-gradient(90deg, #ff3d9a 0%, #a66bff 100%)"

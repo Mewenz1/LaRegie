@@ -147,13 +147,13 @@ export async function CollectionPage({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {type === "genre" ? (
-              <div className="scroll-x pb-1" aria-label="Genres">
+              <div className="flex flex-wrap gap-1.5 pb-1" aria-label="Genres">
                 {genreChips.map((c) => (
                   <Link
                     key={c.slug}
                     href={hrefWith(`${base}/genre/${c.slug}`, { exclude: current })}
                     aria-current={c.slug === slug ? "page" : undefined}
-                    className={`chip shrink-0 px-3 py-1.5 text-[13px] ${c.slug === slug ? "chip-active" : ""}`}
+                    className={`chip px-3 py-1.5 text-[13px] ${c.slug === slug ? "chip-active" : ""}`}
                   >
                     <span>{c.name}</span>
                   </Link>
@@ -161,13 +161,13 @@ export async function CollectionPage({
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="scroll-x pb-1" aria-label="Continents">
+                <div className="flex flex-wrap gap-1.5 pb-1" aria-label="Continents">
                   {CONTINENTS.map((c) => (
                     <Link
                       key={c.slug}
                       href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
                       aria-current={type === "continent" && c.slug === slug ? "page" : undefined}
-                      className={`chip shrink-0 px-3 py-1.5 text-[13px] ${
+                      className={`chip px-3 py-1.5 text-[13px] ${
                         type === "continent" && c.slug === slug ? "chip-active" : ""
                       }`}
                     >

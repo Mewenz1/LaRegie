@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hashPassword, isValidEmail, normalizeEmail, verifyPassword } from "@/lib/account";
 import { db } from "@/lib/db";
 import { userMessage } from "@/lib/errors";
 import { getViewer } from "@/lib/owner";
@@ -19,6 +20,9 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       action?: unknown;
       displayName?: unknown;
+      email?: unknown;
+      currentPassword?: unknown;
+      newPassword?: unknown;
       kind?: unknown;
       items?: unknown;
       url?: unknown;
@@ -31,6 +35,57 @@ export async function POST(request: Request) {
       }
       await db.account.update({ where: { id: accountId }, data: { displayName } });
       return NextResponse.json({ ok: true, displayName });
+    }
+
+    if (body.action === "account") {
+      const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
+      if (displayName.length < 2 || displayName.length > 30) {
+        return NextResponse.json({ error: "Choisis un pseudo de 2 à 30 caractères." }, { status: 400 });
+      }
+      const account = await db.account.findUnique({ where: { id: accountId } });
+      if (!account) {
+        return NextResponse.json({ error: "Compte introuvable." }, { status: 401 });
+      }
+      const email = typeof body.email === "string" && body.email.trim() ? normalizeEmail(body.email) : account.email;
+      if (!isValidEmail(email)) {
+        return NextResponse.json({ error: "Adresse e-mail invalide." }, { status: 400 });
+      }
+      const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+      const emailChanged = email !== account.email;
+      const passwordChanged = newPassword.length > 0;
+      if (passwordChanged && (newPassword.length < 8 || newPassword.length > 200)) {
+        return NextResponse.json(
+          { error: "Le mot de passe doit contenir au moins 8 caractères." },
+          { status: 400 },
+        );
+      }
+      if (emailChanged || passwordChanged) {
+        const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
+        if (!current || !verifyPassword(current, account.passwordHash)) {
+          return NextResponse.json(
+            { error: "Mot de passe actuel incorrect. Indique-le pour changer d'e-mail ou de mot de passe." },
+            { status: 403 },
+          );
+        }
+      }
+      if (emailChanged) {
+        const other = await db.account.findUnique({ where: { email }, select: { id: true } });
+        if (other && other.id !== accountId) {
+          return NextResponse.json(
+            { error: "Un compte existe déjà avec cet e-mail. Connecte-toi avec cette adresse." },
+            { status: 409 },
+          );
+        }
+      }
+      await db.account.update({
+        where: { id: accountId },
+        data: {
+          displayName,
+          ...(emailChanged ? { email } : {}),
+          ...(passwordChanged ? { passwordHash: hashPassword(newPassword) } : {}),
+        },
+      });
+      return NextResponse.json({ ok: true, displayName, email });
     }
 
     if (body.action === "favourites") {
