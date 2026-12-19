@@ -181,6 +181,12 @@
     accent-color: var(--color-accent);
   }
 
+  button:not(:disabled),
+  summary,
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
   img {
     border-style: none;
   }

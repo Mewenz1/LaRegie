@@ -113,6 +113,7 @@ model Account {
   tvFavourites   String    @default("[]")
   filmBackdrop   String?
   tvBackdrop     String?
+  backdropHeight Int       @default(320)
   createdAt      DateTime  @default(now())
   sessions       Session[]
 }

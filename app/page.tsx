@@ -4,6 +4,53 @@ import { getViewer } from "@/lib/owner";
 // La page lit la session : jamais générée au build.
 export const dynamic = "force-dynamic";
 
+const FEATURES = [
+  {
+    title: "Deux espaces séparés",
+    text: "Les films et les séries ont chacun leur page, leur import et leurs recommandations. Le sélecteur en bas permet de passer de l'un à l'autre.",
+  },
+  {
+    title: "Import facile",
+    text: "Export Letterboxd pour les films ; export Trakt ou TV Time pour les séries. Sans export, tu peux tout noter à la main.",
+  },
+  {
+    title: "Départ avec les recommandations",
+    text: "Un nouvel espace propose deux chemins : importer un export, ou partir avec les recommandations en notant des titres ou en réglant les genres.",
+  },
+  {
+    title: "Recommandations expliquées",
+    text: "Chaque suggestion affiche un score de correspondance, une raison claire et sa disponibilité en France (TMDB / JustWatch).",
+  },
+  {
+    title: "Notes et étoiles",
+    text: "Note les films et séries que tu as vus. Un titre noté quitte les suggestions, et « Actualiser les préférences » recalcule le classement.",
+  },
+  {
+    title: "Genres sur 10",
+    text: "Sans compte ni import, règle chaque genre sur 10 pour lancer des recommandations adaptées à tes goûts.",
+  },
+  {
+    title: "Filtres complets",
+    text: "Plateformes, genres, pays, continents, décennies et note minimale, regroupés en haut des recommandations.",
+  },
+  {
+    title: "Exclus",
+    text: "Une croix sur une carte exclut un titre des suggestions. Retrouve-les dans « Exclus » pour les noter ou les remettre.",
+  },
+  {
+    title: "Vus et fiches détaillées",
+    text: "Ton historique de titres vus, avec fiche complète (synopsis, casting, disponibilité) et note modifiable directement.",
+  },
+  {
+    title: "Profil personnalisable",
+    text: "Pseudo, 3 favoris par espace et image de fond dont tu peux régler la hauteur vers le bas.",
+  },
+  {
+    title: "Compte optionnel",
+    text: "Sans compte, tes notes restent dans le navigateur 30 jours. Un compte (pseudo, e-mail, mot de passe) sert à les garder.",
+  },
+];
+
 const SPACES = [
   {
     kind: "film",
@@ -49,15 +96,15 @@ export default async function HomePage() {
             Tes goûts méritent mieux qu&apos;un algorithme.
           </h1>
           <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-            Deux espaces séparés : Films et Séries. Choisis le tien avec le sélecteur en bas de l&apos;écran :
-            chaque espace a sa page, son import et ses notes.
+            Deux espaces séparés : Films et Séries. Chacun a sa page, son import ou son départ avec les
+            recommandations, ses notes et ses filtres. Choisis avec le sélecteur en bas de l&apos;écran.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
-              href="#espaces"
+              href="#fonctionnalites"
               className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
             >
-              Voir les deux espaces
+              Découvrir les fonctionnalités
             </Link>
             {viewer?.kind === "account" && (
               <Link
@@ -71,35 +118,34 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mt-4">
-        <div className="card-surface p-6 sm:p-8">
-          <p className="label text-accent">Mode d&apos;emploi</p>
-          <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">Comment ça marche.</h2>
-          <div className="mt-6 grid gap-6 sm:grid-cols-3">
-            {[
-              {
-                title: "Tes goûts",
-                text: "Dans l'espace films, importe ton export Letterboxd. Dans l'espace séries, importe Trakt ou TV Time. Sans export : des étoiles ou des genres sur 10.",
-              },
-              {
-                title: "Tes filtres",
-                text: "Plateformes, genres, pays et continents, regroupés en haut des recommandations. Une croix sur une carte exclut un titre, à retrouver dans « Exclus ».",
-              },
-              {
-                title: "Tes notes",
-                text: "Un titre noté quitte les propositions. « Actualiser les préférences » recalcule le classement avec toutes tes notes.",
-              },
-            ].map((step) => (
-              <div key={step.title} className="border-t border-line pt-3">
-                <h3 className="font-display text-[22px] uppercase leading-none">{step.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{step.text}</p>
-              </div>
-            ))}
+      <section id="fonctionnalites" aria-labelledby="fonctionnalites-titre" className="scroll-mt-20">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="label text-accent">Fonctionnalités</p>
+            <h2
+              id="fonctionnalites-titre"
+              className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
+            >
+              Tout ce que tu peux faire.
+            </h2>
           </div>
+          <p className="max-w-sm text-xs leading-relaxed text-faint">
+            Un site simple, sans commentaires ni lecture de vidéos : des recommandations claires à partir de tes
+            goûts.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature, i) => (
+            <div key={feature.title} className="card-surface p-5">
+              <p className="label text-accent">{String(i + 1).padStart(2, "0")}</p>
+              <h3 className="mt-2 font-display text-[22px] uppercase leading-none">{feature.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{feature.text}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      <section className="mt-8">
+      <section className="mt-10">
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="card-surface p-5">
             <h2 className="font-display text-[24px] uppercase leading-none">Sources non officielles, assumées</h2>

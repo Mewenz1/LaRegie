@@ -13,16 +13,25 @@ type SearchResult = {
 };
 
 /** Bouton « Modifier » : pseudo, e-mail et mot de passe dans une fenêtre. */
-export function ProfileEditor({ initialName, initialEmail }: { initialName: string; initialEmail: string }) {
+export function ProfileEditor({
+  initialName,
+  initialEmail,
+  autoOpen = false,
+  closeHref,
+}: {
+  initialName: string;
+  initialEmail: string;
+  autoOpen?: boolean;
+  closeHref?: string;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ok, setOk] = useState(false);
 
   useEffect(() => {
     setName(initialName);
@@ -30,11 +39,15 @@ export function ProfileEditor({ initialName, initialEmail }: { initialName: stri
   useEffect(() => {
     setEmail(initialEmail);
   }, [initialEmail]);
+  useEffect(() => {
+    if (autoOpen) setOpen(true);
+  }, [autoOpen]);
 
   function close() {
     if (busy) return;
     setOpen(false);
     setError(null);
+    if (closeHref) router.replace(closeHref);
   }
 
   useEffect(() => {
@@ -43,17 +56,17 @@ export function ProfileEditor({ initialName, initialEmail }: { initialName: stri
       if (e.key === "Escape" && !busy) {
         setOpen(false);
         setError(null);
+        if (closeHref) router.replace(closeHref);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, busy]);
+  }, [open, busy, closeHref, router]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    setOk(false);
     try {
       const res = await fetch("/api/profile", {
         method: "POST",
@@ -71,7 +84,7 @@ export function ProfileEditor({ initialName, initialEmail }: { initialName: stri
       setCurrentPassword("");
       setNewPassword("");
       setOpen(false);
-      setOk(true);
+      if (closeHref) router.replace(closeHref);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Modification impossible.");
@@ -81,22 +94,7 @@ export function ProfileEditor({ initialName, initialEmail }: { initialName: stri
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-          setOk(false);
-        }}
-        className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-      >
-        Modifier
-      </button>
-      {ok && (
-        <span className="text-[11px] text-accent" role="status">
-          Profil mis à jour.
-        </span>
-      )}
+    <>
       {open && (
         <div
           className="fixed inset-0 z-[70] grid place-items-center p-4"
@@ -214,7 +212,7 @@ export function ProfileEditor({ initialName, initialEmail }: { initialName: stri
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

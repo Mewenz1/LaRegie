@@ -57,7 +57,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
           : profile.source === "letterboxd-csv"
             ? "Import Letterboxd"
             : profile.source === "notes"
-              ? "Mes notes"
+              ? "Profil"
               : "Démo";
   // Un import n'a pas de compte : on montre la date du fichier, pas son identifiant.
   const isImport =
@@ -74,48 +74,28 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
       ? "Tes notes sur le site"
       : `@${profile.username} · ${sourceLabel}`;
   const title = profileDisplayName({ ...profile, kind });
-  // Import : la source donne une lettre lisible (« L », « T ») au lieu du « I » de « Import ».
-  const initial = isImport
-    ? (profile.source === "letterboxd-csv" ? "L" : "T")
-    : (profile.displayName ?? profile.username).slice(0, 1).toUpperCase();
 
   return (
     <aside className="space-y-4" aria-label="Profil de goûts">
-      <div className="card-surface p-5">
-        <div className="flex items-center gap-4">
-          {profile.avatarUrl ? (
+      <div className="card-surface relative overflow-hidden p-5">
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-accent via-accent-2 to-transparent"
+        />
+        <div className="flex items-start gap-3">
+          {profile.avatarUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={profile.avatarUrl}
               alt={`Avatar de ${profile.displayName ?? profile.username}`}
-              width={52}
-              height={52}
-              className="h-13 w-13 shrink-0 rounded-full object-cover ring-1 ring-line"
+              width={44}
+              height={44}
+              className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-line"
             />
-          ) : isNotes ? (
-            <span
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-accent via-accent-2 to-accent p-[1.5px] shadow-[0_0_24px_rgba(76,125,255,0.25)]"
-              aria-hidden="true"
-            >
-              <span className="grid h-full w-full place-items-center rounded-[14px] bg-night">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="url(#notes-star)" strokeWidth="1.8" strokeLinejoin="round">
-                  <defs>
-                    <linearGradient id="notes-star" x1="4" y1="4" x2="20" y2="20">
-                      <stop stopColor="var(--color-accent)" />
-                      <stop offset="1" stopColor="var(--color-accent-2)" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z" />
-                </svg>
-              </span>
-            </span>
-          ) : (
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-line bg-raised font-display text-xl text-accent">
-              {initial}
-            </span>
           )}
           <div className="min-w-0">
-            <p className="truncate font-display text-xl uppercase leading-tight">{title}</p>
+            <p className={`label ${isNotes ? "text-accent" : "text-faint"}`}>{sourceLabel}</p>
+            <p className="mt-1 truncate font-display text-xl uppercase leading-tight">{title}</p>
             <p className="mt-0.5 truncate text-xs text-faint">{subtitle}</p>
           </div>
         </div>

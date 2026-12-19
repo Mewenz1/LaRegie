@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 function LogoMark({ className }: { className?: string }) {
   return (
@@ -29,16 +29,20 @@ function LogoMark({ className }: { className?: string }) {
 
 export function SiteHeader() {
   const pathname = usePathname() ?? "";
-  const [accountLabel, setAccountLabel] = useState("Créer un compte");
+  const router = useRouter();
+  const [isAccount, setIsAccount] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  // Bouton de compte : « Créer un compte » pour un invité, « Mon profil » une fois connecté.
+  // Bouton de compte : « Créer un compte » pour un invité, menu « Mon profil » une fois connecté.
   useEffect(() => {
     let alive = true;
     fetch("/api/account/status")
       .then((res) => (res.ok ? res.json() : null))
       .then((json: { viewer?: { kind?: string } | null } | null) => {
         if (!alive) return;
-        setAccountLabel(json?.viewer?.kind === "account" ? "Mon profil" : "Créer un compte");
+        setIsAccount(json?.viewer?.kind === "account");
       })
       .catch(() => undefined);
     return () => {
@@ -46,8 +50,55 @@ export function SiteHeader() {
     };
   }, [pathname]);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  // Barre transparente en haut de page, fond de verre seulement quand on défile.
+  useEffect(() => {
+    function onScroll() {
+      setScrolled(window.scrollY > 8);
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onDown(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  function goEdit() {
+    const query = pathname === "/profil" && typeof window !== "undefined" ? window.location.search : "";
+    const suffix = query ? `${query}&modifier=1` : "?modifier=1";
+    setMenuOpen(false);
+    router.push(`/profil${suffix}`);
+  }
+
+  async function logout() {
+    setMenuOpen(false);
+    await fetch("/api/account/logout", { method: "POST" }).catch(() => undefined);
+    setIsAccount(false);
+    router.push("/");
+    router.refresh();
+  }
+
   return (
-    <header className="nav-glass sticky top-0 z-40">
+    <header
+      className={`sticky top-0 z-40 transition-colors duration-300 ${scrolled ? "nav-glass" : "bg-transparent"}`}
+    >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
         <Link href="/" className="flex items-center gap-2.5" aria-label="La Régie, accueil">
           <LogoMark className="h-6 w-6 shrink-0 sm:h-7 sm:w-7" />
@@ -58,12 +109,68 @@ export function SiteHeader() {
             films &amp; séries
           </span>
         </Link>
-        <Link
-          href="/compte"
-          className="rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg"
-        >
-          {accountLabel}
-        </Link>
+        {isAccount ? (
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+            >
+              Mon profil
+              <svg
+                viewBox="0 0 24 24"
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-panel border border-line bg-panel-solid p-1.5 shadow-2xl"
+              >
+                <Link
+                  href="/profil"
+                  role="menuitem"
+                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                >
+                  Mon profil
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={goEdit}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                >
+                  Modifier mon profil
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void logout()}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-accent-2 transition-colors duration-200 hover:bg-raised"
+                >
+                  Se déconnecter
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <Link
+            href="/compte"
+            className="rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg"
+          >
+            Créer un compte
+          </Link>
+        )}
       </div>
     </header>
   );

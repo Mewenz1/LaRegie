@@ -38,7 +38,7 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         <section aria-labelledby="importer-titre" className="min-w-0">
           <h2 id="importer-titre" className="mb-3 font-display text-[26px] uppercase leading-none">
-            Avec un import
+            Importer un export
           </h2>
           <SearchForm
             only={kind}
@@ -50,12 +50,12 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
         <section aria-labelledby="sans-import-titre" className="card-surface flex flex-col p-5 sm:p-6">
           <p className="label text-accent">Sans import</p>
           <h2 id="sans-import-titre" className="mt-2 font-display text-[26px] uppercase leading-none">
-            Noter ou choisir des genres
+            Partir avec les recommandations
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-muted">
             {isFilm
-              ? "Pas d'export Letterboxd ? Note les films que tu as vus avec des étoiles, ou règle chaque genre de films sur 10. Les recommandations se calculent comme avec un import."
-              : "Pas d'export Trakt ou TV Time ? Note les séries que tu as vues avec des étoiles, ou règle chaque genre de séries sur 10. Les recommandations se calculent comme avec un import."}
+              ? "Pas d'export Letterboxd ? Note les films que tu as vus avec des étoiles, ou règle chaque genre de films sur 10 : tes recommandations de films se calculent comme avec un import."
+              : "Pas d'export Trakt ou TV Time ? Note les séries que tu as vues avec des étoiles, ou règle chaque genre de séries sur 10 : tes recommandations de séries se calculent comme avec un import."}
           </p>
           <div className="mt-5 flex flex-col gap-2">
             <Link
@@ -76,6 +76,14 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
             >
               Voir mes titres exclus
             </Link>
+            {hasProfile && (
+              <Link
+                href={base}
+                className="mt-1 text-center text-xs text-accent underline underline-offset-2 hover:text-accent/80"
+              >
+                Voir mes recommandations →
+              </Link>
+            )}
           </div>
         </section>
       </div>

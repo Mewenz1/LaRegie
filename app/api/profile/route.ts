@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       kind?: unknown;
       items?: unknown;
       url?: unknown;
+      height?: unknown;
     };
 
     if (body.action === "displayName") {
@@ -97,6 +98,15 @@ export async function POST(request: Request) {
         data: kind === "film" ? { filmFavourites: JSON.stringify(items) } : { tvFavourites: JSON.stringify(items) },
       });
       return NextResponse.json({ ok: true, items });
+    }
+
+    if (body.action === "backdropHeight") {
+      const height = Math.round(Number(body.height));
+      if (!Number.isFinite(height) || height < 240 || height > 900) {
+        return NextResponse.json({ error: "Hauteur d'image invalide." }, { status: 400 });
+      }
+      await db.account.update({ where: { id: accountId }, data: { backdropHeight: height } });
+      return NextResponse.json({ ok: true, height });
     }
 
     if (body.action === "backdrop") {
