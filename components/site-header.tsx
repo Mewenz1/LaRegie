@@ -29,13 +29,9 @@ function LogoMark({ className }: { className?: string }) {
 
 export function SiteHeader() {
   const pathname = usePathname() ?? "";
-  const isSeries = pathname.startsWith("/series");
-  const isFilms = pathname.startsWith("/films");
-  const isWatched = pathname.startsWith("/vus");
-  const isExcluded = pathname.startsWith("/exclues");
   const [accountLabel, setAccountLabel] = useState("Créer un compte");
 
-  // Bouton de compte : « Créer un compte » pour un invité, « Mon compte » une fois connecté.
+  // Bouton de compte : « Créer un compte » pour un invité, « Mon profil » une fois connecté.
   useEffect(() => {
     let alive = true;
     fetch("/api/account/status")
@@ -50,11 +46,6 @@ export function SiteHeader() {
     };
   }, [pathname]);
 
-  const tab = (active: boolean) =>
-    `relative inline-flex h-16 items-center px-3 text-sm transition-colors duration-200 sm:px-4 ${
-      active ? "text-fg" : "text-muted hover:text-fg"
-    }`;
-
   return (
     <header className="nav-glass sticky top-0 z-40">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
@@ -67,38 +58,12 @@ export function SiteHeader() {
             films &amp; séries
           </span>
         </Link>
-        <nav aria-label="Navigation principale" className="flex items-center gap-1">
-          <Link href="/films" className={tab(isFilms)} aria-current={isFilms ? "page" : undefined}>
-            Films
-            {isFilms && <span aria-hidden="true" className="tab-underline" />}
-          </Link>
-          <Link href="/vus" className={tab(isWatched)} aria-current={isWatched ? "page" : undefined}>
-            Vus
-            {isWatched && <span aria-hidden="true" className="tab-underline" />}
-          </Link>
-          <Link href="/series" className={tab(isSeries)} aria-current={isSeries ? "page" : undefined}>
-            Séries
-            {isSeries && <span aria-hidden="true" className="tab-underline" />}
-          </Link>
-          <span className="hidden sm:inline-flex">
-            <Link href="/exclues" className={tab(isExcluded)} aria-current={isExcluded ? "page" : undefined}>
-              Exclus
-              {isExcluded && <span aria-hidden="true" className="tab-underline" />}
-            </Link>
-          </span>
-          <Link
-            href="/compte"
-            className="ml-2 hidden rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg sm:inline-flex"
-          >
-            {accountLabel}
-          </Link>
-          <Link
-            href="/#analyser"
-            className="ml-2 hidden rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg sm:inline-flex"
-          >
-            Analyser
-          </Link>
-        </nav>
+        <Link
+          href="/compte"
+          className="rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg"
+        >
+          {accountLabel}
+        </Link>
       </div>
     </header>
   );

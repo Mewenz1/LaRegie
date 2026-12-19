@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/account-form";
 import { Poster } from "@/components/poster";
+import { SpaceNav } from "@/components/space-nav";
 import { getViewer } from "@/lib/owner";
 import { getPrefs } from "@/lib/prefs";
 import { formatRating } from "@/lib/recommend";
@@ -12,7 +13,9 @@ import type { MediaKind, ProfileView } from "@/lib/types";
 export const metadata: Metadata = { title: "Mon profil" };
 export const dynamic = "force-dynamic";
 
-const FAVOURITE_LIMIT = 12;
+const FAVOURITE_LIMIT = 3;
+
+type SP = Record<string, string | string[] | undefined>;
 
 function FavouritesSection({
   kind,
@@ -36,10 +39,10 @@ function FavouritesSection({
   const ratedLabel = `${rated.length} ${noun}${rated.length > 1 ? "s" : ""} noté${rated.length > 1 ? "s" : kind === "film" ? "" : "e"}`;
 
   return (
-    <section aria-labelledby={`pref-${kind}`} className="mt-12">
+    <section aria-labelledby={`pref-${kind}`} className="mt-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="label text-accent">{kind === "film" ? "Films" : "Séries"}</p>
+          <p className="label text-accent">{kind === "film" ? "Espace films" : "Espace séries"}</p>
           <h2
             id={`pref-${kind}`}
             className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
@@ -52,8 +55,12 @@ function FavouritesSection({
                 ? favourites.length === 1
                   ? `Ta meilleure note parmi ${ratedLabel}.`
                   : `Tes ${favourites.length} meilleures notes parmi ${ratedLabel}.`
-                : `Aucun ${noun} noté pour l'instant dans ce profil (${totalEntries} titre${totalEntries > 1 ? "s" : ""}).`
-              : `Aucun ${noun} importé ou noté pour l'instant.`}
+                : kind === "film"
+                  ? `Aucun film noté pour l'instant dans ce profil (${totalEntries} titre${totalEntries > 1 ? "s" : ""}).`
+                  : `Aucune série notée pour l'instant dans ce profil (${totalEntries} titre${totalEntries > 1 ? "s" : ""}).`
+              : kind === "film"
+                ? "Aucun film importé ou noté pour l'instant."
+                : "Aucune série importée ou notée pour l'instant."}
           </p>
         </div>
         <Link
@@ -80,23 +87,25 @@ function FavouritesSection({
             href={startHref}
             className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
           >
-            Noter un {noun}
+            {kind === "film" ? "Noter un film" : "Noter une série"}
           </Link>
         </div>
       ) : favourites.length === 0 ? (
         <div className="card-surface mt-4 flex flex-wrap items-center gap-3 p-5">
           <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted">
-            Donne des étoiles à un {noun} pour le retrouver dans tes préférés.
+            {kind === "film"
+              ? "Donne des étoiles à un film pour le retrouver dans tes préférés."
+              : "Donne des étoiles à une série pour la retrouver dans tes préférés."}
           </p>
           <Link
             href={startHref}
             className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
           >
-            Noter un {noun}
+            {kind === "film" ? "Noter un film" : "Noter une série"}
           </Link>
         </div>
       ) : (
-        <ul className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <ul className="mt-5 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-3">
           {favourites.map((entry) => {
             const note =
               entry.rating != null
@@ -151,57 +160,40 @@ function FavouritesSection({
   );
 }
 
-export default async function ProfilPage() {
+export default async function ProfilPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const rawType = Array.isArray(sp.type) ? sp.type[0] : sp.type;
+  const kind: MediaKind = rawType === "tv" || rawType === "series" ? "tv" : "film";
+
   const viewer = await getViewer();
   if (!viewer || viewer.kind !== "account") redirect("/compte");
 
   const prefs = await getPrefs(viewer.ownerId);
-  const [filmProfile, tvProfile] = await Promise.all([
-    loadProfile("film", prefs),
-    loadProfile("tv", prefs),
-  ]);
+  const profile = await loadProfile(kind, prefs);
+  const isFilm = kind === "film";
+  const other = isFilm ? "séries" : "films";
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-10 pt-12">
-      <p className="label text-accent">Mon profil</p>
-      <h1 className="mt-3 font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-        {viewer.displayName?.trim() || "Tes préférés."}
-      </h1>
-      <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        Connecté avec <span className="text-fg">{viewer.email}</span>. Retrouve ici tes films et séries préférés,
-        importés ou notés sur le site.
-      </p>
-
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <Link
-          href="/#analyser"
-          className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
-        >
-          Importer un export
-        </Link>
-        <Link
-          href="/notes"
-          className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-        >
-          Mes notes
-        </Link>
-        <Link
-          href="/exclues"
-          className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-        >
-          Titres exclus
-        </Link>
-        <Link
-          href="/sans-compte"
-          className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-        >
-          Par genre
-        </Link>
+    <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
+      <div className="mb-6">
+        <SpaceNav kind={kind} />
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="label text-accent">Mon profil · {isFilm ? "Espace films" : "Espace séries"}</p>
+          <h1 className="mt-3 font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+            {viewer.displayName?.trim() || "Tes préférés."}
+          </h1>
+          <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
+            Connecté avec <span className="text-fg">{viewer.email}</span>. Voici tes 3{" "}
+            {isFilm ? "films" : "séries"} préférés. Utilise le sélecteur en bas de l&apos;écran pour passer aux{" "}
+            {other}.
+          </p>
+        </div>
         <LogoutButton />
       </div>
 
-      <FavouritesSection kind="film" profile={filmProfile} title="Films préférés" />
-      <FavouritesSection kind="tv" profile={tvProfile} title="Séries préférées" />
+      <FavouritesSection kind={kind} profile={profile} title={isFilm ? "Films préférés" : "Séries préférées"} />
     </main>
   );
 }

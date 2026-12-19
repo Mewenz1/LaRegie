@@ -65,12 +65,6 @@ export default async function HomePage() {
             >
               Choisir films ou séries
             </Link>
-            <Link
-              href="/notes"
-              className="rounded-full border border-line px-5 py-2.5 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-            >
-              Noter ce que j&apos;ai vu
-            </Link>
             {viewer?.kind === "account" && (
               <Link
                 href="/profil"
@@ -78,26 +72,6 @@ export default async function HomePage() {
               >
                 Mon profil
               </Link>
-            )}
-            {(hasFilm || hasTv) && (
-              <span className="flex flex-wrap items-center gap-4 sm:ml-2">
-                {hasFilm && (
-                  <Link
-                    href="/films"
-                    className="text-sm text-fg underline decoration-accent/60 underline-offset-4 transition-colors duration-200 hover:text-accent"
-                  >
-                    Reprendre mes films
-                  </Link>
-                )}
-                {hasTv && (
-                  <Link
-                    href="/series"
-                    className="text-sm text-fg underline decoration-accent/60 underline-offset-4 transition-colors duration-200 hover:text-accent"
-                  >
-                    Reprendre mes séries
-                  </Link>
-                )}
-              </span>
             )}
           </div>
         </div>
@@ -169,11 +143,11 @@ export default async function HomePage() {
               id="commencer-titre"
               className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
             >
-              Trois façons de partir.
+              Importer, par espace.
             </h2>
           </div>
           <p className="max-w-sm text-xs leading-relaxed text-faint">
-            Importe un export, note ce que tu as vu, ou choisis des genres : tout se règle sans inscription.
+            Letterboxd pour les films, Trakt ou TV Time pour les séries. Aucun compte n&apos;est obligatoire.
           </p>
         </div>
         <SearchForm hasFilm={hasFilm} hasTv={hasTv} />

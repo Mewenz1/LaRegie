@@ -140,11 +140,11 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
     letterboxdImportStatus.state === "loading";
 
   return (
-    <div id="analyser" className="grid scroll-mt-20 gap-5 lg:grid-cols-3">
-      {/* 1. Films : import Letterboxd */}
+    <div id="analyser" className="grid scroll-mt-20 gap-5 lg:grid-cols-2">
+      {/* Espace films : import Letterboxd */}
       <div className="card-surface flex flex-col p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
-          <p className="label text-accent">01 · Films</p>
+          <p className="label text-accent">Espace films</p>
           {hasFilm && <span className="label text-faint">Profil enregistré</span>}
         </div>
         <h3 className="mt-2 font-display text-[26px] uppercase leading-none">Importer Letterboxd</h3>
@@ -177,29 +177,18 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
           </button>
           <ImportStatus status={letterboxdImportStatus} seconds={importSeconds} href="/films" link="Voir mes films" />
         </form>
-
-        <div className="mt-auto pt-5">
-          <div className="border-t border-line-soft pt-4">
-            <p className="text-[11px] text-faint">Sans export sous la main :</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Link href="/notes?type=film" className="chip px-3 py-1.5 text-xs">
-                Noter des films
-              </Link>
-              <Link href="/sans-compte?type=film" className="chip px-3 py-1.5 text-xs">
-                Films par genre
-              </Link>
-            </div>
-          </div>
-        </div>
+        <p className="mt-4 text-[11px] leading-relaxed text-faint">
+          Pas d&apos;export ? Utilise l&apos;espace films ci-dessus : note des films, choisis des genres ou exclus-en.
+        </p>
       </div>
 
-      {/* 2. Séries : import Trakt ou ancien export TV Time */}
+      {/* Espace séries : import Trakt ou ancien export TV Time */}
       <div className="card-surface flex flex-col p-5 sm:p-6">
         <div className="flex items-center justify-between gap-2">
-          <p className="label text-accent">02 · Séries</p>
+          <p className="label text-accent-2">Espace séries</p>
           {hasTv && <span className="label text-faint">Profil enregistré</span>}
         </div>
-        <h3 className="mt-2 font-display text-[26px] uppercase leading-none">Importer Trakt</h3>
+        <h3 className="mt-2 font-display text-[26px] uppercase leading-none">Importer Trakt ou TV Time</h3>
         <p className="mt-2 text-xs leading-relaxed text-muted">
           Dans Trakt : <strong className="text-fg">Settings → Data → Raw Export → Export now</strong>. Trakt envoie un
           lien par e-mail vers un fichier ZIP à télécharger (sans le décompresser).
@@ -259,59 +248,9 @@ export function SearchForm({ hasFilm, hasTv }: { hasFilm: boolean; hasTv: boolea
           </button>
           <ImportStatus status={importStatus} seconds={importSeconds} href="/series" link="Voir mes séries" />
         </form>
-
-        <div className="mt-auto pt-5">
-          <div className="border-t border-line-soft pt-4">
-            <p className="text-[11px] text-faint">Sans export sous la main :</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Link href="/notes?type=tv" className="chip px-3 py-1.5 text-xs">
-                Noter des séries
-              </Link>
-              <Link href="/sans-compte?type=tv" className="chip px-3 py-1.5 text-xs">
-                Séries par genre
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Sans compte : étoiles et genres sur 10 */}
-      <div className="card-surface flex flex-col p-5 sm:p-6">
-        <p className="label text-accent">03 · Sans compte</p>
-        <h3 className="mt-2 font-display text-[26px] uppercase leading-none">Noter ou choisir des genres</h3>
-        <p className="mt-2 text-xs leading-relaxed text-muted">
-          Note les films et séries que tu as vus avec des étoiles : ils quittent les propositions. Ou règle chaque
-          genre sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). Une croix sur une carte exclut un titre ;
-          retrouve-le dans « Exclus » pour le noter ou l&apos;enlever. « Actualiser les préférences » recalcule ensuite le
-          classement.
+        <p className="mt-4 text-[11px] leading-relaxed text-faint">
+          Pas d&apos;export ? Utilise l&apos;espace séries ci-dessus : note des séries, choisis des genres ou exclus-en.
         </p>
-        <div className="mt-4 flex flex-col gap-2">
-          <Link
-            href="/notes"
-            className="w-full rounded-full bg-accent px-4 py-2.5 text-center text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
-          >
-            Noter ce que j&apos;ai vu
-          </Link>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/sans-compte?type=film" className="chip px-3 py-1.5 text-xs">
-              Films par genre
-            </Link>
-            <Link href="/sans-compte?type=tv" className="chip px-3 py-1.5 text-xs">
-              Séries par genre
-            </Link>
-          </div>
-        </div>
-        <div className="mt-auto pt-5">
-          <div className="border-t border-line-soft pt-4">
-            <p className="text-[11px] leading-relaxed text-faint">
-              Compte éphémère : tes notes restent dans ce navigateur (30 jours).{" "}
-              <Link href="/compte" className="underline underline-offset-2 transition-colors duration-200 hover:text-accent">
-                Créer un compte pour les garder
-              </Link>
-              .
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   );

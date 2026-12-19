@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "regie:guest-notice-dismissed";
+const DOCK_PAGES = ["/films", "/series", "/vus", "/notes", "/sans-compte", "/exclues", "/profil"];
 
 /** Rappel en bas à droite pour les visiteurs sans compte. */
 export function GuestNotice() {
@@ -29,6 +30,7 @@ export function GuestNotice() {
   }, [pathname]);
 
   if (!show || pathname.startsWith("/compte")) return null;
+  const withDock = DOCK_PAGES.some((p) => pathname.startsWith(p));
 
   function dismiss() {
     window.sessionStorage.setItem(STORAGE_KEY, "1");
@@ -37,7 +39,7 @@ export function GuestNotice() {
 
   return (
     <aside
-      className="fixed bottom-4 right-4 z-30 w-[min(20rem,calc(100vw-2rem))]"
+      className={`fixed right-4 z-30 w-[min(20rem,calc(100vw-2rem))] ${withDock ? "bottom-20" : "bottom-4"}`}
       aria-label="Compte et sauvegarde"
     >
       <div className="card-surface relative border-accent/40 p-4 pr-9 text-xs leading-relaxed text-muted">

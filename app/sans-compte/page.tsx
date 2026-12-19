@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { GenreNotesForm } from "@/components/genre-notes-form";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
+import { SpaceNav } from "@/components/space-nav";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
 import { GENRES_COOKIE, parseSavedGenreNotes } from "@/lib/genre-prefs";
@@ -83,7 +84,10 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   const result = { ...rawResult, items: withoutExcluded(rawResult.items, excludedIds) };
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-10 pt-12">
+    <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
+      <div className="mb-6">
+        <SpaceNav kind={kind} active="genres" />
+      </div>
       <p className="label text-accent">Sans compte</p>
       <h1 className="mt-3 max-w-2xl font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Choisis tes genres.
@@ -93,19 +97,6 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
         ensuite des titres bien notés, avec leur disponibilité en France. Tu peux aussi noter les titres proposés
         avec des étoiles : ils sortent de la liste, et « Actualiser les préférences » recalcule le classement.
       </p>
-
-      <nav className="mt-8 flex flex-wrap gap-2" aria-label="Films ou séries">
-        {(["film", "tv"] as const).map((k) => (
-          <Link
-            key={k}
-            href={`/sans-compte?type=${k}`}
-            aria-current={kind === k ? "page" : undefined}
-            className={`${kind === k ? "chip chip-active" : "chip"} px-4 py-2 text-sm`}
-          >
-            {k === "film" ? "Films" : "Séries"}
-          </Link>
-        ))}
-      </nav>
 
       {options.length === 0 ? (
         <div className="card-surface mt-6 p-6">

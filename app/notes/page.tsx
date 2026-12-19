@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NotesBoard, type RatedItem } from "@/components/notes-board";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
+import { SpaceNav } from "@/components/space-nav";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
 import { findNotesProfile } from "@/lib/analyze";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
@@ -65,10 +66,11 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   }
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
   const weights = weightsDescription(kind, withDirector, withSeriesGraph);
-  const isAccount = viewer?.kind === "account";
-
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-10 pt-12">
+    <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
+      <div className="mb-6">
+        <SpaceNav kind={kind} active="notes" />
+      </div>
       <p className="label text-accent">Sans compte · éphémère</p>
       <h1 className="mt-3 max-w-2xl font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Note ce que tu as vu.
@@ -77,46 +79,6 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
         Donne de 1 à 5 étoiles aux films ou aux séries que tu as vus. Quand tu as fini, clique sur « Actualiser les
         préférences » : les propositions se recalculent comme pour un import, avec les mêmes pourcentages.
       </p>
-
-      <nav className="mt-8 flex flex-wrap gap-2" aria-label="Films ou séries">
-        {(["film", "tv"] as const).map((k) => (
-          <Link
-            key={k}
-            href={`/notes?type=${k}`}
-            aria-current={kind === k ? "page" : undefined}
-            className={`${kind === k ? "chip chip-active" : "chip"} px-4 py-2 text-sm`}
-          >
-            {k === "film" ? "Films" : "Séries"}
-          </Link>
-        ))}
-      </nav>
-
-      {isAccount ? (
-        <div className="card-surface mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="text-xs leading-relaxed text-muted">
-            Connecté avec <span className="text-fg">{viewer?.email}</span>. Tes notes sont gardées sur ton compte.
-          </p>
-          <Link
-            href="/profil"
-            className="rounded-full border border-line px-4 py-2 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
-          >
-            Mon profil
-          </Link>
-        </div>
-      ) : (
-        <div className="card-surface mt-6 flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="max-w-xl text-xs leading-relaxed text-muted">
-            <span className="font-semibold text-fg">Tes notes sont éphémères :</span> elles restent dans ce
-            navigateur (30 jours). Crée un compte pour les garder.
-          </p>
-          <Link
-            href="/compte"
-            className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
-          >
-            Créer un compte
-          </Link>
-        </div>
-      )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <NotesBoard kind={kind} rated={rated} />

@@ -5,6 +5,7 @@ import "./globals.css";
 import { GuestNotice } from "@/components/guest-notice";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SpaceSwitcher } from "@/components/space-switcher";
 import { SpaceTheme } from "@/components/space-theme";
 
 const inter = Inter({
@@ -45,6 +46,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteHeader />
         <div id="contenu">{children}</div>
         <SiteFooter />
+        <Suspense fallback={null}>
+          <SpaceSwitcher />
+        </Suspense>
         <GuestNotice />
       </body>
     </html>

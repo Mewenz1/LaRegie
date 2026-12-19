@@ -19,7 +19,8 @@ export function SpaceTheme() {
       pathname.startsWith("/vus") ||
       pathname.startsWith("/notes") ||
       pathname.startsWith("/exclues") ||
-      pathname.startsWith("/sans-compte")
+      pathname.startsWith("/sans-compte") ||
+      pathname.startsWith("/profil")
     ) {
       space = type === "tv" || type === "series" ? "tv" : "film";
     }
