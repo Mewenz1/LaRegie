@@ -279,7 +279,7 @@ function DetailPanel({
           {rateable && (
             <div className="flex items-center justify-between gap-3 rounded-card border border-line px-4 py-3">
               <span className="text-xs leading-relaxed text-muted">
-                Ta note (le titre quitte ensuite les propositions)
+                Ta note (le titre passe dans « Vus » et quitte les propositions)
               </span>
               <StarPicker value={stars} disabled={busy} onSelect={onRate} />
             </div>

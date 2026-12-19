@@ -229,7 +229,7 @@ export async function ResultsPage({
             </nav>
           </div>
 
-          <SuggestionExplorer items={sorted} />
+          <SuggestionExplorer items={sorted} rateable />
             </>
           )}
         </div>

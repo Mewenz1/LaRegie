@@ -980,6 +980,42 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
   await syncNotesProfile(profileId, true);
   // Un titre noté n'a plus besoin d'être exclu : il sort déjà des propositions.
   await db.excludedTitle.deleteMany({ where: { ownerId, kind, tmdbId } }).catch(() => undefined);
+
+  // Un titre noté est aussi marqué comme vu dans le profil actif (import),
+  // pour apparaître dans « Vus » et sortir des listes.
+  const prefs = await getPrefs(ownerId);
+  const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  if (activeId && activeId !== profileId) {
+    const active = await db.profile.findUnique({
+      where: { id: activeId },
+      select: { id: true, source: true, watchedKeys: true },
+    });
+    if (active && active.source !== NOTES_SOURCE && active.source !== "demo") {
+      const existingEntry = await db.entry.findUnique({
+        where: { profileId_tmdbId: { profileId: active.id, tmdbId } },
+        select: { id: true },
+      });
+      await db.entry.upsert({
+        where: { profileId_tmdbId: { profileId: active.id, tmdbId } },
+        create: { profileId: active.id, tmdbId, ...data },
+        update: data,
+      });
+      const keys = parseWatchedKeys(active.watchedKeys);
+      if (!keys.some((k) => k.tmdbId === tmdbId)) {
+        keys.push({ tmdbId, title: detail.title, year: detail.year });
+      }
+      await db.profile.update({
+        where: { id: active.id },
+        data: {
+          watchedKeys: JSON.stringify(keys),
+          prefsDirty: true,
+          ...(existingEntry ? {} : { totalCount: { increment: 1 } }),
+        },
+      });
+      await db.suggestion.deleteMany({ where: { profileId: active.id, tmdbId } }).catch(() => undefined);
+    }
+  }
+
   const activateNotes = await shouldActivateNotes(ownerId, kind, profileId);
   if (activateNotes) await activate(kind, profileId, ownerId);
   return { profileId, needsRefresh: true };
