@@ -75,26 +75,35 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
             <ul className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-5">
               {recoList.map((item) => (
                 <li key={item.tmdbId} className="min-w-0">
-                  <div className="aspect-[2/3] overflow-hidden rounded-card border border-line bg-raised">
-                    {item.poster ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.poster}
-                        alt={item.title}
-                        title={item.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span className="grid h-full w-full place-items-center p-2 text-center font-display text-xs uppercase leading-tight text-faint">
-                        {item.title}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1.5 truncate text-xs font-semibold text-fg" title={item.title}>
-                    {item.title}
-                  </p>
-                  {item.year && <p className="text-[11px] text-faint">{item.year}</p>}
+                  <Link
+                    href={isFilm ? `/films/${item.tmdbId}` : `/series/${item.tmdbId}`}
+                    className="group block"
+                    aria-label={`Voir la fiche de ${item.title}`}
+                  >
+                    <div className="aspect-[2/3] overflow-hidden rounded-card border border-line bg-raised transition-colors duration-200 group-hover:border-accent">
+                      {item.poster ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.poster}
+                          alt={item.title}
+                          title={item.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                        />
+                      ) : (
+                        <span className="grid h-full w-full place-items-center p-2 text-center font-display text-xs uppercase leading-tight text-faint">
+                          {item.title}
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className="mt-1.5 truncate text-xs font-semibold text-fg transition-colors duration-200 group-hover:text-accent"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </p>
+                    {item.year && <p className="text-[11px] text-faint">{item.year}</p>}
+                  </Link>
                 </li>
               ))}
             </ul>

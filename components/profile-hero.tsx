@@ -64,7 +64,7 @@ export function ProfileHero({
               {favourites.map((item) => (
                 <li
                   key={item.tmdbId}
-                  className="aspect-[2/3] w-16 overflow-hidden rounded-card border border-wall bg-raised shadow-lg sm:w-20"
+                  className="aspect-[2/3] w-16 overflow-hidden rounded-card border border-wall bg-raised shadow-lg sm:w-24 lg:w-28"
                 >
                   <MiniPoster item={item} />
                 </li>

@@ -25,17 +25,21 @@ async function getEntry(kind: MediaKind, id: string): Promise<EntryLookup> {
 }
 
 export async function titleMetadata(kind: MediaKind, id: string): Promise<Metadata> {
-  const { entry } = await getEntry(kind, id);
-  return {
-    title: entry ? `${entry.title}${entry.year ? ` (${entry.year})` : ""}` : kind === "film" ? "Fiche film" : "Fiche série",
-  };
+  const { entry, tmdbId } = await getEntry(kind, id);
+  if (entry) {
+    return { title: `${entry.title}${entry.year ? ` (${entry.year})` : ""}` };
+  }
+  if (hasTmdbKey() && Number.isInteger(tmdbId) && tmdbId > 0) {
+    const detail = await getTitle(kind, tmdbId).catch(() => null);
+    if (detail) return { title: `${detail.title}${detail.year ? ` (${detail.year})` : ""}` };
+  }
+  return { title: kind === "film" ? "Fiche film" : "Fiche série" };
 }
 
 /** Fiche d'un film ou d'une série déjà vue, avec analyse et images TMDB. */
 export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string }) {
   const { profile, entry, tmdbId } = await getEntry(kind, id);
-  if (!profile) return <NoProfile kind={kind} />;
-  if (!entry) notFound();
+  if (!Number.isInteger(tmdbId) || tmdbId <= 0) notFound();
 
   const isFilm = kind === "film";
 
@@ -49,7 +53,35 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
     ]);
   }
 
-  const analysis = analyzeTitle(entry, profile.entries, detail, kind);
+  // Un titre pas encore vu (liste de recommandations du profil) reste consultable via TMDB.
+  const view: EnrichedTitle | null =
+    entry ??
+    (detail
+      ? {
+          tmdbId,
+          title: detail.title,
+          year: detail.year,
+          rating: null,
+          poster: detail.poster,
+          genres: detail.genres,
+          countryCode: detail.countryCode,
+          countryName: detail.countryName,
+          director: detail.director,
+        }
+      : null);
+  if (!view) {
+    if (profile) notFound();
+    return <NoProfile kind={kind} />;
+  }
+
+  const profileEntries = profile?.entries ?? [];
+  const analysis = analyzeTitle(view, profileEntries, detail, kind);
+  const headerLabel =
+    entry && profile
+      ? `${isFilm ? "Film vu" : "Série vue"} · ${profileDisplayName({ ...profile, kind })}`
+      : isFilm
+        ? "Fiche film"
+        : "Fiche série";
   const overview = detail?.overview ?? null;
   const hero = images.backdrops[0]?.replace("/w780", "/w1280") ?? null;
   const tmdbUrl = isFilm ? `https://www.themoviedb.org/movie/${tmdbId}` : `https://www.themoviedb.org/tv/${tmdbId}`;
@@ -75,26 +107,24 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
         />
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:items-end sm:p-7">
           <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-card border border-line sm:w-36">
-            <Poster title={entry.title} poster={entry.poster} kindLabel={isFilm ? "Film" : "Série"} year={entry.year} />
+            <Poster title={view.title} poster={view.poster} kindLabel={isFilm ? "Film" : "Série"} year={view.year} />
           </div>
           <div className="min-w-0">
-            <p className="label text-accent">
-              {isFilm ? "Film vu" : "Série vue"} · {profileDisplayName({ ...profile, kind })}
-            </p>
+            <p className="label text-accent">{headerLabel}</p>
             <h1 className="mt-2 font-display text-[clamp(2.25rem,6vw,3.75rem)] uppercase leading-[0.9] tracking-[-0.01em]">
-              {entry.title}
+              {view.title}
             </h1>
             <p className="mt-3 text-sm text-muted">
-              {[entry.year, entry.genres.join(" · "), entry.countryName].filter(Boolean).join(" — ") || "Informations incomplètes"}
+              {[view.year, view.genres.join(" · "), view.countryName].filter(Boolean).join(" — ") || "Informations incomplètes"}
             </p>
-            {entry.director && (
+            {view.director && (
               <p className="mt-1 text-sm text-muted">
                 <span className="label mr-2 text-faint">{isFilm ? "Réalisation" : "Création"}</span>
-                {entry.director}
+                {view.director}
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <TitleRating kind={kind} tmdbId={tmdbId} initialRating={entry.rating} />
+              <TitleRating kind={kind} tmdbId={tmdbId} initialRating={view.rating} seen={Boolean(entry)} />
               {detail && detail.voteCount > 0 && (
                 <span className="chip px-3 py-1 text-xs">
                   TMDB {formatNote10(detail.voteAverage)} · {detail.voteCount.toLocaleString("fr-FR")} votes
@@ -127,7 +157,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               Photos {isFilm ? "du film" : "de la série"} et affiches, fournies par TMDB. Clique sur une image pour la
               voir en grand, ou sur le bouton pour la télécharger.
             </p>
-            <ImageGallery title={entry.title} backdrops={images.backdrops} posters={images.posters} />
+            <ImageGallery title={view.title} backdrops={images.backdrops} posters={images.posters} />
           </section>
         </div>
 

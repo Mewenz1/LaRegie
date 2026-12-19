@@ -11,10 +11,12 @@ export function TitleRating({
   kind,
   tmdbId,
   initialRating,
+  seen = true,
 }: {
   kind: MediaKind;
   tmdbId: number;
   initialRating: number | null;
+  seen?: boolean;
 }) {
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(initialRating);
@@ -27,7 +29,7 @@ export function TitleRating({
     setError(null);
     setRating(stars * 2);
     try {
-      const res = await fetch("/api/entry-rating", {
+      const res = await fetch(seen ? "/api/entry-rating" : "/api/notes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind, tmdbId, stars }),
