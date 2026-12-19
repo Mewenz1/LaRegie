@@ -1,21 +1,22 @@
 import Link from "next/link";
 import { Poster } from "./poster";
 import { formatNote10 } from "@/lib/film-analysis";
-import type { EnrichedTitle } from "@/lib/types";
+import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
-/** Grille des films vus : chaque carte ouvre la fiche du film. */
-export function WatchedList({ entries }: { entries: EnrichedTitle[] }) {
+/** Grille des titres vus : chaque carte de film ouvre la fiche du film. */
+export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle[]; kind?: MediaKind }) {
   return (
     <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-      {entries.map((entry) => (
-        <li key={entry.tmdbId}>
-          <Link
-            href={`/films/${entry.tmdbId}`}
-            className="suggestion-card group block overflow-hidden rounded-card border border-line bg-panel"
-            aria-label={`Voir la fiche de ${entry.title}`}
-          >
+      {entries.map((entry) => {
+        const body = (
+          <>
             <span className="relative block aspect-[2/3] overflow-hidden bg-raised">
-              <Poster title={entry.title} poster={entry.poster} kindLabel="Film" year={entry.year} />
+              <Poster
+                title={entry.title}
+                poster={entry.poster}
+                kindLabel={kind === "film" ? "Film" : "Série"}
+                year={entry.year}
+              />
               {entry.rating != null && (
                 <span className="poster-badge label absolute right-2 top-2 rounded-full px-2 py-[4px] text-[10px]">
                   {formatNote10(entry.rating)}
@@ -30,9 +31,26 @@ export function WatchedList({ entries }: { entries: EnrichedTitle[] }) {
                 {[entry.year, entry.genres[0]].filter(Boolean).join(" · ") || "—"}
               </span>
             </span>
-          </Link>
-        </li>
-      ))}
+          </>
+        );
+        return (
+          <li key={entry.tmdbId}>
+            {kind === "film" ? (
+              <Link
+                href={`/films/${entry.tmdbId}`}
+                className="suggestion-card group block overflow-hidden rounded-card border border-line bg-panel"
+                aria-label={`Voir la fiche de ${entry.title}`}
+              >
+                {body}
+              </Link>
+            ) : (
+              <div className="suggestion-card group overflow-hidden rounded-card border border-line bg-panel">
+                {body}
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

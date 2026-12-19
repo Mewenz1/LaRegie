@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
 
@@ -21,6 +22,7 @@ export function ExcludedBoard({
   items: ExcludedItem[];
   ratings?: Record<number, number>;
 }) {
+  const router = useRouter();
   const noun = kind === "film" ? "film" : "série";
   const [rows, setRows] = useState(items);
   useEffect(() => {
@@ -44,6 +46,7 @@ export function ExcludedBoard({
       if (!res.ok) throw new Error(json.error || "Impossible d'enlever ce titre des exclus.");
       setRows((prev) => prev.filter((r) => r.tmdbId !== item.tmdbId));
       setNotice(`« ${item.title} » n'est plus exclu : il peut réapparaître dans les propositions.`);
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Impossible d'enlever ce titre des exclus.");
     } finally {
@@ -65,6 +68,7 @@ export function ExcludedBoard({
       if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
       setRows((prev) => prev.filter((r) => r.tmdbId !== item.tmdbId));
       setNotice(`« ${item.title} » noté ${stars} étoile${stars > 1 ? "s" : ""} : il quitte les exclus.`);
+      router.refresh();
       window.dispatchEvent(
         new CustomEvent("regie:rated", {
           detail: {

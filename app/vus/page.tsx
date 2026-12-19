@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NoProfile } from "@/components/empty-state";
+import { SpaceNav } from "@/components/space-nav";
 import { WatchedList } from "@/components/watched-list";
 import { formatNote10 } from "@/lib/film-analysis";
 import { loadProfile } from "@/lib/results";
-import type { EnrichedTitle } from "@/lib/types";
+import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Mes films vus" };
+export const metadata: Metadata = { title: "Vus" };
 
 type Sort = "note" | "annee" | "titre";
 
@@ -23,8 +24,14 @@ function parseSort(value: string | string[] | undefined): Sort {
   return v === "annee" || v === "titre" ? v : "note";
 }
 
-function pageHref(tri: Sort, page: number) {
+function parseKind(value: string | string[] | undefined): MediaKind {
+  const v = Array.isArray(value) ? value[0] : value;
+  return v === "tv" || v === "series" ? "tv" : "film";
+}
+
+function pageHref(kind: MediaKind, tri: Sort, page: number) {
   const params = new URLSearchParams();
+  if (kind === "tv") params.set("type", "tv");
   if (tri !== "note") params.set("tri", tri);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
@@ -44,8 +51,12 @@ export default async function WatchedPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const profile = await loadProfile("film");
-  if (!profile) return <NoProfile kind="film" />;
+  const kind = parseKind(sp.type);
+  const noun = kind === "film" ? "film" : "série";
+  const base = kind === "film" ? "/films" : "/series";
+
+  const profile = await loadProfile(kind);
+  if (!profile) return <NoProfile kind={kind} />;
 
   const tri = parseSort(sp.tri);
   const entries = sortEntries(profile.entries, tri);
@@ -57,10 +68,14 @@ export default async function WatchedPage({
   const average = rated.length ? rated.reduce((sum, e) => sum + (e.rating ?? 0), 0) / rated.length : null;
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-16 pt-12">
+    <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
+      <div className="mb-6">
+        <SpaceNav kind={kind} active="vus" />
+      </div>
+
       <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
-        <Link href="/films" className="transition-colors duration-200 hover:text-accent">
-          ← Recommandations
+        <Link href={base} className="transition-colors duration-200 hover:text-accent">
+          ← Recommandations {kind === "film" ? "films" : "séries"}
         </Link>
       </nav>
 
@@ -68,19 +83,27 @@ export default async function WatchedPage({
         <div className="min-w-0">
           <p className="label text-accent">Historique · {profile.displayName ?? `@${profile.username}`}</p>
           <h1 className="mt-3 font-display text-[clamp(2.75rem,6.5vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-            Mes films vus
+            {kind === "film" ? "Mes films vus" : "Mes séries vues"}
           </h1>
           <p className="mt-4 text-[15px] text-muted">
-            {entries.length.toLocaleString("fr-FR")} film{entries.length > 1 ? "s" : ""} dans ton historique
-            {rated.length > 0 && average != null ? ` — ${rated.length.toLocaleString("fr-FR")} notés, moyenne ${formatNote10(average)}` : ""}.
+            {entries.length.toLocaleString("fr-FR")} {noun}
+            {entries.length > 1 ? "s" : ""} dans ton historique
+            {rated.length > 0 && average != null
+              ? ` — ${rated.length.toLocaleString("fr-FR")} noté${rated.length > 1 ? "s" : ""}, moyenne ${formatNote10(average)}`
+              : ""}
+            .
           </p>
-          <p className="mt-1 text-[11px] text-faint">Clique sur une affiche pour ouvrir la fiche du film.</p>
+          <p className="mt-1 text-[11px] text-faint">
+            {kind === "film"
+              ? "Clique sur une affiche pour ouvrir la fiche du film."
+              : "Tes séries vues et leur note, de la meilleure à la moins bonne."}
+          </p>
         </div>
-        <nav className="flex flex-wrap gap-1.5" aria-label="Trier les films vus">
+        <nav className="flex flex-wrap gap-1.5" aria-label={`Trier les ${kind === "film" ? "films" : "séries"} vus`}>
           {SORTS.map((s) => (
             <Link
               key={s.key}
-              href={pageHref(s.key, 1)}
+              href={pageHref(kind, s.key, 1)}
               aria-current={tri === s.key ? "true" : undefined}
               className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${tri === s.key ? "chip chip-active" : "chip"}`}
             >
@@ -91,7 +114,7 @@ export default async function WatchedPage({
       </header>
 
       <div className="mt-8">
-        <WatchedList entries={visible} />
+        <WatchedList entries={visible} kind={kind} />
       </div>
 
       {pageCount > 1 && (
@@ -101,12 +124,12 @@ export default async function WatchedPage({
           </p>
           <div className="flex gap-1.5">
             {page > 1 && (
-              <Link href={pageHref(tri, page - 1)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page - 1)} className="chip px-3 py-1.5 text-[11px]">
                 ← Précédent
               </Link>
             )}
             {page < pageCount && (
-              <Link href={pageHref(tri, page + 1)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page + 1)} className="chip px-3 py-1.5 text-[11px]">
                 Suivant →
               </Link>
             )}

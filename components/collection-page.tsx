@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CountryFlag } from "./country-flag";
 import { NoProfile } from "./empty-state";
 import { HistoryIncomplete } from "./history-incomplete";
+import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
 import { CountrySelect } from "./country-select";
 import { GenreExclude } from "./genre-exclude";
@@ -76,6 +77,9 @@ export async function CollectionPage({
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-10 pt-10">
+      <div className="mb-6">
+        <SpaceNav kind={kind} active="reco" />
+      </div>
       <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
         <Link href={base} className="transition-colors duration-200 hover:text-accent">
           ← Tous les {kindLabel(kind)}

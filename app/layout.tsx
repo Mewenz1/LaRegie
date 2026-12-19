@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Anton, Inter } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
+import { GuestNotice } from "@/components/guest-notice";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SpaceTheme } from "@/components/space-theme";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -36,9 +39,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Aller au contenu
         </a>
+        <Suspense fallback={null}>
+          <SpaceTheme />
+        </Suspense>
         <SiteHeader />
         <div id="contenu">{children}</div>
         <SiteFooter />
+        <GuestNotice />
       </body>
     </html>
   );

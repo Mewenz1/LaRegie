@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SpaceNav } from "./space-nav";
 
 export function EmptyState({
   title,
@@ -43,7 +44,10 @@ export function EmptyState({
 
 export function NoProfile({ kind }: { kind: "film" | "tv" }) {
   return (
-    <main className="mx-auto max-w-3xl px-5 py-16">
+    <main className="mx-auto max-w-3xl px-5 py-12">
+      <div className="mb-8">
+        <SpaceNav kind={kind} />
+      </div>
       <EmptyState
         title={kind === "film" ? "Aucun profil films pour l'instant" : "Aucun profil séries pour l'instant"}
         description={

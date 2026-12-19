@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExcludedBoard } from "@/components/excluded-board";
-import { RefreshNotesButton } from "@/components/refresh-notes-button";
+import { ExcludedTabs } from "@/components/excluded-tabs";
 import { loadExcluded } from "@/lib/excluded";
 import { getViewer } from "@/lib/owner";
 import type { MediaKind } from "@/lib/types";
@@ -35,18 +35,7 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
         des exclus pour qu&apos;ils puissent réapparaître dans les propositions.
       </p>
 
-      <nav className="mt-8 flex flex-wrap gap-2" aria-label="Films ou séries">
-        {([["film", "Films", films.length], ["tv", "Séries", series.length]] as const).map(([k, name, count]) => (
-          <Link
-            key={k}
-            href={`/exclues?type=${k}`}
-            aria-current={kind === k ? "page" : undefined}
-            className={`${kind === k ? "chip chip-active" : "chip"} px-4 py-2 text-sm`}
-          >
-            {name} ({count})
-          </Link>
-        ))}
-      </nav>
+      <ExcludedTabs kind={kind} films={films.length} series={series.length} />
 
       <section className="mt-8 space-y-5" aria-label={`${label} exclus`}>
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -58,7 +47,6 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
             </h2>
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
-            <RefreshNotesButton kind={kind} />
             <Link
               href={kind === "film" ? "/films" : "/series"}
               className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"

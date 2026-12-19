@@ -4,6 +4,7 @@ import { HistoryIncomplete } from "./history-incomplete";
 import { PlatformControls } from "./platform-controls";
 import { ProfilePanel } from "./profile-panel";
 import { RefreshButton } from "./refresh-button";
+import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
 import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
@@ -93,7 +94,10 @@ export async function ResultsPage({
   });
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-10 pt-12">
+    <main className="mx-auto max-w-6xl px-5 pb-10 pt-10">
+      <div className="mb-6">
+        <SpaceNav kind={kind} active="reco" />
+      </div>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-4">
         <div className="min-w-0">
           <p className="label text-accent">

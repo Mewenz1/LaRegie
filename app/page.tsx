@@ -6,6 +6,39 @@ import { getPrefs } from "@/lib/prefs";
 // La page lit la base (profil actif) : jamais générée au build.
 export const dynamic = "force-dynamic";
 
+const SPACES = [
+  {
+    kind: "film",
+    label: "Espace films",
+    title: "Films",
+    intro: "Recommandations, films vus, notes, genres et titres exclus : tout ce qui concerne les films.",
+    base: "/films",
+    cta: "Entrer dans l'espace films",
+    links: [
+      { href: "/films", label: "Recommandations" },
+      { href: "/vus?type=film", label: "Mes films vus" },
+      { href: "/notes?type=film", label: "Noter" },
+      { href: "/sans-compte?type=film", label: "Par genre" },
+      { href: "/exclues?type=film", label: "Exclus" },
+    ],
+  },
+  {
+    kind: "tv",
+    label: "Espace séries",
+    title: "Séries",
+    intro: "Recommandations, séries vues, notes, genres et titres exclus : tout ce qui concerne les séries.",
+    base: "/series",
+    cta: "Entrer dans l'espace séries",
+    links: [
+      { href: "/series", label: "Recommandations" },
+      { href: "/vus?type=tv", label: "Mes séries vues" },
+      { href: "/notes?type=tv", label: "Noter" },
+      { href: "/sans-compte?type=tv", label: "Par genre" },
+      { href: "/exclues?type=tv", label: "Exclus" },
+    ],
+  },
+] as const;
+
 export default async function HomePage() {
   const prefs = await getPrefs();
   const viewer = await getViewer();
@@ -27,10 +60,10 @@ export default async function HomePage() {
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
-              href="#analyser"
+              href="#espaces"
               className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
             >
-              Choisir comment commencer
+              Choisir films ou séries
             </Link>
             <Link
               href="/notes"
@@ -83,6 +116,49 @@ export default async function HomePage() {
             <dd className="mt-2 text-xs leading-relaxed text-faint">plateformes et disponibilités françaises</dd>
           </div>
         </dl>
+      </section>
+
+      <section id="espaces" aria-labelledby="espaces-titre" className="scroll-mt-20 pb-4">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="label text-accent">Les espaces</p>
+            <h2
+              id="espaces-titre"
+              className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
+            >
+              Films ou séries ?
+            </h2>
+          </div>
+          <p className="max-w-sm text-xs leading-relaxed text-faint">
+            Choisis un espace : chaque côté a ses pages et son fond de couleur. Rien n&apos;est mélangé.
+          </p>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {SPACES.map((space) => (
+            <div key={space.kind} className="card-surface flex flex-col p-6 sm:p-7">
+              <p className={`label ${space.kind === "film" ? "text-accent" : "text-accent-2"}`}>{space.label}</p>
+              <h3 className="mt-2 font-display text-[clamp(2.5rem,5vw,3.5rem)] uppercase leading-none">
+                <Link href={space.base} className="transition-colors duration-200 hover:text-accent">
+                  {space.title}
+                </Link>
+              </h3>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">{space.intro}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {space.links.map((link) => (
+                  <Link key={link.href} href={link.href} className="chip px-3 py-1.5 text-xs">
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+              <Link
+                href={space.base}
+                className="mt-6 inline-flex w-fit items-center rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
+              >
+                {space.cta} →
+              </Link>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="commencer-titre">
