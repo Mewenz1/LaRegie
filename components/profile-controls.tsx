@@ -221,10 +221,12 @@ export function FavouritesEditor({
   kind,
   initial,
   suggestions,
+  compact = false,
 }: {
   kind: MediaKind;
   initial: FavouriteItem[];
   suggestions: (FavouriteItem & { rating: number | null })[];
+  compact?: boolean;
 }) {
   const router = useRouter();
   const isFilm = kind === "film";
@@ -301,7 +303,7 @@ export function FavouritesEditor({
   const remaining = suggestions.filter((s) => !items.some((i) => i.tmdbId === s.tmdbId)).slice(0, 12);
 
   return (
-    <div className="mt-5 space-y-5">
+    <div className={compact ? "mt-3 space-y-3" : "mt-5 space-y-5"}>
       {error && (
         <p className="rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-xs text-accent-2" role="alert">
           {error}
@@ -313,7 +315,7 @@ export function FavouritesEditor({
         </p>
       )}
 
-      <ul className="grid max-w-3xl grid-cols-3 gap-3 sm:gap-4">
+      <ul className={`grid grid-cols-3 gap-2 ${compact ? "max-w-[360px]" : "max-w-3xl gap-3 sm:gap-4"}`}>
         {slots.map((item, index) => (
           <li key={item ? item.tmdbId : `vide-${index}`}>
             {item ? (
@@ -328,22 +330,30 @@ export function FavouritesEditor({
                     </span>
                   )}
                 </div>
-                <div className="px-2.5 pb-3 pt-2.5">
-                  <p className="truncate font-display text-[15px] uppercase leading-tight text-fg">{item.title}</p>
-                  <p className="label mt-1 text-faint">{item.year ?? "—"}</p>
+                <div className={compact ? "px-2 pb-2 pt-2" : "px-2.5 pb-3 pt-2.5"}>
+                  <p
+                    className={`truncate font-display uppercase leading-tight text-fg ${
+                      compact ? "text-[13px]" : "text-[15px]"
+                    }`}
+                  >
+                    {item.title}
+                  </p>
+                  <p className={`text-faint ${compact ? "mt-0.5 text-[10px]" : "label mt-1"}`}>{item.year ?? "—"}</p>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => remove(item.tmdbId)}
-                    className="mt-2 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 disabled:opacity-60"
+                    className={`rounded-full border border-line text-muted transition-colors duration-200 hover:border-accent-2 hover:text-accent-2 disabled:opacity-60 ${
+                      compact ? "mt-1 px-2 py-0.5 text-[10px]" : "mt-2 px-2.5 py-1 text-[11px]"
+                    }`}
                   >
                     Retirer
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="grid aspect-[2/3] place-items-center rounded-card border border-dashed border-line bg-inset p-3 text-center">
-                <p className="text-[11px] leading-relaxed text-faint">
+              <div className="grid aspect-[2/3] place-items-center rounded-card border border-dashed border-line bg-inset p-2 text-center">
+                <p className={`leading-relaxed text-faint ${compact ? "text-[10px]" : "text-[11px]"}`}>
                   Choisis un {noun} préféré
                 </p>
               </div>
@@ -352,7 +362,7 @@ export function FavouritesEditor({
         ))}
       </ul>
 
-      <div className="max-w-3xl space-y-4">
+      <div className={compact ? "space-y-3" : "max-w-3xl space-y-4"}>
         <form onSubmit={onSearch} className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1">
             <label htmlFor="favourites-search" className="label block text-faint">
@@ -363,37 +373,48 @@ export function FavouritesEditor({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isFilm ? "Titre d'un film" : "Titre d'une série"}
-              className="field mt-1.5 w-full px-3 py-2 text-sm text-fg placeholder:text-faint/70 focus:outline-none"
+              className={`field mt-1.5 w-full text-fg placeholder:text-faint/70 focus:outline-none ${
+                compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"
+              }`}
             />
           </div>
           <button
             type="submit"
             disabled={searching || busy}
-            className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 disabled:opacity-60"
+            className={`rounded-full bg-accent font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 disabled:opacity-60 ${
+              compact ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"
+            }`}
           >
             {searching ? "Cherche…" : "Chercher"}
           </button>
         </form>
 
         {results.length > 0 && (
-          <ul className="space-y-2">
+          <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
             {results.map((r) => (
               <li key={r.tmdbId} className="flex items-center gap-3 rounded-card border border-line bg-inset p-2">
                 {r.poster ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+                  <img
+                    src={r.poster}
+                    alt=""
+                    className={`shrink-0 rounded object-cover ${compact ? "h-12 w-8" : "h-16 w-11"}`}
+                    loading="lazy"
+                  />
                 ) : (
-                  <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
+                  <span className={`shrink-0 rounded bg-raised ${compact ? "h-12 w-8" : "h-16 w-11"}`} aria-hidden="true" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-fg">{r.title}</p>
+                  <p className={`truncate text-fg ${compact ? "text-xs" : "text-sm"}`}>{r.title}</p>
                   <p className="text-[11px] text-faint">{r.year ?? "—"}</p>
                 </div>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => add(r)}
-                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60"
+                  className={`shrink-0 rounded-full border border-line text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60 ${
+                    compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"
+                  }`}
                 >
                   Choisir
                 </button>
@@ -412,7 +433,7 @@ export function FavouritesEditor({
                   type="button"
                   disabled={busy}
                   onClick={() => add(s)}
-                  className="chip px-3 py-1.5 text-xs disabled:opacity-60"
+                  className={`chip disabled:opacity-60 ${compact ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs"}`}
                 >
                   {s.title}
                   {s.year ? ` (${s.year})` : ""}

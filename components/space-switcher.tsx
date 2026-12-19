@@ -66,8 +66,7 @@ export function SpaceSwitcher() {
   const params = useSearchParams();
   const router = useRouter();
   const active = activeSpace(pathname, params.get("type"));
-  const onHome = pathname === "/";
-  if (!active && !onHome) return null;
+  if (!active) return null;
 
   const search = new URLSearchParams(params.toString());
   const isTv = active === "tv";

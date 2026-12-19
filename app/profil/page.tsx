@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { BackdropPicker, FavouritesEditor, ProfileEditor } from "@/components/profile-controls";
 import { ProfileHero } from "@/components/profile-hero";
-import { SpaceNav } from "@/components/space-nav";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
 import { getPrefs } from "@/lib/prefs";
@@ -36,7 +35,6 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
         tvFavourites: true,
         filmBackdrop: true,
         tvBackdrop: true,
-        backdropHeight: true,
       },
     }),
     getPrefs(viewer.ownerId),
@@ -45,7 +43,6 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   const isFilm = kind === "film";
   const favourites = parseFavourites(isFilm ? account?.filmFavourites : account?.tvFavourites);
   const backdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
-  const backdropHeight = account?.backdropHeight ?? 320;
   const pseudo = account?.displayName?.trim() ?? "";
   const email = account?.email ?? viewer.email ?? "";
   const base = isFilm ? "/profil" : "/profil?type=tv";
@@ -63,32 +60,17 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
 
   return (
     <main className="pb-24">
-      <ProfileHero kind={kind} pseudo={pseudo} backdrop={backdrop} initialHeight={backdropHeight} />
+      <ProfileHero kind={kind} pseudo={pseudo} backdrop={backdrop}>
+        <div className="rounded-panel border border-line bg-night/70 p-4 backdrop-blur-md">
+          <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Mon top 3</p>
+          <h2 className="mt-1 font-display text-2xl uppercase leading-none">
+            {isFilm ? "Films préférés" : "Séries préférées"}
+          </h2>
+          <FavouritesEditor key={kind} kind={kind} initial={favourites} suggestions={suggestions} compact />
+        </div>
+      </ProfileHero>
 
       <div className="mx-auto max-w-6xl px-5">
-        <div className="mt-6">
-          <SpaceNav kind={kind} />
-        </div>
-
-        <section className="mt-10" aria-labelledby="favoris-titre">
-          <div>
-            <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
-              {isFilm ? "Espace films" : "Espace séries"}
-            </p>
-            <h2
-              id="favoris-titre"
-              className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
-            >
-              {isFilm ? "Films préférés" : "Séries préférées"}
-            </h2>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-              Choisis jusqu&apos;à 3 {isFilm ? "films" : "séries"} parmi tes titres notés ou par recherche. Ils
-              s&apos;affichent en grand sur ton profil.
-            </p>
-          </div>
-          <FavouritesEditor key={kind} kind={kind} initial={favourites} suggestions={suggestions} />
-        </section>
-
         <section className="mt-12" aria-labelledby="fond-titre">
           <div>
             <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Apparence</p>
@@ -99,8 +81,8 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
               Image de fond
             </h2>
             <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-              Choisis une image {isFilm ? "de film" : "de série"} pour le haut du profil. Sur le bandeau, le curseur
-              « Agrandir l&apos;image » permet d&apos;étirer l&apos;image vers le bas.
+              Choisis une image {isFilm ? "de film" : "de série"} pour le haut du profil. Elle s&apos;affiche en
+              plein cadre sur 760 px de haut sur ordinateur.
             </p>
           </div>
           <div className="mt-4">
