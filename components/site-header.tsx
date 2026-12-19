@@ -80,14 +80,23 @@ export function SiteHeader() {
     };
   }, [menuOpen]);
 
-  function goEdit() {
-    let suffix = "";
+  function currentSpaceType(): "tv" | "film" {
+    if (pathname.startsWith("/series")) return "tv";
     if (pathname.startsWith("/profil") && typeof window !== "undefined") {
-      const type = new URLSearchParams(window.location.search).get("type");
-      if (type === "tv") suffix = "?type=tv";
+      return new URLSearchParams(window.location.search).get("type") === "tv" ? "tv" : "film";
     }
+    return "film";
+  }
+
+  function goEdit() {
+    const suffix = currentSpaceType() === "tv" ? "?type=tv" : "";
     setMenuOpen(false);
     router.push(`/profil/modifier${suffix}`);
+  }
+
+  function goRecommendations() {
+    setMenuOpen(false);
+    router.push(currentSpaceType() === "tv" ? "/series" : "/films");
   }
 
   async function logout() {
@@ -147,6 +156,14 @@ export function SiteHeader() {
                 >
                   Mon profil
                 </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={goRecommendations}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                >
+                  Recommandations
+                </button>
                 <button
                   type="button"
                   role="menuitem"
