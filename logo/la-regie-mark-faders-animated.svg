@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="La Régie">
+  <title>La Régie — symbole faders animé</title>
+  <defs>
+    <linearGradient id="laregie-anim-faders" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+    <filter id="laregie-anim-glow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blur" />
+      <feComponentTransfer in="blur" result="fade">
+        <feFuncA type="linear" slope="0.5" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="fade" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <style>
+      .knob {
+        animation-duration: 4.8s;
+        animation-timing-function: ease-in-out;
+        animation-iteration-count: infinite;
+      }
+      .knob-1 {
+        animation-name: fader-1;
+      }
+      .knob-2 {
+        animation-name: fader-2;
+        animation-delay: -1.6s;
+      }
+      .knob-3 {
+        animation-name: fader-3;
+        animation-delay: -3.2s;
+      }
+      @keyframes fader-1 {
+        0%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-13px); }
+        65% { transform: translateY(-3px); }
+      }
+      @keyframes fader-2 {
+        0%, 100% { transform: translateY(0); }
+        30% { transform: translateY(14px); }
+        65% { transform: translateY(4px); }
+      }
+      @keyframes fader-3 {
+        0%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-7px); }
+        65% { transform: translateY(9px); }
+      }
+    </style>
+  </defs>
+  <g stroke="#46527A" stroke-width="2.4" stroke-linecap="round">
+    <path d="M12 7v34" />
+    <path d="M24 7v34" />
+    <path d="M36 7v34" />
+  </g>
+  <g fill="url(#laregie-anim-faders)" filter="url(#laregie-anim-glow)">
+    <rect class="knob knob-1" x="7" y="25" width="10" height="8" rx="4" />
+    <rect class="knob knob-2" x="19" y="10" width="10" height="8" rx="4" />
+    <rect class="knob knob-3" x="31" y="17.5" width="10" height="8" rx="4" />
+  </g>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32" width="64" height="32" role="img" aria-label="Chargement">
+  <title>La Régie — égaliseur de chargement</title>
+  <defs>
+    <linearGradient id="laregie-eq-grad" x1="5" y1="16" x2="59" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+    <filter id="laregie-eq-glow" x="-60%" y="-40%" width="220%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="blur" />
+      <feComponentTransfer in="blur" result="fade">
+        <feFuncA type="linear" slope="0.45" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="fade" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <style>
+      .bar {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: eq 1.2s ease-in-out infinite;
+      }
+      .b1 { animation-delay: 0s; }
+      .b2 { animation-delay: -1.08s; }
+      .b3 { animation-delay: -0.96s; }
+      .b4 { animation-delay: -0.84s; }
+      .b5 { animation-delay: -0.72s; }
+      @keyframes eq {
+        0%, 100% { transform: scaleY(0.35); }
+        50% { transform: scaleY(1); }
+      }
+    </style>
+  </defs>
+  <g fill="url(#laregie-eq-grad)" filter="url(#laregie-eq-glow)">
+    <rect class="bar b1" x="5" y="4" width="6" height="24" rx="3" />
+    <rect class="bar b2" x="17" y="4" width="6" height="24" rx="3" />
+    <rect class="bar b3" x="29" y="4" width="6" height="24" rx="3" />
+    <rect class="bar b4" x="41" y="4" width="6" height="24" rx="3" />
+    <rect class="bar b5" x="53" y="4" width="6" height="24" rx="3" />
+  </g>
+</svg>

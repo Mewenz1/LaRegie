@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Chargement">
+  <title>La Régie — anneau de score en chargement</title>
+  <defs>
+    <linearGradient id="laregie-ring-grad" x1="4" y1="44" x2="44" y2="4" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C7DFF" />
+      <stop offset="1" stop-color="#FF3D9A" />
+    </linearGradient>
+    <style>
+      .ring-track {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.14);
+        stroke-width: 3;
+      }
+      .ring-spin {
+        transform-box: view-box;
+        transform-origin: 50% 50%;
+        animation: ring-spin 1.4s linear infinite;
+      }
+      .ring-arc {
+        fill: none;
+        stroke: url(#laregie-ring-grad);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-dasharray: 6 126;
+        animation: ring-dash 1.4s ease-in-out infinite;
+      }
+      @keyframes ring-spin {
+        to { transform: rotate(360deg); }
+      }
+      @keyframes ring-dash {
+        0% { stroke-dasharray: 6 126; stroke-dashoffset: 0; }
+        50% { stroke-dasharray: 92 126; stroke-dashoffset: -26; }
+        100% { stroke-dasharray: 6 126; stroke-dashoffset: -126; }
+      }
+    </style>
+  </defs>
+  <circle class="ring-track" cx="24" cy="24" r="20" />
+  <g class="ring-spin">
+    <circle class="ring-arc" cx="24" cy="24" r="20" />
+  </g>
+</svg>
