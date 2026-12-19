@@ -81,10 +81,13 @@ export function SiteHeader() {
   }, [menuOpen]);
 
   function goEdit() {
-    const query = pathname === "/profil" && typeof window !== "undefined" ? window.location.search : "";
-    const suffix = query ? `${query}&modifier=1` : "?modifier=1";
+    let suffix = "";
+    if (pathname.startsWith("/profil") && typeof window !== "undefined") {
+      const type = new URLSearchParams(window.location.search).get("type");
+      if (type === "tv") suffix = "?type=tv";
+    }
     setMenuOpen(false);
-    router.push(`/profil${suffix}`);
+    router.push(`/profil/modifier${suffix}`);
   }
 
   async function logout() {

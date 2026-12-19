@@ -259,6 +259,7 @@ export function FavouritesEditor({
   const router = useRouter();
   const isFilm = kind === "film";
   const dense = compact || max > 3;
+  const searchId = action === "list" ? "list-search" : "favourites-search";
   const noun = isFilm ? "film" : "série";
   const base = isFilm ? "/films" : "/series";
   const [items, setItems] = useState<FavouriteItem[]>(initial);
@@ -400,11 +401,11 @@ export function FavouritesEditor({
       <div className={dense ? "space-y-3" : "max-w-3xl space-y-4"}>
         <form onSubmit={onSearch} className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1">
-            <label htmlFor="favourites-search" className="label block text-faint">
+            <label htmlFor={searchId} className="label block text-faint">
               Chercher un {noun}
             </label>
             <input
-              id="favourites-search"
+              id={searchId}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isFilm ? "Titre d'un film" : "Titre d'une série"}

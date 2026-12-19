@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BackdropPicker, FavouritesEditor, ProfileEditor } from "@/components/profile-controls";
 import { ProfileHero } from "@/components/profile-hero";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
-import { getPrefs } from "@/lib/prefs";
 import { parseFavourites, parseList } from "@/lib/profile";
-import { loadProfile } from "@/lib/results";
 import type { MediaKind } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Mon profil" };
@@ -20,83 +17,42 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   const rawType = Array.isArray(sp.type) ? sp.type[0] : sp.type;
   const kind: MediaKind = rawType === "tv" || rawType === "series" ? "tv" : "film";
   const rawModifier = Array.isArray(sp.modifier) ? sp.modifier[0] : sp.modifier;
-  const modifier = rawModifier === "1";
+  if (rawModifier === "1") redirect(kind === "tv" ? "/profil/modifier?type=tv" : "/profil/modifier");
 
   const viewer = await getViewer();
   if (!viewer || viewer.kind !== "account" || !viewer.accountId) redirect("/compte");
   const accountId = viewer.accountId;
 
-  const [account, prefs] = await Promise.all([
-    db.account.findUnique({
-      where: { id: accountId },
-      select: {
-        displayName: true,
-        email: true,
-        filmFavourites: true,
-        tvFavourites: true,
-        filmBackdrop: true,
-        tvBackdrop: true,
-        filmList: true,
-        tvList: true,
-      },
-    }),
-    getPrefs(viewer.ownerId),
-  ]);
-  const profile = await loadProfile(kind, prefs);
+  const account = await db.account.findUnique({
+    where: { id: accountId },
+    select: {
+      displayName: true,
+      filmFavourites: true,
+      tvFavourites: true,
+      filmBackdrop: true,
+      tvBackdrop: true,
+      filmList: true,
+      tvList: true,
+    },
+  });
   const isFilm = kind === "film";
   const favourites = parseFavourites(isFilm ? account?.filmFavourites : account?.tvFavourites);
   const recoList = parseList(isFilm ? account?.filmList : account?.tvList);
   const backdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   const pseudo = account?.displayName?.trim() ?? "";
-  const email = account?.email ?? viewer.email ?? "";
-  const base = isFilm ? "/profil" : "/profil?type=tv";
-  const editHref = isFilm ? "/profil?modifier=1" : "/profil?type=tv&modifier=1";
-  const suggestions = (profile?.entries ?? [])
-    .filter((e) => e.rating != null)
-    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || a.title.localeCompare(b.title, "fr"))
-    .slice(0, 12)
-    .map((e) => ({
-      tmdbId: e.tmdbId,
-      title: e.title,
-      year: e.year,
-      poster: e.poster,
-      rating: e.rating,
-    }));
+  const editHref = isFilm ? "/profil/modifier" : "/profil/modifier?type=tv";
 
   return (
     <main className="pb-24">
-      <ProfileHero
-        kind={kind}
-        pseudo={pseudo}
-        backdrop={backdrop}
-        favourites={favourites}
-        recoList={recoList}
-      />
+      <ProfileHero kind={kind} pseudo={pseudo} backdrop={backdrop} favourites={favourites} />
 
       <div className="mx-auto max-w-6xl px-5">
-        <section className="mt-10" aria-labelledby="favoris-titre">
-          <div>
-            <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
-              {isFilm ? "Espace films" : "Espace séries"}
-            </p>
-            <h2
-              id="favoris-titre"
-              className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
-            >
-              {isFilm ? "Films préférés" : "Séries préférées"}
-            </h2>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-              Choisis jusqu&apos;à 3 {isFilm ? "films" : "séries"} parmi tes titres notés ou par recherche. Ils
-              s&apos;affichent en bas de ton profil, alignés avec ton pseudo.
-            </p>
-          </div>
-          <FavouritesEditor key={kind} kind={kind} initial={favourites} suggestions={suggestions} />
-        </section>
-
-        <section className="mt-12" aria-labelledby="liste-titre">
+        <section className="mt-10" aria-labelledby="liste-titre">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Personnalisation</p>
+              <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
+                {isFilm ? "Espace films" : "Espace séries"}
+              </p>
               <h2
                 id="liste-titre"
                 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
@@ -104,48 +60,52 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
                 Ma liste de recommandations
               </h2>
               <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-                Jusqu&apos;à 10 {isFilm ? "films" : "séries"} affichés sous ton pseudo sur ton profil. Ajoute-les ou
-                retire-les dans « Modifier mon profil ».
+                {isFilm ? "Films" : "Séries"} que tu recommandes, affichés sous ton image de fond.
               </p>
             </div>
             <Link
               href={editHref}
               className="rounded-full border border-line px-4 py-2 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
             >
-              Modifier ma liste
+              Modifier mon profil
             </Link>
           </div>
-        </section>
 
-        <section className="mt-12" aria-labelledby="fond-titre">
-          <div>
-            <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Apparence</p>
-            <h2
-              id="fond-titre"
-              className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
-            >
-              Image de fond
-            </h2>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-              Choisis une image {isFilm ? "de film" : "de série"} pour le haut du profil. Elle s&apos;affiche en
-              plein cadre sur 760 px de haut sur ordinateur.
+          {recoList.length > 0 ? (
+            <ul className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-5">
+              {recoList.map((item) => (
+                <li key={item.tmdbId} className="min-w-0">
+                  <div className="aspect-[2/3] overflow-hidden rounded-card border border-line bg-raised">
+                    {item.poster ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.poster}
+                        alt={item.title}
+                        title={item.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="grid h-full w-full place-items-center p-2 text-center font-display text-xs uppercase leading-tight text-faint">
+                        {item.title}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 truncate text-xs font-semibold text-fg" title={item.title}>
+                    {item.title}
+                  </p>
+                  {item.year && <p className="text-[11px] text-faint">{item.year}</p>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="card-surface mt-5 p-5 text-sm text-muted">
+              Aucune liste pour l&apos;instant. Ajoute jusqu&apos;à 10 {isFilm ? "films" : "séries"} dans « Modifier
+              mon profil ».
             </p>
-          </div>
-          <div className="mt-4">
-            <BackdropPicker key={`fond-${kind}`} kind={kind} current={backdrop} favourites={favourites} />
-          </div>
+          )}
         </section>
       </div>
-
-      <ProfileEditor
-        initialName={pseudo}
-        initialEmail={email}
-        autoOpen={modifier}
-        closeHref={base}
-        kind={kind}
-        list={recoList}
-        suggestions={suggestions}
-      />
     </main>
   );
 }
