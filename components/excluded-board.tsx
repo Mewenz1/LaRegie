@@ -67,7 +67,9 @@ export function ExcludedBoard({
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
       setRows((prev) => prev.filter((r) => r.tmdbId !== item.tmdbId));
-      setNotice(`« ${item.title} » noté ${stars} étoile${stars > 1 ? "s" : ""} : il quitte les exclus.`);
+      setNotice(
+        `« ${item.title} » noté ${stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} étoile${stars > 1 ? "s" : ""} : il quitte les exclus.`,
+      );
       router.refresh();
       window.dispatchEvent(
         new CustomEvent("regie:rated", {

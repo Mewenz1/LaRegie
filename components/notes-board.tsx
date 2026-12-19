@@ -98,7 +98,7 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
       <div>
         <h2 className="label text-faint">{kind === "film" ? "Ajouter un film vu" : "Ajouter une série vue"}</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted">
-          Cherche {kind === "film" ? "un film" : "une série"}, puis donne-lui de 1 à 5 étoiles. Ensuite,
+          Cherche {kind === "film" ? "un film" : "une série"}, puis donne-lui de 0,5 à 5 étoiles (par demi-étoile). Ensuite,
           « Actualiser les préférences » recalcule les propositions à partir de toutes tes notes.
         </p>
         <form onSubmit={onSearch} className="mt-3 flex gap-2">

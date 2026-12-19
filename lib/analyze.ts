@@ -931,14 +931,15 @@ async function shouldActivateNotes(ownerId: string, kind: MediaKind, profileId: 
 }
 
 /**
- * Note un film ou une série (1 à 5 étoiles, stockées sur 10 comme un import).
+ * Note un film ou une série (0,5 à 5 étoiles par demi-étoile, stockées sur 10 comme un import).
  * N'enregistre que la note, sans recalculer les propositions : le titre sort juste
  * des listes. Le calcul se fait au clic sur « Actualiser les préférences ».
  */
 export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number, stars: number) {
-  if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
-    throw new AnalyzeError("La note doit être comprise entre 1 et 5 étoiles.");
+  if (!Number.isFinite(stars) || stars < 0.5 || stars > 5) {
+    throw new AnalyzeError("La note doit être comprise entre 0,5 et 5 étoiles.");
   }
+  const half = Math.round(stars * 2) / 2;
   await assertTmdb();
   const detail = await getTitle(kind, tmdbId).catch((err) => {
     if (err instanceof TmdbError) throw err;
@@ -961,7 +962,7 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
       },
     });
   }
-  const rating = Math.round(stars * 20) / 10; // 3 étoiles -> 6/10
+  const rating = Math.round(half * 20) / 10; // 3,5 étoiles -> 7/10
   const data = {
     title: detail.title,
     year: detail.year,

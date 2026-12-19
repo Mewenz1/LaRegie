@@ -57,7 +57,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       title: e.title,
       year: e.year,
       poster: e.poster,
-      stars: Math.round((e.rating ?? 0) / 2),
+      stars: (e.rating ?? 0) / 2,
     }));
     items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
     withDirector = kind === "film" && entries.filter((e) => e.director).length >= 5;
@@ -80,8 +80,8 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
         {isFilm
-          ? "Donne de 1 à 5 étoiles aux films que tu as vus. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de films se recalculent comme pour un import, avec les mêmes pourcentages."
-          : "Donne de 1 à 5 étoiles aux séries que tu as vues. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de séries se recalculent comme pour un import, avec les mêmes pourcentages."}
+          ? "Donne de 0,5 à 5 étoiles (par demi-étoile) aux films que tu as vus. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de films se recalculent comme pour un import, avec les mêmes pourcentages."
+          : "Donne de 0,5 à 5 étoiles (par demi-étoile) aux séries que tu as vues. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de séries se recalculent comme pour un import, avec les mêmes pourcentages."}
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">

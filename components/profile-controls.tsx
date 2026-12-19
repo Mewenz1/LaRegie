@@ -473,7 +473,9 @@ export function FavouritesEditor({
                 >
                   {s.title}
                   {s.year ? ` (${s.year})` : ""}
-                  {s.rating != null ? ` · ${Math.round(s.rating / 2)}★` : ""}
+                  {s.rating != null
+                    ? ` · ${(s.rating / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}★`
+                    : ""}
                 </button>
               ))}
             </div>

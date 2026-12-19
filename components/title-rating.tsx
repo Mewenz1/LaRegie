@@ -49,7 +49,7 @@ export function TitleRating({
     <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-inset px-3 py-2">
       <span className="label text-faint">Ma note</span>
       <StarPicker
-        value={Math.round((rating ?? 0) / 2)}
+        value={(rating ?? 0) / 2}
         disabled={busy}
         onSelect={(n) => void rate(n)}
         label="Changer ma note sur 5 étoiles"

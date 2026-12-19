@@ -85,7 +85,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                 <div className="flex items-center justify-between gap-2 border-t border-line-soft px-3 pb-3 pt-2">
                   <span className="label text-faint">Ma note</span>
                   <StarPicker
-                    value={Math.round((rating ?? 0) / 2)}
+                    value={(rating ?? 0) / 2}
                     disabled={busyId === entry.tmdbId}
                     onSelect={(n) => void rate(entry, n)}
                     label={`Changer la note de ${entry.title}`}

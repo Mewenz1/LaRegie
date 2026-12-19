@@ -25,10 +25,11 @@ export async function POST(request: Request) {
       rating = null;
     } else {
       const stars = Number(body.stars);
-      if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
-        return NextResponse.json({ error: "Choisis une note entre 1 et 5 étoiles." }, { status: 400 });
+      if (!Number.isFinite(stars) || stars < 0.5 || stars > 5) {
+        return NextResponse.json({ error: "Choisis une note entre 0,5 et 5 étoiles." }, { status: 400 });
       }
-      rating = Math.round(stars * 20) / 10;
+      const half = Math.round(stars * 2) / 2;
+      rating = Math.round(half * 20) / 10;
     }
 
     const { ownerId } = await requireOwner();

@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     }
     const stars = Number(body.stars);
     if (!Number.isFinite(stars)) {
-      return NextResponse.json({ error: "Choisis une note entre 1 et 5 étoiles." }, { status: 400 });
+      return NextResponse.json({ error: "Choisis une note entre 0,5 et 5 étoiles." }, { status: 400 });
     }
     const result = await rateTitle(ownerId, kind, tmdbId, stars);
     return NextResponse.json({ ok: true, ...result });

@@ -29,7 +29,7 @@ export type GenreNote = { slug: string; note: number };
 
 /** Contexte de notes d'un invité (ou d'un compte) pour ce type de titre. */
 export type NotesContext = {
-  /** Note en étoiles (1 à 5) par identifiant TMDB. */
+  /** Note en étoiles (0,5 à 5) par identifiant TMDB. */
   ratedStars: Record<number, number>;
   /** Titres déjà notés, à retirer des propositions. */
   ratedIds: Set<number>;
@@ -94,7 +94,7 @@ export async function loadNotesContext(kind: MediaKind, ownerId: string): Promis
   }));
   for (const e of entries) {
     ratedIds.add(e.tmdbId);
-    if (e.rating != null) ratedStars[e.tmdbId] = Math.round(e.rating / 2);
+    if (e.rating != null) ratedStars[e.tmdbId] = e.rating / 2;
   }
   const needsRefresh = profile.prefsDirty && entries.length > 0;
   return {
