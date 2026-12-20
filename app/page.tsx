@@ -58,13 +58,19 @@ export default async function HomePage() {
   return (
     <main className="pb-20">
       <HeroStage credits="Extraits : Le Voyage dans la Lune (G. Méliès, 1902) · Nosferatu (F. W. Murnau, 1922) · Sherlock Junior (B. Keaton, 1924) · Le Cuirassé Potemkin (S. Eisenstein, 1925) · Metropolis (F. Lang, 1927) · The Lodger et The 39 Steps (A. Hitchcock, 1927 et 1935) · Sintel et Tears of Steel (Blender Foundation, CC BY 3.0).">
-        <p className="label text-accent">Recommandations personnelles · France</p>
-          <h1 className="mt-5 max-w-3xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+        <h1 className="max-w-3xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             Ton prochain coup de cœur est déjà là.
           </h1>
           <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted">
             Choisis ton espace : des recommandations claires pour les films et pour les séries, à partir de tes
             imports ou de tes notes.
+          </p>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+            Tout est utilisable sans compte : tes notes restent dans ce navigateur 30 jours.{" "}
+            <Link href="/compte" className="font-semibold text-accent hover:underline">
+              Crée un compte
+            </Link>{" "}
+            seulement pour les garder, même sur un autre appareil.
           </p>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2">

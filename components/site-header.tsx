@@ -188,12 +188,20 @@ export function SiteHeader() {
             )}
           </div>
         ) : (
-          <Link
-            href="/compte"
-            className="rounded-full border border-line px-3.5 py-1.5 text-sm text-muted transition-colors duration-200 hover:border-accent hover:text-fg"
-          >
-            Créer un compte
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/compte?mode=login"
+              className="whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-xs text-muted transition-colors duration-200 hover:border-accent hover:text-fg sm:px-3.5 sm:text-sm"
+            >
+              Se connecter
+            </Link>
+            <Link
+              href="/compte"
+              className="whitespace-nowrap rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 sm:px-3.5 sm:text-sm"
+            >
+              Créer un compte
+            </Link>
+          </div>
         )}
       </div>
     </header>

@@ -6,9 +6,10 @@ import { getViewer } from "@/lib/owner";
 export const metadata: Metadata = { title: "Mon compte" };
 export const dynamic = "force-dynamic";
 
-export default async function ComptePage() {
-  const viewer = await getViewer();
+export default async function ComptePage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+  const [viewer, params] = await Promise.all([getViewer(), searchParams]);
   if (viewer?.kind === "account") redirect("/profil");
+  const initialMode = params.mode === "login" ? "login" : "signup";
 
   return (
     <main className="mx-auto max-w-3xl px-5 pb-10 pt-12">
@@ -21,7 +22,7 @@ export default async function ComptePage() {
         disparaître. Crée un compte pour les garder. Tes notes déjà données sont reprises automatiquement.
       </p>
       <div className="mt-8">
-        <AccountForm />
+        <AccountForm initialMode={initialMode} />
       </div>
     </main>
   );

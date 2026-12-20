@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function AccountForm() {
+export function AccountForm({ initialMode = "signup" }: { initialMode?: "signup" | "login" }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"signup" | "login">("signup");
+  const [mode, setMode] = useState<"signup" | "login">(initialMode);
   const [email, setEmail] = useState("");
   const [pseudo, setPseudo] = useState("");
   const [password, setPassword] = useState("");
@@ -58,7 +58,7 @@ export function AccountForm() {
           }}
           className={`${mode === "login" ? "chip chip-active" : "chip"} px-4 py-2 text-sm`}
         >
-          J&apos;ai déjà un compte
+          Se connecter
         </button>
       </div>
 
