@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HeroStage } from "@/components/hero-stage";
 import { HomeCarousel } from "@/components/home-carousel";
-import { hasTmdbKey, homePicks } from "@/lib/tmdb";
+import { hasTmdbKey, homePicks, type HomePick } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +48,47 @@ const FEATURES = [
   },
 ];
 
+function HeroReco({
+  pick,
+  base,
+  label,
+  accent,
+}: {
+  pick: HomePick | undefined;
+  base: string;
+  label: string;
+  accent: string;
+}) {
+  if (!pick) return null;
+  return (
+    <Link
+      href={`${base}/${pick.tmdbId}`}
+      className="group/reco flex items-center gap-4 rounded-card border border-line bg-night/50 p-3 transition-colors duration-200 hover:border-accent"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={pick.poster}
+        alt={`Affiche de ${pick.title}`}
+        loading="lazy"
+        className="h-[84px] w-14 shrink-0 rounded object-cover"
+      />
+      <span className="min-w-0">
+        <span className={`label block ${accent}`}>{label}</span>
+        <span className="mt-1 block truncate text-base font-semibold text-fg transition-colors duration-200 group-hover/reco:text-accent">
+          {pick.title}
+        </span>
+        <span className="mt-0.5 block text-xs text-faint">
+          {pick.year ?? ""}
+          {pick.year && pick.voteAverage > 0 ? " · " : ""}
+          {pick.voteAverage > 0
+            ? `${pick.voteAverage.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}/10`
+            : ""}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 export default async function HomePage() {
   const [tvPicks, filmPicks] = await Promise.all([
     hasTmdbKey() ? homePicks("tv").catch(() => []) : Promise.resolve([]),
@@ -74,34 +115,28 @@ export default async function HomePage() {
           </p>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            <Link
-              href="/films"
-              className="card-surface flex flex-col justify-between gap-8 bg-night/70 p-6 transition-colors duration-200 hover:border-accent hover:bg-night/80 sm:p-7"
-            >
-              <div>
-                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
+            <div className="card-surface flex flex-col justify-between gap-6 bg-night/70 p-6 transition-colors duration-200 hover:border-accent hover:bg-night/80 sm:p-7">
+              <Link href="/films" className="group block">
+                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85] transition-colors duration-200 group-hover:text-accent">
+                  Films
+                </p>
                 <p className="mt-3 text-sm leading-relaxed text-muted">
                   Import Letterboxd, recommandations, films vus, notes, genres et exclus.
                 </p>
-              </div>
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
-                Voir les films <span aria-hidden="true">→</span>
-              </span>
-            </Link>
-            <Link
-              href="/series"
-              className="card-surface flex flex-col justify-between gap-8 bg-night/70 p-6 transition-colors duration-200 hover:border-accent-2 hover:bg-night/80 sm:p-7"
-            >
-              <div>
-                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
+              </Link>
+              <HeroReco pick={filmPicks[0]} base="/films" label="Recommandation du jour" accent="text-accent" />
+            </div>
+            <div className="card-surface flex flex-col justify-between gap-6 bg-night/70 p-6 transition-colors duration-200 hover:border-accent-2 hover:bg-night/80 sm:p-7">
+              <Link href="/series" className="group block">
+                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85] transition-colors duration-200 group-hover:text-accent-2">
+                  Séries
+                </p>
                 <p className="mt-3 text-sm leading-relaxed text-muted">
                   Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
                 </p>
-              </div>
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-2">
-                Voir les séries <span aria-hidden="true">→</span>
-              </span>
-            </Link>
+              </Link>
+              <HeroReco pick={tvPicks[0]} base="/series" label="Recommandation du jour" accent="text-accent-2" />
+            </div>
           </div>
       </HeroStage>
 
