@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HeroStage } from "@/components/hero-stage";
 import { HomeCarousel } from "@/components/home-carousel";
 import { hasTmdbKey, homePicks } from "@/lib/tmdb";
 
@@ -55,83 +56,85 @@ export default async function HomePage() {
   const hasPicks = tvPicks.length + filmPicks.length > 0;
 
   return (
-    <main className="mx-auto max-w-5xl px-5 pb-20">
-      <section className="pb-14 pt-16 sm:pt-24">
+    <main className="pb-20">
+      <HeroStage credits="Extraits : Le Voyage dans la Lune (G. Méliès, 1902) · Nosferatu (F. W. Murnau, 1922) · Sherlock Junior (B. Keaton, 1924) · Le Cuirassé Potemkin (S. Eisenstein, 1925) · Metropolis (F. Lang, 1927) · The Lodger et The 39 Steps (A. Hitchcock, 1927 et 1935) · Sintel et Tears of Steel (Blender Foundation, CC BY 3.0).">
         <p className="label text-accent">Recommandations personnelles · France</p>
-        <h1 className="mt-5 max-w-3xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-          Ton prochain coup de cœur est déjà là.
-        </h1>
-        <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted">
-          Choisis ton espace : des recommandations claires pour les films et pour les séries, à partir de tes
-          imports ou de tes notes.
-        </p>
+          <h1 className="mt-5 max-w-3xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+            Ton prochain coup de cœur est déjà là.
+          </h1>
+          <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted">
+            Choisis ton espace : des recommandations claires pour les films et pour les séries, à partir de tes
+            imports ou de tes notes.
+          </p>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2">
-          <Link
-            href="/films"
-            className="card-surface flex flex-col justify-between gap-8 p-6 transition-colors duration-200 hover:border-accent sm:p-7"
-          >
-            <div>
-              <p className="label text-accent">Espace films</p>
-              <p className="mt-3 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                Import Letterboxd, recommandations, films vus, notes, genres et exclus.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
-              Entrer dans l&apos;espace films <span aria-hidden="true">→</span>
-            </span>
-          </Link>
-          <Link
-            href="/series"
-            className="card-surface flex flex-col justify-between gap-8 p-6 transition-colors duration-200 hover:border-accent-2 sm:p-7"
-          >
-            <div>
-              <p className="label text-accent-2">Espace séries</p>
-              <p className="mt-3 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
-              <p className="mt-3 text-sm leading-relaxed text-muted">
-                Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-2">
-              Entrer dans l&apos;espace séries <span aria-hidden="true">→</span>
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      {hasPicks && (
-        <div className="mb-12 space-y-10">
-          <HomeCarousel kind="tv" data={tvPicks} />
-          <HomeCarousel kind="film" data={filmPicks} />
-        </div>
-      )}
-
-      <section id="fonctionnalites" className="border-t border-line pt-10">
-        <p className="label text-accent">Fonctionnalités</p>
-        <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
-          Tout ce que tu peux faire.
-        </h2>
-        <div className="mt-8 grid gap-x-10 gap-y-6 sm:grid-cols-2">
-          {FEATURES.map((feature) => (
-            <div key={feature.title} className="flex gap-3">
-              <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+          <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            <Link
+              href="/films"
+              className="card-surface flex flex-col justify-between gap-8 p-6 transition-colors duration-200 hover:border-accent sm:p-7"
+            >
               <div>
-                <h3 className="text-sm font-semibold text-fg">{feature.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted">{feature.text}</p>
+                <p className="label text-accent">Espace films</p>
+                <p className="mt-3 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
+                <p className="mt-3 text-sm leading-relaxed text-muted">
+                  Import Letterboxd, recommandations, films vus, notes, genres et exclus.
+                </p>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
+                Entrer dans l&apos;espace films <span aria-hidden="true">→</span>
+              </span>
+            </Link>
+            <Link
+              href="/series"
+              className="card-surface flex flex-col justify-between gap-8 p-6 transition-colors duration-200 hover:border-accent-2 sm:p-7"
+            >
+              <div>
+                <p className="label text-accent-2">Espace séries</p>
+                <p className="mt-3 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
+                <p className="mt-3 text-sm leading-relaxed text-muted">
+                  Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-2">
+                Entrer dans l&apos;espace séries <span aria-hidden="true">→</span>
+              </span>
+            </Link>
+          </div>
+      </HeroStage>
 
-      <section className="mt-12 border-t border-line pt-6">
-        <p className="max-w-3xl text-xs leading-relaxed text-faint">
-          Sources non officielles, assumées : tes exports Letterboxd, Trakt et TV Time sont lus depuis ton fichier ;
-          les notes publiques Letterboxd et Series Graph complètent l&apos;analyse ; les disponibilités viennent de
-          TMDB / JustWatch pour la France. Pas de commentaires, pas de vidéos, pas de paiement.
-        </p>
-      </section>
+      <div className="mx-auto max-w-5xl px-5">
+        {hasPicks && (
+          <div className="space-y-10 pb-12">
+            <HomeCarousel kind="tv" data={tvPicks} />
+            <HomeCarousel kind="film" data={filmPicks} />
+          </div>
+        )}
+
+        <section id="fonctionnalites" className="border-t border-line pt-10">
+          <p className="label text-accent">Fonctionnalités</p>
+          <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
+            Tout ce que tu peux faire.
+          </h2>
+          <div className="mt-8 grid gap-x-10 gap-y-6 sm:grid-cols-2">
+            {FEATURES.map((feature) => (
+              <div key={feature.title} className="flex gap-3">
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                <div>
+                  <h3 className="text-sm font-semibold text-fg">{feature.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">{feature.text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-12 border-t border-line pt-6">
+          <p className="max-w-3xl text-xs leading-relaxed text-faint">
+            Sources non officielles, assumées : tes exports Letterboxd, Trakt et TV Time sont lus depuis ton fichier ;
+            les notes publiques Letterboxd et Series Graph complètent l&apos;analyse ; les disponibilités viennent de
+            TMDB / JustWatch pour la France. Pas de commentaires, pas de vidéos, pas de paiement.
+          </p>
+        </section>
+      </div>
     </main>
   );
 }
