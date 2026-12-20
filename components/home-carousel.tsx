@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import type { HomePick } from "@/lib/tmdb";
 
 function HomeCard({
@@ -47,13 +49,85 @@ function HomeCard({
   );
 }
 
+function Arrow({ direction, onClick }: { direction: "left" | "right"; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={direction === "left" ? "Faire défiler vers la gauche" : "Faire défiler vers la droite"}
+      className={`absolute top-1/2 z-10 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-panel-solid/90 text-fg shadow-lg backdrop-blur transition-colors duration-200 hover:border-accent hover:text-accent ${
+        direction === "left" ? "left-1 sm:left-0" : "right-1 sm:right-0"
+      }`}
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {direction === "left" ? <path d="M15 6l-6 6 6 6" /> : <path d="M9 6l6 6-6 6" />}
+      </svg>
+    </button>
+  );
+}
+
 /** Petit carrousel qui défile sur l'accueil : nouveautés et titres anciens bien notés, mélangés chaque jour. */
 export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePick[] }) {
-  if (data.length === 0) return null;
   const isFilm = kind === "film";
-  const copies = data.length < 9 ? 4 : 2;
   const base = isFilm ? "/films" : "/series";
   const headingId = `accueil-carrousel-${kind}`;
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Défilement automatique en JavaScript (fonctionne même si l'animation CSS est coupée).
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || data.length === 0) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    let last = performance.now();
+    let paused = false;
+    const pause = () => {
+      paused = true;
+    };
+    const resume = () => {
+      paused = false;
+    };
+    el.addEventListener("pointerenter", pause);
+    el.addEventListener("pointerleave", resume);
+    el.addEventListener("touchstart", pause, { passive: true });
+    el.addEventListener("touchend", resume);
+    el.addEventListener("touchcancel", resume);
+    const step = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const half = el.scrollWidth / 2;
+      if (!paused && !document.hidden && half > el.clientWidth) {
+        el.scrollLeft += (28 * dt) / 1000;
+        if (el.scrollLeft >= half) el.scrollLeft -= half;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener("pointerenter", pause);
+      el.removeEventListener("pointerleave", resume);
+      el.removeEventListener("touchstart", pause);
+      el.removeEventListener("touchend", resume);
+      el.removeEventListener("touchcancel", resume);
+    };
+  }, [data.length]);
+
+  if (data.length === 0) return null;
+
+  function scroll(direction: "left" | "right") {
+    const el = scrollRef.current;
+    if (!el) return;
+    const half = el.scrollWidth / 2;
+    const amount = Math.max(220, Math.min(el.clientWidth * 0.8, 480));
+    if (direction === "left") {
+      if (el.scrollLeft <= 1) el.scrollLeft = Math.max(0, half - 1);
+      el.scrollBy({ left: -amount, behavior: "smooth" });
+    } else {
+      if (el.scrollLeft >= half - 1) el.scrollLeft = Math.max(0, el.scrollLeft - half);
+      el.scrollBy({ left: amount, behavior: "smooth" });
+    }
+  }
 
   return (
     <section aria-labelledby={headingId} className="border-t border-line pt-8">
@@ -70,24 +144,27 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
         Nouveautés et titres anciens bien notés, mélangés et renouvelés chaque jour.
       </p>
 
-      <div className="mt-5 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent)]">
+      <div className="relative mt-5">
+        <Arrow direction="left" onClick={() => scroll("left")} />
         <div
-          className="home-marquee"
-          data-copies={copies}
-          style={{ "--marquee-duration": `${Math.max(26, data.length * 3)}s` } as CSSProperties}
+          ref={scrollRef}
+          className="home-scroll [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)]"
         >
-          {Array.from({ length: copies }, (_, copy) => (
-            <div
-              key={copy}
-              className="flex shrink-0 gap-3 pr-3"
-              aria-hidden={copy > 0 ? "true" : undefined}
-            >
-              {data.map((item) => (
-                <HomeCard key={`${copy}-${item.tmdbId}`} item={item} base={base} hidden={copy > 0} />
-              ))}
-            </div>
-          ))}
+          <div className="flex w-max">
+            {[0, 1].map((copy) => (
+              <div
+                key={copy}
+                className="flex shrink-0 gap-3 pr-3"
+                aria-hidden={copy > 0 ? "true" : undefined}
+              >
+                {data.map((item) => (
+                  <HomeCard key={`${copy}-${item.tmdbId}`} item={item} base={base} hidden={copy > 0} />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
+        <Arrow direction="right" onClick={() => scroll("right")} />
       </div>
     </section>
   );
