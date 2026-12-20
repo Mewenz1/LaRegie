@@ -115,10 +115,10 @@ export function SiteHeader() {
     <header
       className={`sticky top-0 z-40 transition-colors duration-300 ${scrolled ? "nav-glass" : "bg-transparent"}`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="La Régie, accueil">
-          <LogoMark className="h-6 w-6 shrink-0 sm:h-7 sm:w-7" />
-          <span className="font-display text-[22px] uppercase leading-none tracking-[0.01em] text-fg sm:text-[25px]">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-5">
+        <Link href="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5" aria-label="La Régie, accueil">
+          <LogoMark className="h-5 w-5 shrink-0 sm:h-7 sm:w-7" />
+          <span className="whitespace-nowrap font-display text-[19px] uppercase leading-none tracking-[0.01em] text-fg sm:text-[25px]">
             La Régie
           </span>
           <span className="hidden text-[10px] uppercase tracking-[0.14em] text-faint sm:inline">
@@ -188,16 +188,16 @@ export function SiteHeader() {
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/compte?mode=login"
-              className="whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-xs text-muted transition-colors duration-200 hover:border-accent hover:text-fg sm:px-3.5 sm:text-sm"
+              className="whitespace-nowrap rounded-full border border-line px-2.5 py-1.5 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg sm:px-3.5 sm:text-sm"
             >
               Se connecter
             </Link>
             <Link
               href="/compte"
-              className="whitespace-nowrap rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 sm:px-3.5 sm:text-sm"
+              className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-ink transition-colors duration-200 hover:bg-accent/90 sm:px-3.5 sm:text-sm"
             >
               Créer un compte
             </Link>

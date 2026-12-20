@@ -84,8 +84,9 @@ export default async function HomePage() {
                   Import Letterboxd, recommandations, films vus, notes, genres et exclus.
                 </p>
               </div>
-              <span className="inline-flex items-start gap-2 text-sm font-semibold text-accent">
-                Créer ma liste de recommandations de films <span aria-hidden="true">→</span>
+              <span className="text-sm font-semibold text-accent">
+                Créer ma liste de recommandations de films{"\u00a0"}
+                <span aria-hidden="true">→</span>
               </span>
             </Link>
             <Link
@@ -98,8 +99,9 @@ export default async function HomePage() {
                   Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
                 </p>
               </div>
-              <span className="inline-flex items-start gap-2 text-sm font-semibold text-accent-2">
-                Créer ma liste de recommandations de séries <span aria-hidden="true">→</span>
+              <span className="text-sm font-semibold text-accent-2">
+                Créer ma liste de recommandations de séries{"\u00a0"}
+                <span aria-hidden="true">→</span>
               </span>
             </Link>
           </div>
