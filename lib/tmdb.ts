@@ -538,13 +538,7 @@ export type HomePick = {
   voteAverage: number;
 };
 
-export type HomePicks = {
-  day: HomePick[];
-  fresh: HomePick[];
-  old: HomePick[];
-};
-
-function toHomePicks(results: SearchResult[] | undefined, limit = 18): HomePick[] {
+function toHomePicks(results: SearchResult[] | undefined): HomePick[] {
   const out: HomePick[] = [];
   const seen = new Set<number>();
   for (const r of results ?? []) {
@@ -557,33 +551,69 @@ function toHomePicks(results: SearchResult[] | undefined, limit = 18): HomePick[
       poster: `${IMG}/w342${r.poster_path}`,
       voteAverage: Math.round((r.vote_average ?? 0) * 10) / 10,
     });
-    if (out.length === limit) break;
   }
   return out;
 }
 
-async function trendingPicks(kind: MediaKind): Promise<HomePick[]> {
-  const path = kind === "film" ? "/trending/movie/day" : "/trending/tv/day";
-  const data = await tmdbGet<DiscoverResponse>(path, {}, 1000 * 60 * 60 * 6);
-  return toHomePicks(data.results);
-}
-
-async function discoverHomePicks(
+async function discoverHomePage(
   kind: MediaKind,
   filter: Record<string, string | number>,
+  day: string,
+  page: number,
 ): Promise<HomePick[]> {
   const path = kind === "film" ? "/discover/movie" : "/discover/tv";
   const data = await tmdbGet<DiscoverResponse>(
     path,
-    { include_adult: "false", sort_by: "vote_average.desc", page: 1, ...filter },
-    1000 * 60 * 60 * 12,
+    { include_adult: "false", sort_by: "vote_average.desc", page, v: day, ...filter },
+    1000 * 60 * 60 * 30,
   );
   return toHomePicks(data.results);
 }
 
-/** Sélections de la page d'accueil : tendances du jour, nouveautés et titres anciens bien notés. */
-export async function homePicks(kind: MediaKind): Promise<HomePicks> {
+async function discoverHomePool(
+  kind: MediaKind,
+  filter: Record<string, string | number>,
+  day: string,
+): Promise<HomePick[]> {
+  const pages = await Promise.all(
+    [1, 2].map((page) => discoverHomePage(kind, filter, day, page).catch(() => [])),
+  );
+  const seen = new Set<number>();
+  return pages.flat().filter((item) => {
+    if (seen.has(item.tmdbId)) return false;
+    seen.add(item.tmdbId);
+    return true;
+  });
+}
+
+function seededShuffle<T>(items: T[], seed: number): T[] {
+  const out = [...items];
+  let s = seed >>> 0;
+  for (let i = out.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function daySeed(kind: MediaKind, day: string): number {
+  let h = 2166136261;
+  const key = `${day}-${kind}`;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Sélection du jour : nouveautés et titres anciens bien notés, mélangés.
+ * Le cache est daté (clé avec le jour) et le mélange change chaque jour.
+ */
+export async function homePicks(kind: MediaKind): Promise<HomePick[]> {
   const now = new Date();
+  const day = now.toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const yearsAgo = (years: number) => {
     const d = new Date(now);
@@ -617,12 +647,27 @@ export async function homePicks(kind: MediaKind): Promise<HomePicks> {
           "vote_count.gte": 300,
           "vote_average.gte": 7.5,
         };
-  const [day, fresh, old] = await Promise.all([
-    trendingPicks(kind).catch(() => []),
-    discoverHomePicks(kind, freshFilter).catch(() => []),
-    discoverHomePicks(kind, oldFilter).catch(() => []),
+  const [fresh, old] = await Promise.all([
+    discoverHomePool(kind, freshFilter, day).catch(() => []),
+    discoverHomePool(kind, oldFilter, day).catch(() => []),
   ]);
-  return { day, fresh, old };
+  const seed = daySeed(kind, day);
+  const freshShuffled = seededShuffle(fresh, seed);
+  const oldShuffled = seededShuffle(old, seed ^ 0x9e3779b9);
+  const pools = seed % 2 === 0 ? [freshShuffled, oldShuffled] : [oldShuffled, freshShuffled];
+  const mixed: HomePick[] = [];
+  const seen = new Set<number>();
+  const maxLen = Math.max(freshShuffled.length, oldShuffled.length);
+  for (let i = 0; i < maxLen && mixed.length < 20; i++) {
+    for (const pool of pools) {
+      const item = pool[i];
+      if (!item || seen.has(item.tmdbId)) continue;
+      seen.add(item.tmdbId);
+      mixed.push(item);
+      if (mixed.length >= 20) break;
+    }
+  }
+  return mixed;
 }
 
 /** Photos et affiches d'un titre, pour la fiche détail. */

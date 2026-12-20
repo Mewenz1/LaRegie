@@ -1,16 +1,6 @@
-"use client";
-
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
-import type { HomePick, HomePicks } from "@/lib/tmdb";
-
-type CatKey = keyof HomePicks;
-
-const CATEGORIES: { key: CatKey; film: string; tv: string }[] = [
-  { key: "day", film: "Du jour", tv: "Du jour" },
-  { key: "fresh", film: "Nouveautés bien notées", tv: "Nouveautés bien notées" },
-  { key: "old", film: "Films anciens bien notés", tv: "Séries anciennes bien notées" },
-];
+import type { CSSProperties } from "react";
+import type { HomePick } from "@/lib/tmdb";
 
 function HomeCard({
   item,
@@ -57,58 +47,34 @@ function HomeCard({
   );
 }
 
-/** Petit carrousel qui défile sur l'accueil, avec choix de la sélection. */
-export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePicks }) {
+/** Petit carrousel qui défile sur l'accueil : nouveautés et titres anciens bien notés, mélangés chaque jour. */
+export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePick[] }) {
+  if (data.length === 0) return null;
   const isFilm = kind === "film";
-  const tabs = CATEGORIES.filter((c) => (data[c.key]?.length ?? 0) > 0);
-  const [selected, setSelected] = useState<CatKey>("day");
-  const active = tabs.find((t) => t.key === selected) ?? tabs[0];
-  if (!active) return null;
-
-  const items = data[active.key] ?? [];
-  const copies = items.length < 9 ? 4 : 2;
+  const copies = data.length < 9 ? 4 : 2;
   const base = isFilm ? "/films" : "/series";
   const headingId = `accueil-carrousel-${kind}`;
 
   return (
     <section aria-labelledby={headingId} className="border-t border-line pt-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
-            {isFilm ? "Espace films" : "Espace séries"}
-          </p>
-          <h2
-            id={headingId}
-            className="mt-2 font-display text-[clamp(1.75rem,4vw,2.5rem)] uppercase leading-none"
-          >
-            {isFilm ? "Films du jour recommandés" : "Séries du jour recommandées"}
-          </h2>
-        </div>
-        {tabs.length > 1 && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Changer la sélection">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setSelected(t.key)}
-                aria-pressed={t.key === active.key}
-                className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${
-                  t.key === active.key ? "chip chip-active" : "chip"
-                }`}
-              >
-                {t[isFilm ? "film" : "tv"]}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
+        {isFilm ? "Espace films" : "Espace séries"}
+      </p>
+      <h2
+        id={headingId}
+        className="mt-2 font-display text-[clamp(1.75rem,4vw,2.5rem)] uppercase leading-none"
+      >
+        {isFilm ? "Films du jour recommandés" : "Séries du jour recommandées"}
+      </h2>
+      <p className="mt-2 max-w-md text-xs leading-relaxed text-muted">
+        Nouveautés et titres anciens bien notés, mélangés et renouvelés chaque jour.
+      </p>
 
       <div className="mt-5 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent)]">
         <div
-          key={active.key}
           className="home-marquee"
           data-copies={copies}
-          style={{ "--marquee-duration": `${Math.max(26, items.length * 3)}s` } as CSSProperties}
+          style={{ "--marquee-duration": `${Math.max(26, data.length * 3)}s` } as CSSProperties}
         >
           {Array.from({ length: copies }, (_, copy) => (
             <div
@@ -116,7 +82,7 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
               className="flex shrink-0 gap-3 pr-3"
               aria-hidden={copy > 0 ? "true" : undefined}
             >
-              {items.map((item) => (
+              {data.map((item) => (
                 <HomeCard key={`${copy}-${item.tmdbId}`} item={item} base={base} hidden={copy > 0} />
               ))}
             </div>

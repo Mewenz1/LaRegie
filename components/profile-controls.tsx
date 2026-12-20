@@ -331,7 +331,7 @@ export function FavouritesEditor({
     }
   }
 
-  const slots: (FavouriteItem | null)[] = [items[0] ?? null, items[1] ?? null, items[2] ?? null];
+  const slots: (FavouriteItem | null)[] = Array.from({ length: max }, (_, i) => items[i] ?? null);
   const remaining = suggestions.filter((s) => !items.some((i) => i.tmdbId === s.tmdbId)).slice(0, 12);
 
   return (
@@ -390,7 +390,7 @@ export function FavouritesEditor({
             ) : (
               <div className="grid aspect-[2/3] place-items-center rounded-card border border-dashed border-line bg-inset p-2 text-center">
                 <p className={`leading-relaxed text-faint ${dense ? "text-[10px]" : "text-[11px]"}`}>
-                  Choisis un {noun} préféré
+                  {action === "list" ? `Choisis un${isFilm ? "" : "e"} ${noun} à recommander` : `Choisis un ${noun} préféré`}
                 </p>
               </div>
             )}
