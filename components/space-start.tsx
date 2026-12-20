@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { GenreNotesForm } from "./genre-notes-form";
 import { SearchForm } from "./search-form";
 import { SpaceNav } from "./space-nav";
+import { GENRES_COOKIE, parseSavedGenreNotes } from "@/lib/genre-prefs";
+import { genreOptions } from "@/lib/genre-picks";
 import { getPrefs } from "@/lib/prefs";
 import type { MediaKind } from "@/lib/types";
 
@@ -9,6 +13,9 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
   const isFilm = kind === "film";
   const prefs = await getPrefs();
   const base = isFilm ? "/films" : "/series";
+  const jar = await cookies();
+  const savedGenres = parseSavedGenreNotes(jar.get(GENRES_COOKIE)?.value)[kind] ?? {};
+  const genreChoices = await genreOptions(kind);
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
@@ -87,6 +94,29 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
           </div>
         </section>
       </div>
+
+      {genreChoices.length > 0 && (
+        <section aria-labelledby="genres-titre" className="mt-12">
+          <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Sans import · genres sur 10</p>
+          <h2
+            id="genres-titre"
+            className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
+          >
+            Choisir en fonction des genres sur 10
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+            Règle directement chaque genre {isFilm ? "de films" : "de séries"} sur 10 : 0 = tu ne veux pas, 5 =
+            neutre, 10 = tu adores. Tu vois ensuite les {isFilm ? "films" : "séries"} proposés selon tes choix.
+          </p>
+          <GenreNotesForm
+            key={kind}
+            kind={kind}
+            options={genreChoices}
+            initial={savedGenres}
+            collapsed={Object.keys(savedGenres).length > 0}
+          />
+        </section>
+      )}
     </main>
   );
 }

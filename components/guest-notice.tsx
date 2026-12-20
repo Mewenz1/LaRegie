@@ -29,7 +29,7 @@ export function GuestNotice() {
     };
   }, [pathname]);
 
-  if (!show || pathname.startsWith("/compte")) return null;
+  if (!show || pathname === "/" || pathname.startsWith("/compte")) return null;
   const withDock = DOCK_PAGES.some((p) => pathname.startsWith(p));
 
   function dismiss() {
