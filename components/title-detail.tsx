@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackButton } from "@/components/back-button";
 import { NoProfile } from "@/components/empty-state";
 import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
@@ -86,14 +86,11 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   const hero = images.backdrops[0]?.replace("/w780", "/w1280") ?? null;
   const tmdbUrl = isFilm ? `https://www.themoviedb.org/movie/${tmdbId}` : `https://www.themoviedb.org/tv/${tmdbId}`;
   const seriesGraphUrl = isFilm ? null : `https://seriesgraph.com/show/${tmdbId}`;
-  const vusHref = `/vus?type=${kind}`;
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
       <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
-        <Link href={vusHref} className="transition-colors duration-200 hover:text-accent">
-          ← {isFilm ? "Mes films vus" : "Mes séries vues"}
-        </Link>
+        <BackButton fallbackHref={isFilm ? "/films" : "/series"} />
       </nav>
 
       <header className="relative mt-6 overflow-hidden rounded-panel border border-line bg-panel">
