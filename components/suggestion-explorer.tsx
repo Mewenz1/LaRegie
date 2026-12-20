@@ -170,7 +170,7 @@ function Card({
         </p>
         {rateable && (
           <div
-            className={`mt-auto flex flex-col gap-1.5 border-t border-line-soft pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 ${
+            className={`mt-auto hidden border-t border-line-soft pt-2 sm:flex sm:items-center sm:justify-between sm:gap-2 ${
               compact ? "sm:pt-1.5" : ""
             }`}
           >

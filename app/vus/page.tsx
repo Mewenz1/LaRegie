@@ -95,8 +95,8 @@ export default async function WatchedPage({
             .
           </p>
           <p className="mt-1 text-[11px] text-faint">
-            Clique sur une affiche pour ouvrir la fiche {kind === "film" ? "du film" : "de la série"}. Les étoiles
-            sous chaque carte changent ta note.
+            Clique sur une affiche pour ouvrir la fiche {kind === "film" ? "du film" : "de la série"} et changer
+            ta note avec les étoiles.
           </p>
         </div>
         <nav className="flex flex-wrap gap-1.5" aria-label={`Trier les ${kind === "film" ? "films" : "séries"} vus`}>

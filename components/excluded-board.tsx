@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
@@ -24,6 +25,7 @@ export function ExcludedBoard({
 }) {
   const router = useRouter();
   const noun = kind === "film" ? "film" : "série";
+  const base = kind === "film" ? "/films" : "/series";
   const [rows, setRows] = useState(items);
   useEffect(() => {
     setRows(items);
@@ -118,33 +120,42 @@ export function ExcludedBoard({
               key={item.id}
               className="card-surface flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap"
             >
-              {item.poster ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.poster}
-                  alt=""
-                  className="h-24 w-16 shrink-0 rounded object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <span className="h-24 w-16 shrink-0 rounded bg-raised" aria-hidden="true" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-[18px] uppercase leading-tight">{item.title}</p>
-                <p className="mt-1 text-[11px] text-faint">
-                  {[item.year, kind === "film" ? "Film" : "Série"].filter(Boolean).join(" — ")}
-                </p>
-                <div className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                  <span className="label text-faint">Ma note</span>
-                  <StarPicker
-                    value={ratings[item.tmdbId] ?? 0}
-                    disabled={busyId != null}
-                    onSelect={(n) => void rate(item, n)}
-                    label={`Noter ${item.title} sur 5 étoiles`}
-                    sizeClass="text-lg"
+              <Link
+                href={`${base}/${item.tmdbId}`}
+                className="group flex min-w-0 flex-1 items-center gap-3"
+                aria-label={`Voir la fiche de ${item.title}`}
+              >
+                {item.poster ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.poster}
+                    alt=""
+                    className="h-24 w-16 shrink-0 rounded object-cover"
+                    loading="lazy"
                   />
+                ) : (
+                  <span className="h-24 w-16 shrink-0 rounded bg-raised" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-[18px] uppercase leading-tight transition-colors duration-200 group-hover:text-accent">
+                    {item.title}
+                  </p>
+                  <p className="mt-1 text-[11px] text-faint">
+                    {[item.year, kind === "film" ? "Film" : "Série"].filter(Boolean).join(" — ")}
+                  </p>
+                  <p className="mt-1 text-[11px] text-faint sm:hidden">Ouvrir la fiche pour noter</p>
+                  <div className="mt-2 hidden sm:flex sm:items-center sm:gap-2">
+                    <span className="label text-faint">Ma note</span>
+                    <StarPicker
+                      value={ratings[item.tmdbId] ?? 0}
+                      disabled={busyId != null}
+                      onSelect={(n) => void rate(item, n)}
+                      label={`Noter ${item.title} sur 5 étoiles`}
+                      sizeClass="text-lg"
+                    />
+                  </div>
                 </div>
-              </div>
+              </Link>
               <button
                 type="button"
                 disabled={busyId != null}

@@ -82,7 +82,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                     </span>
                   </span>
                 </Link>
-                <div className="flex flex-col gap-1.5 border-t border-line-soft px-3 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                <div className="hidden border-t border-line-soft px-3 pb-3 pt-2 sm:flex sm:items-center sm:justify-between sm:gap-2">
                   <span className="label text-faint">Ma note</span>
                   <StarPicker
                     value={(rating ?? 0) / 2}

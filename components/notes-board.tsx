@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
@@ -32,6 +33,7 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
   const [searched, setSearched] = useState(false);
 
   const noun = kind === "film" ? "film" : "série";
+  const base = kind === "film" ? "/films" : "/series";
   // Titres notés depuis les propositions (sans recharger la page).
   const [extraRated, setExtraRated] = useState<RatedItem[]>([]);
   useEffect(() => {
@@ -127,7 +129,11 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
         <ul className="space-y-2">
           {results.map((r) => (
             <li key={r.tmdbId} className="rounded-card border border-line bg-inset p-2">
-              <div className="flex items-center gap-3">
+              <Link
+                href={`${base}/${r.tmdbId}`}
+                className="group flex items-center gap-3"
+                aria-label={`Voir la fiche de ${r.title}`}
+              >
                 {r.poster ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
@@ -135,15 +141,18 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
                   <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-fg">{r.title}</p>
+                  <p className="truncate text-sm text-fg transition-colors duration-200 group-hover:text-accent">
+                    {r.title}
+                  </p>
                   <p className="text-[11px] text-faint">
                     {[r.year, `TMDB ${r.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10`]
                       .filter(Boolean)
                       .join(" — ")}
                   </p>
+                  <p className="mt-0.5 text-[11px] text-faint sm:hidden">Ouvrir la fiche pour noter</p>
                 </div>
-              </div>
-              <div className="mt-2 flex flex-col gap-1.5 border-t border-line-soft pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              </Link>
+              <div className="mt-2 hidden border-t border-line-soft pt-2 sm:flex sm:items-center sm:justify-between sm:gap-3">
                 <span className="label text-faint">Ma note</span>
                 <StarPicker
                   value={starsOf(r.tmdbId)}
@@ -180,20 +189,29 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
             {allRated.map((r) => (
               <li key={r.tmdbId} className="rounded-card border border-line bg-inset p-2">
                 <div className="flex items-center gap-3">
-                  {r.poster ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
-                  ) : (
-                    <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-fg">{r.title}</p>
-                    <p className="text-[11px] text-faint">
-                      {[r.year, `${r.stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/5 étoiles`]
-                        .filter(Boolean)
-                        .join(" — ")}
-                    </p>
-                  </div>
+                  <Link
+                    href={`${base}/${r.tmdbId}`}
+                    className="group flex min-w-0 flex-1 items-center gap-3"
+                    aria-label={`Voir la fiche de ${r.title}`}
+                  >
+                    {r.poster ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+                    ) : (
+                      <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm text-fg transition-colors duration-200 group-hover:text-accent">
+                        {r.title}
+                      </p>
+                      <p className="text-[11px] text-faint">
+                        {[r.year, `${r.stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/5 étoiles`]
+                          .filter(Boolean)
+                          .join(" — ")}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-faint sm:hidden">Ouvrir la fiche pour noter</p>
+                    </div>
+                  </Link>
                   <button
                     type="button"
                     disabled={busy}
@@ -203,7 +221,7 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
                     Retirer
                   </button>
                 </div>
-                <div className="mt-2 flex flex-col gap-1.5 border-t border-line-soft pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="mt-2 hidden border-t border-line-soft pt-2 sm:flex sm:items-center sm:justify-between sm:gap-3">
                   <span className="label text-faint">Ma note</span>
                   <StarPicker
                     value={r.stars}
