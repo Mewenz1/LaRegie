@@ -68,6 +68,7 @@ export type RawProviders = {
   results?: Record<
     string,
     {
+      link?: string;
       flatrate?: { provider_id: number; provider_name: string; logo_path: string | null }[];
       free?: { provider_id: number; provider_name: string; logo_path: string | null }[];
       ads?: { provider_id: number; provider_name: string; logo_path: string | null }[];
@@ -99,4 +100,9 @@ export function providerLabelForType(type: Provider["type"]): string {
   if (type === "flatrate") return "Abonnement";
   if (type === "free") return "Gratuit";
   return "Avec pub";
+}
+
+/** Lien TMDB de la fiche « où regarder » en France. */
+export function frWatchLink(raw: RawProviders | null | undefined): string | null {
+  return raw?.results?.FR?.link ?? null;
 }

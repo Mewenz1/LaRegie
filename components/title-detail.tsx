@@ -7,11 +7,19 @@ import { Poster } from "@/components/poster";
 import { TitleRating } from "@/components/title-rating";
 import { analyzeTitle, formatNote10 } from "@/lib/film-analysis";
 import { profileDisplayName } from "@/lib/profile";
+import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { loadProfile } from "@/lib/results";
-import { getTitle, hasTmdbKey, titleImages, type TitleImages, type TmdbTitle } from "@/lib/tmdb";
-import type { EnrichedTitle, MediaKind, ProfileView } from "@/lib/types";
+import { getTitle, hasTmdbKey, titleImages, watchProvidersFr, type TitleImages, type TmdbTitle } from "@/lib/tmdb";
+import type { EnrichedTitle, MediaKind, ProfileView, Provider } from "@/lib/types";
 
 const EMPTY_IMAGES: TitleImages = { backdrops: [], posters: [] };
+
+function providerInitials(name: string) {
+  const cleaned = name.replace(/[^A-Za-z0-9+ ]/g, " ").trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return cleaned.slice(0, 2).toUpperCase();
+}
 
 type EntryLookup = { profile: ProfileView | null; entry: EnrichedTitle | null; tmdbId: number };
 
@@ -46,11 +54,20 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   // Fiche et images TMDB : facultatives, la page se rabat sur l'import local.
   let detail: TmdbTitle | null = null;
   let images: TitleImages = EMPTY_IMAGES;
+  let providers: Provider[] = [];
+  let watchLink: string | null = null;
+  let providersError = false;
   if (hasTmdbKey()) {
-    [detail, images] = await Promise.all([
+    const [detailRes, imagesRes, rawProviders] = await Promise.all([
       getTitle(kind, tmdbId).catch(() => null),
       titleImages(kind, tmdbId).catch(() => EMPTY_IMAGES),
+      watchProvidersFr(kind, tmdbId).catch(() => null),
     ]);
+    detail = detailRes;
+    images = imagesRes;
+    providers = parseFrProviders(rawProviders);
+    watchLink = frWatchLink(rawProviders);
+    providersError = rawProviders == null;
   }
 
   // Un titre pas encore vu (liste de recommandations du profil) reste consultable via TMDB.
@@ -143,6 +160,53 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
             </p>
             {!detail && hasTmdbKey() && (
               <p className="mt-2 text-[11px] text-faint">TMDB ne répond pas : le résumé et les images manquent.</p>
+            )}
+          </section>
+
+          <section aria-labelledby="ou-regarder">
+            <h2 id="ou-regarder" className="label text-faint">
+              Où regarder en France
+            </h2>
+            {providers.length ? (
+              <>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {providers.map((p) => (
+                    <li
+                      key={`${p.code}-${p.type}`}
+                      className="flex items-center gap-2 rounded-full border border-line px-2.5 py-1 text-xs text-fg"
+                    >
+                      <span className="provider-dot" aria-hidden="true">
+                        {p.logo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.logo} alt="" loading="lazy" />
+                        ) : (
+                          <span>{providerInitials(p.name)}</span>
+                        )}
+                      </span>
+                      {p.name}
+                      <span className="text-faint">{providerLabelForType(p.type)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {watchLink && (
+                  <a
+                    href={watchLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-block text-[11px] text-faint underline hover:text-accent"
+                  >
+                    Voir toutes les offres sur TMDB ↗
+                  </a>
+                )}
+              </>
+            ) : (
+              <p className="mt-3 text-sm text-muted">
+                {!hasTmdbKey()
+                  ? "Information indisponible sans la clé TMDB."
+                  : providersError
+                    ? "Information indisponible pour le moment."
+                    : "Aucune plateforme en France pour le moment."}
+              </p>
             )}
           </section>
 
