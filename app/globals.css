@@ -454,6 +454,40 @@
   }
 }
 
+@keyframes home-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes home-marquee-4 {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-25%);
+  }
+}
+
+.home-marquee {
+  display: flex;
+  width: max-content;
+  animation: home-marquee var(--marquee-duration, 45s) linear infinite;
+  will-change: transform;
+}
+
+.home-marquee[data-copies="4"] {
+  animation-name: home-marquee-4;
+}
+
+.home-marquee:hover,
+.home-marquee:focus-within {
+  animation-play-state: paused;
+}
+
 @layer utilities {
   .panel-in {
     animation: panel-in var(--motion) ease-out;
@@ -488,7 +522,10 @@
     box-shadow: var(--glow-primary);
   }
 
-  
+  .home-marquee {
+    animation: none;
+    transform: none;
+  }
 }
 
 /* Curseur de préférence (0 à 10) : piste en dégradé, pouce rond. */

@@ -530,6 +530,101 @@ export async function discoverByCountries(kind: MediaKind, isos: string[], pages
   return [...out.values()];
 }
 
+export type HomePick = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  poster: string;
+  voteAverage: number;
+};
+
+export type HomePicks = {
+  day: HomePick[];
+  fresh: HomePick[];
+  old: HomePick[];
+};
+
+function toHomePicks(results: SearchResult[] | undefined, limit = 18): HomePick[] {
+  const out: HomePick[] = [];
+  const seen = new Set<number>();
+  for (const r of results ?? []) {
+    if (!r.poster_path || seen.has(r.id)) continue;
+    seen.add(r.id);
+    out.push({
+      tmdbId: r.id,
+      title: r.title ?? r.name ?? "Sans titre",
+      year: resultYear(r),
+      poster: `${IMG}/w342${r.poster_path}`,
+      voteAverage: Math.round((r.vote_average ?? 0) * 10) / 10,
+    });
+    if (out.length === limit) break;
+  }
+  return out;
+}
+
+async function trendingPicks(kind: MediaKind): Promise<HomePick[]> {
+  const path = kind === "film" ? "/trending/movie/day" : "/trending/tv/day";
+  const data = await tmdbGet<DiscoverResponse>(path, {}, 1000 * 60 * 60 * 6);
+  return toHomePicks(data.results);
+}
+
+async function discoverHomePicks(
+  kind: MediaKind,
+  filter: Record<string, string | number>,
+): Promise<HomePick[]> {
+  const path = kind === "film" ? "/discover/movie" : "/discover/tv";
+  const data = await tmdbGet<DiscoverResponse>(
+    path,
+    { include_adult: "false", sort_by: "vote_average.desc", page: 1, ...filter },
+    1000 * 60 * 60 * 12,
+  );
+  return toHomePicks(data.results);
+}
+
+/** Sélections de la page d'accueil : tendances du jour, nouveautés et titres anciens bien notés. */
+export async function homePicks(kind: MediaKind): Promise<HomePicks> {
+  const now = new Date();
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const yearsAgo = (years: number) => {
+    const d = new Date(now);
+    d.setUTCFullYear(d.getUTCFullYear() - years);
+    return iso(d);
+  };
+  const today = iso(now);
+  const freshFilter: Record<string, string | number> =
+    kind === "film"
+      ? {
+          "primary_release_date.gte": yearsAgo(2),
+          "primary_release_date.lte": today,
+          "vote_count.gte": 250,
+          "vote_average.gte": 7,
+        }
+      : {
+          "first_air_date.gte": yearsAgo(2),
+          "first_air_date.lte": today,
+          "vote_count.gte": 100,
+          "vote_average.gte": 7,
+        };
+  const oldFilter: Record<string, string | number> =
+    kind === "film"
+      ? {
+          "primary_release_date.lte": yearsAgo(10),
+          "vote_count.gte": 1200,
+          "vote_average.gte": 7.5,
+        }
+      : {
+          "first_air_date.lte": yearsAgo(10),
+          "vote_count.gte": 300,
+          "vote_average.gte": 7.5,
+        };
+  const [day, fresh, old] = await Promise.all([
+    trendingPicks(kind).catch(() => []),
+    discoverHomePicks(kind, freshFilter).catch(() => []),
+    discoverHomePicks(kind, oldFilter).catch(() => []),
+  ]);
+  return { day, fresh, old };
+}
+
 /** Photos et affiches d'un titre, pour la fiche détail. */
 export type TitleImages = { backdrops: string[]; posters: string[] };
 

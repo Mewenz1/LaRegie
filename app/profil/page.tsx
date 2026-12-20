@@ -41,6 +41,8 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   const backdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   const pseudo = account?.displayName?.trim() ?? "";
   const editHref = isFilm ? "/profil/modifier" : "/profil/modifier?type=tv";
+  const emptyLabel = isFilm ? "Choisis un film à recommander" : "Choisis une série à recommander";
+  const slots: Array<(typeof recoList)[number] | null> = Array.from({ length: 10 }, (_, i) => recoList[i] ?? null);
 
   return (
     <main className="pb-24">
@@ -60,7 +62,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
                 Ma liste de recommandations
               </h2>
               <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-                {isFilm ? "Films" : "Séries"} que tu recommandes, affichés sous ton image de fond.
+                {isFilm ? "Films" : "Séries"} que tu recommandes.
               </p>
             </div>
             <Link
@@ -71,9 +73,9 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
             </Link>
           </div>
 
-          {recoList.length > 0 ? (
-            <ul className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-5">
-              {recoList.map((item) => (
+          <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {slots.map((item, index) =>
+              item ? (
                 <li key={item.tmdbId} className="min-w-0">
                   <Link
                     href={isFilm ? `/films/${item.tmdbId}` : `/series/${item.tmdbId}`}
@@ -105,14 +107,23 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
                     {item.year && <p className="text-[11px] text-faint">{item.year}</p>}
                   </Link>
                 </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="card-surface mt-5 p-5 text-sm text-muted">
-              Aucune liste pour l&apos;instant. Ajoute jusqu&apos;à 10 {isFilm ? "films" : "séries"} dans « Modifier
-              mon profil ».
-            </p>
-          )}
+              ) : (
+                <li key={`vide-${index}`} className="min-w-0">
+                  <Link
+                    href={editHref}
+                    className="group block"
+                    aria-label={emptyLabel}
+                  >
+                    <div className="grid aspect-[2/3] place-items-center rounded-card border border-dashed border-line bg-inset p-3 text-center transition-colors duration-200 group-hover:border-accent">
+                      <span className="text-xs leading-snug text-faint transition-colors duration-200 group-hover:text-fg">
+                        {emptyLabel}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ),
+            )}
+          </ul>
         </section>
       </div>
     </main>

@@ -82,11 +82,15 @@ export function SiteHeader() {
 
   function currentSpaceType(): "tv" | "film" {
     if (pathname.startsWith("/series")) return "tv";
-    if (pathname.startsWith("/profil") && typeof window !== "undefined") {
-      return new URLSearchParams(window.location.search).get("type") === "tv" ? "tv" : "film";
+    if (pathname.startsWith("/films")) return "film";
+    if (typeof window !== "undefined") {
+      const type = new URLSearchParams(window.location.search).get("type");
+      if (type === "tv" || type === "series") return "tv";
     }
     return "film";
   }
+
+  const profileHref = currentSpaceType() === "tv" ? "/profil?type=tv" : "/profil";
 
   function goEdit() {
     const suffix = currentSpaceType() === "tv" ? "?type=tv" : "";
@@ -150,7 +154,7 @@ export function SiteHeader() {
                 className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-panel border border-line bg-panel-solid p-1.5 shadow-2xl"
               >
                 <Link
-                  href="/profil"
+                  href={profileHref}
                   role="menuitem"
                   className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
                 >

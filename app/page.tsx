@@ -1,4 +1,10 @@
 import Link from "next/link";
+import { HomeCarousel } from "@/components/home-carousel";
+import { hasTmdbKey, homePicks, type HomePicks } from "@/lib/tmdb";
+
+export const dynamic = "force-dynamic";
+
+const EMPTY_PICKS: HomePicks = { day: [], fresh: [], old: [] };
 
 const FEATURES = [
   {
@@ -43,7 +49,13 @@ const FEATURES = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [tvPicks, filmPicks] = await Promise.all([
+    hasTmdbKey() ? homePicks("tv").catch(() => EMPTY_PICKS) : Promise.resolve(EMPTY_PICKS),
+    hasTmdbKey() ? homePicks("film").catch(() => EMPTY_PICKS) : Promise.resolve(EMPTY_PICKS),
+  ]);
+  const hasPicks = [tvPicks, filmPicks].some((p) => p.day.length + p.fresh.length + p.old.length > 0);
+
   return (
     <main className="mx-auto max-w-5xl px-5 pb-20">
       <section className="pb-14 pt-16 sm:pt-24">
@@ -89,6 +101,13 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+
+      {hasPicks && (
+        <div className="mb-12 space-y-10">
+          <HomeCarousel kind="tv" data={tvPicks} />
+          <HomeCarousel kind="film" data={filmPicks} />
+        </div>
+      )}
 
       <section id="fonctionnalites" className="border-t border-line pt-10">
         <p className="label text-accent">Fonctionnalités</p>
