@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GuestNotice } from "./guest-notice";
 import { NoProfile } from "./empty-state";
 import { HistoryIncomplete } from "./history-incomplete";
 import { PlatformControls } from "./platform-controls";
@@ -234,6 +235,7 @@ export async function ResultsPage({
           )}
         </div>
       </div>
+      {historyComplete && sorted.length > 0 && <GuestNotice />}
     </main>
   );
 }

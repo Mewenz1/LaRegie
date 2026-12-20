@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CountryFlag } from "./country-flag";
 import { NoProfile } from "./empty-state";
+import { GuestNotice } from "./guest-notice";
 import { HistoryIncomplete } from "./history-incomplete";
 import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
@@ -198,6 +199,7 @@ export async function CollectionPage({
       </div>
         </>
       )}
+      {items.length > 0 && <GuestNotice />}
     </main>
   );
 }

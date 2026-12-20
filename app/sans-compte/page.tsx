@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { GenreNotesForm } from "@/components/genre-notes-form";
+import { GuestNotice } from "@/components/guest-notice";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SpaceNav } from "@/components/space-nav";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
@@ -174,6 +175,7 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
           <SuggestionExplorer items={result.items} rateable ratings={notesCtx?.ratedStars ?? {}} compact />
         </section>
       )}
+      {result.items.length > 0 && <GuestNotice />}
     </main>
   );
 }

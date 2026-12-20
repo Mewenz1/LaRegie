@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Anton, Inter } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
-import { GuestNotice } from "@/components/guest-notice";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SpaceSwitcher } from "@/components/space-switcher";
@@ -49,7 +48,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}>
           <SpaceSwitcher />
         </Suspense>
-        <GuestNotice />
       </body>
     </html>
   );

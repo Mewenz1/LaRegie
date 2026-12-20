@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GuestNotice } from "@/components/guest-notice";
 import { NotesBoard, type RatedItem } from "@/components/notes-board";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SpaceNav } from "@/components/space-nav";
@@ -134,6 +135,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
           )}
         </section>
       </div>
+      {items.length > 0 && <GuestNotice />}
     </main>
   );
 }
