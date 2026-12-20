@@ -70,7 +70,7 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
 
       <header className="mt-6">
         <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Mon compte</p>
-        <h1 className="mt-2 font-display text-[clamp(2.75rem,7vw,4.5rem)] uppercase leading-[0.9] tracking-[-0.015em]">
+        <h1 className="mt-2 break-words font-display text-[clamp(2.25rem,9vw,4.5rem)] uppercase leading-[0.9] tracking-[-0.015em]">
           Modifier mon profil
         </h1>
         <div className="mt-4 flex flex-wrap gap-2">

@@ -54,10 +54,10 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
           const rating = ratingOf(entry);
           return (
             <li key={entry.tmdbId}>
-              <article className="suggestion-card group overflow-hidden rounded-card border border-line bg-panel">
+              <article className="suggestion-card group flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel">
                 <Link
                   href={`${base}/${entry.tmdbId}`}
-                  className="block"
+                  className="block flex-1"
                   aria-label={`Voir la fiche de ${entry.title}`}
                 >
                   <span className="relative block aspect-[2/3] overflow-hidden bg-raised">
@@ -82,7 +82,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                     </span>
                   </span>
                 </Link>
-                <div className="flex items-center justify-between gap-2 border-t border-line-soft px-3 pb-3 pt-2">
+                <div className="flex flex-col gap-1.5 border-t border-line-soft px-3 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                   <span className="label text-faint">Ma note</span>
                   <StarPicker
                     value={(rating ?? 0) / 2}

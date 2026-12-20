@@ -348,7 +348,7 @@ export function FavouritesEditor({
       )}
 
       <ul
-        className={`grid gap-2 ${max > 3 ? "grid-cols-5" : "grid-cols-3"} ${
+        className={`grid gap-2 ${max > 3 ? "grid-cols-2 sm:grid-cols-5" : "grid-cols-3"} ${
           compact ? "max-w-[360px]" : max > 3 ? "" : "max-w-3xl gap-3 sm:gap-4"
         }`}
       >

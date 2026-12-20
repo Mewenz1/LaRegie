@@ -92,7 +92,7 @@ export async function CollectionPage({
           <p className="label text-accent">
             {TYPE_LABEL[type]} · {kindLabel(kind)}
           </p>
-          <h1 className="mt-3 flex items-center gap-3 font-display text-[clamp(3.5rem,7vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+          <h1 className="mt-3 flex items-center gap-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {type === "pays" && <CountryFlag name={label} />}
             {label}
           </h1>
@@ -154,7 +154,7 @@ export async function CollectionPage({
                     key={c.slug}
                     href={hrefWith(`${base}/genre/${c.slug}`, { exclude: current })}
                     aria-current={c.slug === slug ? "page" : undefined}
-                    className={`chip px-3 py-1.5 text-[13px] ${c.slug === slug ? "chip-active" : ""}`}
+                    className={`chip px-2.5 py-1.5 text-[12px] sm:px-3 sm:text-[13px] ${c.slug === slug ? "chip-active" : ""}`}
                   >
                     <span>{c.name}</span>
                   </Link>
@@ -168,7 +168,7 @@ export async function CollectionPage({
                       key={c.slug}
                       href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
                       aria-current={type === "continent" && c.slug === slug ? "page" : undefined}
-                      className={`chip px-3 py-1.5 text-[13px] ${
+                      className={`chip px-2.5 py-1.5 text-[12px] sm:px-3 sm:text-[13px] ${
                         type === "continent" && c.slug === slug ? "chip-active" : ""
                       }`}
                     >

@@ -79,7 +79,7 @@ function Card({
   onExclude: (item: SuggestionView) => void;
 }) {
   return (
-    <article className={`suggestion-card group relative rounded-card border border-line bg-panel ${glow ? "is-glow" : ""}`}>
+    <article className={`suggestion-card group relative flex h-full flex-col rounded-card border border-line bg-panel ${glow ? "is-glow" : ""}`}>
       <div className="relative">
         <button
           type="button"
@@ -119,9 +119,9 @@ function Card({
         </button>
       </div>
 
-      <div className={compact ? "px-2.5 pb-3 pt-2.5" : "px-3.5 pb-4 pt-3"}>
+      <div className={`flex flex-1 flex-col ${compact ? "px-2.5 pb-3 pt-2.5" : "px-3.5 pb-4 pt-3"}`}>
         <h3
-          className={`font-display uppercase leading-[1.05] tracking-[0.01em] ${compact ? "text-[16px]" : "text-[19px]"}`}
+          className={`line-clamp-2 min-h-[2.1em] break-words font-display uppercase leading-[1.05] tracking-[0.01em] ${compact ? "text-[16px]" : "text-[19px]"}`}
         >
           <button
             type="button"
@@ -132,39 +132,46 @@ function Card({
           </button>
         </h3>
         <p
-          className={`label flex flex-wrap items-center gap-y-1 text-faint ${
-            compact ? "mt-1.5 gap-x-1.5 text-[10px]" : "mt-2 gap-x-2"
+          className={`label flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-faint ${
+            compact ? "mt-1.5 text-[10px]" : "mt-2"
           }`}
         >
           {item.countryName && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex shrink-0 items-center gap-1.5">
               <CountryFlag name={item.countryName} />
               {countryLabel(item.countryName)}
             </span>
           )}
-          <span>{[item.year, item.genres.slice(0, 2).join(" · ")].filter(Boolean).join(" — ")}</span>
+          <span className="truncate">{[item.year, item.genres.slice(0, 2).join(" · ")].filter(Boolean).join(" — ")}</span>
         </p>
-        {item.director ? (
-          <p
-            className={`line-clamp-2 leading-relaxed text-muted ${
-              compact ? "mt-1.5 text-[12px]" : "mt-2 text-[13px]"
-            }`}
-          >
-            <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
-            {item.director}
-          </p>
-        ) : item.reason ? (
-          <p className={`line-clamp-2 leading-relaxed text-muted ${compact ? "mt-1.5 text-[12px]" : "mt-2 text-[13px]"}`}>
-            {item.reason}
-          </p>
-        ) : null}
-        {!item.providers.length && (
-          <p className={`text-accent-2 ${compact ? "mt-1.5 text-[10px]" : "mt-2 text-[11px]"}`}>Non disponible en France</p>
-        )}
+        {/* Toujours deux lignes réservées : la carte garde la même forme avec ou sans réalisateur. */}
+        <p
+          className={`line-clamp-2 min-h-[3.25em] break-words leading-relaxed text-muted ${
+            compact ? "mt-1.5 text-[12px]" : "mt-2 text-[13px]"
+          }`}
+        >
+          {item.director ? (
+            <>
+              <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
+              {item.director}
+            </>
+          ) : (
+            item.reason ?? ""
+          )}
+        </p>
+        {/* Même hauteur pour toutes les cartes, disponible en France ou non. */}
+        <p
+          className={`${compact ? "mb-1.5 min-h-[1.3em] text-[10px]" : "mb-2 min-h-[1.5em] text-[11px]"} ${
+            item.providers.length ? "invisible" : "text-accent-2"
+          }`}
+          aria-hidden={item.providers.length ? "true" : undefined}
+        >
+          {item.providers.length ? "\u00a0" : "Non disponible en France"}
+        </p>
         {rateable && (
           <div
-            className={`flex items-center justify-between gap-2 border-t border-line-soft ${
-              compact ? "mt-1.5 pt-1.5" : "mt-2 pt-2"
+            className={`mt-auto flex flex-col gap-1.5 border-t border-line-soft pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 ${
+              compact ? "sm:pt-1.5" : ""
             }`}
           >
             <span className="label text-faint">Ma note</span>
@@ -277,7 +284,7 @@ function DetailPanel({
           </div>
 
           {rateable && (
-            <div className="flex items-center justify-between gap-3 rounded-card border border-line px-4 py-3">
+            <div className="flex flex-col gap-2 rounded-card border border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
               <span className="text-xs leading-relaxed text-muted">
                 Ta note (le titre passe dans « Vus » et quitte les propositions)
               </span>

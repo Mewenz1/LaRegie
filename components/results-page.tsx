@@ -112,7 +112,7 @@ export async function ResultsPage({
                   ? "mes notes"
                   : profile.source}
           </p>
-          <h1 className="mt-3 font-display text-[clamp(3.5rem,7vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+          <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {profileDisplayName({ ...profile, kind })}
           </h1>
           {profile.bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>}
@@ -165,14 +165,14 @@ export async function ResultsPage({
             <>
           <div className="card-surface relative z-20 space-y-3 p-4" aria-label="Filtres genre, continent et pays">
             {genres.length > 0 && (
-              <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                <h2 className="label w-20 shrink-0 pt-1 text-faint">Genre</h2>
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:gap-y-2">
+                <h2 className="label text-faint sm:w-20 sm:shrink-0 sm:pt-1">Genre</h2>
                 <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                   {genres.map((g) => (
                     <Link
                       key={g.slug}
                       href={hrefWith(`${base}/genre/${g.slug}`, { exclude: current })}
-                      className="chip px-2.5 py-1 text-[11px]"
+                      className="chip px-2.5 py-1.5 text-[11px]"
                     >
                       <span>{g.name}</span>
                     </Link>
@@ -182,14 +182,14 @@ export async function ResultsPage({
               </div>
             )}
 
-            <div className="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-line-soft pt-3">
-              <h2 className="label w-20 shrink-0 pt-1 text-faint">Continent</h2>
+            <div className="flex flex-col gap-2 border-t border-line-soft pt-3 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:gap-y-2">
+              <h2 className="label text-faint sm:w-20 sm:shrink-0 sm:pt-1">Continent</h2>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                 {CONTINENTS.map((c) => (
                   <Link
                     key={c.slug}
                     href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
-                    className="chip px-2.5 py-1 text-[11px]"
+                    className="chip px-2.5 py-1.5 text-[11px]"
                   >
                     {c.name}
                   </Link>
@@ -197,8 +197,8 @@ export async function ResultsPage({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-soft pt-3">
-              <h2 className="label w-20 shrink-0 text-faint">Pays</h2>
+            <div className="flex flex-col gap-2 border-t border-line-soft pt-3 sm:flex-row sm:items-center sm:gap-x-4 sm:gap-y-2">
+              <h2 className="label text-faint sm:w-20 sm:shrink-0">Pays</h2>
               <CountrySelect base={base} sans={current} />
             </div>
           </div>

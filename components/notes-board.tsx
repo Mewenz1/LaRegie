@@ -126,28 +126,33 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
       {results.length > 0 && (
         <ul className="space-y-2">
           {results.map((r) => (
-            <li key={r.tmdbId} className="flex items-center gap-3 rounded-card border border-line bg-inset p-2">
-              {r.poster ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
-              ) : (
-                <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-fg">{r.title}</p>
-                <p className="text-[11px] text-faint">
-                  {[r.year, `TMDB ${r.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10`]
-                    .filter(Boolean)
-                    .join(" — ")}
-                </p>
+            <li key={r.tmdbId} className="rounded-card border border-line bg-inset p-2">
+              <div className="flex items-center gap-3">
+                {r.poster ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+                ) : (
+                  <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-fg">{r.title}</p>
+                  <p className="text-[11px] text-faint">
+                    {[r.year, `TMDB ${r.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10`]
+                      .filter(Boolean)
+                      .join(" — ")}
+                  </p>
+                </div>
               </div>
-              <StarPicker
-                value={starsOf(r.tmdbId)}
-                disabled={busy}
-                onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
-                label="Note sur 5 étoiles"
-                sizeClass="text-xl"
-              />
+              <div className="mt-2 flex flex-col gap-1.5 border-t border-line-soft pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <span className="label text-faint">Ma note</span>
+                <StarPicker
+                  value={starsOf(r.tmdbId)}
+                  disabled={busy}
+                  onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
+                  label="Note sur 5 étoiles"
+                  sizeClass="text-xl"
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -173,36 +178,41 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
         ) : (
           <ul className="mt-3 space-y-2">
             {allRated.map((r) => (
-              <li key={r.tmdbId} className="flex items-center gap-3 rounded-card border border-line bg-inset p-2">
-                {r.poster ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
-                ) : (
-                  <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-fg">{r.title}</p>
-                  <p className="text-[11px] text-faint">
-                    {[r.year, `${r.stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/5 étoiles`]
-                      .filter(Boolean)
-                      .join(" — ")}
-                  </p>
+              <li key={r.tmdbId} className="rounded-card border border-line bg-inset p-2">
+                <div className="flex items-center gap-3">
+                  {r.poster ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+                  ) : (
+                    <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-fg">{r.title}</p>
+                    <p className="text-[11px] text-faint">
+                      {[r.year, `${r.stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/5 étoiles`]
+                        .filter(Boolean)
+                        .join(" — ")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void send({ tmdbId: r.tmdbId, stars: null })}
+                    className="shrink-0 rounded-full border border-line px-2.5 py-1.5 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg disabled:opacity-60"
+                  >
+                    Retirer
+                  </button>
                 </div>
-                <StarPicker
-                  value={r.stars}
-                  disabled={busy}
-                  onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
-                  label="Note sur 5 étoiles"
-                  sizeClass="text-xl"
-                />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void send({ tmdbId: r.tmdbId, stars: null })}
-                  className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg disabled:opacity-60"
-                >
-                  Retirer
-                </button>
+                <div className="mt-2 flex flex-col gap-1.5 border-t border-line-soft pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <span className="label text-faint">Ma note</span>
+                  <StarPicker
+                    value={r.stars}
+                    disabled={busy}
+                    onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
+                    label="Note sur 5 étoiles"
+                    sizeClass="text-xl"
+                  />
+                </div>
               </li>
             ))}
           </ul>

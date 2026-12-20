@@ -134,7 +134,7 @@ export function ExcludedBoard({
                 <p className="mt-1 text-[11px] text-faint">
                   {[item.year, kind === "film" ? "Film" : "Série"].filter(Boolean).join(" — ")}
                 </p>
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                   <span className="label text-faint">Ma note</span>
                   <StarPicker
                     value={ratings[item.tmdbId] ?? 0}

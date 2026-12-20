@@ -76,7 +76,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       <p className="label text-accent">
         {isFilm ? "Espace films" : "Espace séries"} · {viewer?.kind === "account" ? "mon compte" : "sans compte"}
       </p>
-      <h1 className="mt-3 max-w-2xl font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+      <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Note ce que tu as vu.
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">

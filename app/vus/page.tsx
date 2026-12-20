@@ -83,7 +83,7 @@ export default async function WatchedPage({
       <header className="mt-6 flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
           <p className="label text-accent">Historique · {profileDisplayName({ ...profile, kind })}</p>
-          <h1 className="mt-3 font-display text-[clamp(2.75rem,6.5vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+          <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,9vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {kind === "film" ? "Mes films vus" : "Mes séries vues"}
           </h1>
           <p className="mt-4 text-[15px] text-muted">

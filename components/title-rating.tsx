@@ -46,7 +46,7 @@ export function TitleRating({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-inset px-3 py-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-inset px-3 py-2">
       <span className="label text-faint">Ma note</span>
       <StarPicker
         value={(rating ?? 0) / 2}

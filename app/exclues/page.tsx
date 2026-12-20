@@ -27,7 +27,7 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
         <SpaceNav kind={kind} active="exclus" />
       </div>
       <p className="label text-accent">Espace {kind === "film" ? "films" : "séries"}</p>
-      <h1 className="mt-3 max-w-2xl font-display text-[clamp(3rem,6vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+      <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Titres exclus.
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">

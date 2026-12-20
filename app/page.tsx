@@ -58,8 +58,8 @@ export default async function HomePage() {
     <main className="mx-auto max-w-5xl px-5 pb-20">
       <section className="pb-14 pt-16 sm:pt-24">
         <p className="label text-accent">Recommandations personnelles · France</p>
-        <h1 className="mt-5 max-w-3xl font-display text-[clamp(3.25rem,8vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-          Le bon film ou la bonne série, selon tes goûts.
+        <h1 className="mt-5 max-w-3xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+          Ton prochain coup de cœur est déjà là.
         </h1>
         <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted">
           Choisis ton espace : des recommandations claires pour les films et pour les séries, à partir de tes
