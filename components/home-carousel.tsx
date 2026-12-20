@@ -77,7 +77,6 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || data.length === 0) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0;
     let last = performance.now();
     let paused = false;
@@ -96,7 +95,7 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
       const dt = Math.min(64, now - last);
       last = now;
       const half = el.scrollWidth / 2;
-      if (!paused && !document.hidden && half > el.clientWidth) {
+      if (!paused && half > el.clientWidth) {
         el.scrollLeft += (28 * dt) / 1000;
         if (el.scrollLeft >= half) el.scrollLeft -= half;
       }

@@ -478,28 +478,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-
-  .suggestion-card:hover,
-  .suggestion-card:focus-within {
-    transform: none;
-    box-shadow: none;
-  }
-
-  .suggestion-card.is-glow {
-    box-shadow: var(--glow-primary);
-  }
-
-}
-
 /* Curseur de préférence (0 à 10) : piste en dégradé, pouce rond. */
 .range-pref {
   -webkit-appearance: none;
