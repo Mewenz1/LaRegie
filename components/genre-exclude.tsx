@@ -19,9 +19,9 @@ export function GenreExclude({
   const active = current ? genres.find((g) => g.slug === current) : undefined;
 
   return (
-    <details className="group relative">
+    <details className="group relative min-w-0 max-w-full shrink-0">
       <summary
-        className={`chip cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-[12px] [&::-webkit-details-marker]:hidden ${
+        className={`chip max-w-full cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-[12px] [&::-webkit-details-marker]:hidden ${
           active ? "chip-active" : ""
         }`}
       >
@@ -31,7 +31,7 @@ export function GenreExclude({
         </span>
       </summary>
 
-      <ul className="absolute right-0 z-30 mt-2 hidden max-h-64 w-56 overflow-y-auto rounded-card border border-line bg-panel-solid p-1 shadow-xl group-open:block">
+      <ul className="absolute right-0 z-30 mt-2 hidden max-h-64 w-56 max-w-[calc(100vw-2.5rem)] overflow-y-auto rounded-card border border-line bg-panel-solid p-1 shadow-xl group-open:block">
         <li>
           <Link
             href={hrefWith(path, { sort })}

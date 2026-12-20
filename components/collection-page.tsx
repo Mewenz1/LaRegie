@@ -145,7 +145,7 @@ export async function CollectionPage({
       ) : (
         <>
       <div className="card-surface relative z-20 mt-8 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             {type === "genre" ? (
               <div className="flex flex-wrap gap-1.5 pb-1" aria-label="Genres">
@@ -154,9 +154,9 @@ export async function CollectionPage({
                     key={c.slug}
                     href={hrefWith(`${base}/genre/${c.slug}`, { exclude: current })}
                     aria-current={c.slug === slug ? "page" : undefined}
-                    className={`chip px-2.5 py-1.5 text-[12px] sm:px-3 sm:text-[13px] ${c.slug === slug ? "chip-active" : ""}`}
+                    className={`chip max-w-full px-2.5 py-1.5 text-[12px] sm:px-3 sm:text-[13px] ${c.slug === slug ? "chip-active" : ""}`}
                   >
-                    <span>{c.name}</span>
+                    <span className="truncate">{c.name}</span>
                   </Link>
                 ))}
               </div>
@@ -168,11 +168,11 @@ export async function CollectionPage({
                       key={c.slug}
                       href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
                       aria-current={type === "continent" && c.slug === slug ? "page" : undefined}
-                      className={`chip px-2.5 py-1.5 text-[12px] sm:px-3 sm:text-[13px] ${
+                      className={`chip max-w-full px-2.5 py-1.5 text-[12px] sm:px-3 sm:text-[13px] ${
                         type === "continent" && c.slug === slug ? "chip-active" : ""
                       }`}
                     >
-                      <span>{c.name}</span>
+                      <span className="truncate">{c.name}</span>
                     </Link>
                   ))}
                 </div>

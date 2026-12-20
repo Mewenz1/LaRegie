@@ -76,32 +76,30 @@ export default async function HomePage() {
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             <Link
               href="/films"
-              className="card-surface flex flex-col justify-between gap-8 p-6 transition-colors duration-200 hover:border-accent sm:p-7"
+              className="card-surface flex flex-col justify-between gap-8 bg-night/70 p-6 transition-colors duration-200 hover:border-accent hover:bg-night/80 sm:p-7"
             >
               <div>
-                <p className="label text-accent">Espace films</p>
-                <p className="mt-3 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
+                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
                 <p className="mt-3 text-sm leading-relaxed text-muted">
                   Import Letterboxd, recommandations, films vus, notes, genres et exclus.
                 </p>
               </div>
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
-                Entrer dans l&apos;espace films <span aria-hidden="true">→</span>
+                Voir les films <span aria-hidden="true">→</span>
               </span>
             </Link>
             <Link
               href="/series"
-              className="card-surface flex flex-col justify-between gap-8 p-6 transition-colors duration-200 hover:border-accent-2 sm:p-7"
+              className="card-surface flex flex-col justify-between gap-8 bg-night/70 p-6 transition-colors duration-200 hover:border-accent-2 hover:bg-night/80 sm:p-7"
             >
               <div>
-                <p className="label text-accent-2">Espace séries</p>
-                <p className="mt-3 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
+                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
                 <p className="mt-3 text-sm leading-relaxed text-muted">
                   Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
                 </p>
               </div>
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-accent-2">
-                Entrer dans l&apos;espace séries <span aria-hidden="true">→</span>
+                Voir les séries <span aria-hidden="true">→</span>
               </span>
             </Link>
           </div>

@@ -37,7 +37,8 @@ export function ProfileHero({
 
   return (
     <header className="relative -mt-16 w-full border-b border-line">
-      <div className="absolute inset-0 overflow-hidden">
+      {/* Mobile : bande 16:9 pleine largeur, non zoomée. Ordinateur : plein cadre sur 760 px. */}
+      <div className="relative aspect-video w-full overflow-hidden sm:absolute sm:inset-0 sm:aspect-auto sm:h-full">
         {backdrop ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={backdrop} alt="" aria-hidden="true" className="h-full w-full object-cover" />
@@ -46,7 +47,7 @@ export function ProfileHero({
         )}
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night via-night/55 to-night/25" />
       </div>
-      <div className="relative mx-auto flex min-h-[520px] max-w-6xl flex-col justify-end px-5 pb-10 pt-24 sm:min-h-[760px]">
+      <div className="relative mx-auto flex max-w-6xl flex-col justify-end px-5 pb-10 pt-5 sm:min-h-[760px] sm:pt-24">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <div className="min-w-0 max-w-2xl">
             <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>

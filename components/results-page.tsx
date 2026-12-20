@@ -172,9 +172,9 @@ export async function ResultsPage({
                     <Link
                       key={g.slug}
                       href={hrefWith(`${base}/genre/${g.slug}`, { exclude: current })}
-                      className="chip px-2.5 py-1.5 text-[11px]"
+                      className="chip max-w-full px-2.5 py-1.5 text-[11px]"
                     >
-                      <span>{g.name}</span>
+                      <span className="truncate">{g.name}</span>
                     </Link>
                   ))}
                 </div>
@@ -189,9 +189,9 @@ export async function ResultsPage({
                   <Link
                     key={c.slug}
                     href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
-                    className="chip px-2.5 py-1.5 text-[11px]"
+                    className="chip max-w-full px-2.5 py-1.5 text-[11px]"
                   >
-                    {c.name}
+                    <span className="truncate">{c.name}</span>
                   </Link>
                 ))}
               </div>

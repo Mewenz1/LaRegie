@@ -27,7 +27,7 @@ export function HeroStage({ credits, children }: HeroStageProps) {
         {videoOn ? (
           <video
             ref={videoRef}
-            className="h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
             autoPlay
             muted
             loop
@@ -37,7 +37,12 @@ export function HeroStage({ credits, children }: HeroStageProps) {
             <source src="/accueil-extraits.mp4" type="video/mp4" />
           </video>
         ) : (
-          <img src="/accueil-fixe.jpg" alt="" className="h-full w-full object-cover" />
+          // Mobile : bande 16:9 pleine largeur, non zoomée. Ordinateur : plein cadre.
+          <div className="absolute inset-x-0 top-0 aspect-video w-full overflow-hidden sm:inset-0 sm:aspect-auto sm:h-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/accueil-fixe.jpg" alt="" className="h-full w-full object-cover" />
+            <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-transparent to-night" />
+          </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-night/70 via-night/55 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-accent/15 via-transparent to-accent-2/15" />

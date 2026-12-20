@@ -143,7 +143,7 @@ export function GenreNotesForm({
               <span className="min-w-0 flex-1 truncate text-[13px] text-fg sm:w-28 sm:flex-none">{o.name}</span>
               {/* Mobile : boutons − et +, plus faciles au doigt qu'un curseur. */}
               <div
-                className="flex items-center gap-2 sm:hidden"
+                className="flex shrink-0 items-center gap-1.5 sm:hidden sm:gap-2"
                 role="group"
                 aria-label={`Note pour ${o.name} sur 10`}
               >
@@ -152,11 +152,11 @@ export function GenreNotesForm({
                   onClick={() => setNote(o.slug, note - 1)}
                   disabled={note <= 0}
                   aria-label={`Baisser ${o.name}`}
-                  className="grid h-10 w-10 place-items-center rounded-full border border-line text-lg leading-none text-fg transition-colors duration-200 hover:border-accent disabled:opacity-40"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line text-lg leading-none text-fg transition-colors duration-200 hover:border-accent disabled:opacity-40"
                 >
                   −
                 </button>
-                <span className={`w-12 text-center text-sm tabular-nums ${tone}`} aria-live="polite">
+                <span className={`w-11 shrink-0 text-center text-sm tabular-nums ${tone}`} aria-live="polite">
                   {note}/10
                 </span>
                 <button
@@ -164,7 +164,7 @@ export function GenreNotesForm({
                   onClick={() => setNote(o.slug, note + 1)}
                   disabled={note >= 10}
                   aria-label={`Monter ${o.name}`}
-                  className="grid h-10 w-10 place-items-center rounded-full border border-line text-lg leading-none text-fg transition-colors duration-200 hover:border-accent disabled:opacity-40"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line text-lg leading-none text-fg transition-colors duration-200 hover:border-accent disabled:opacity-40"
                 >
                   +
                 </button>
