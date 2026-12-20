@@ -39,8 +39,9 @@ export function HeroStage({ credits, children }: HeroStageProps) {
         ) : (
           <img src="/accueil-fixe.jpg" alt="" className="h-full w-full object-cover" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-night/70 via-night/55 to-night" />
+        <div className="absolute inset-0 bg-gradient-to-b from-night/70 via-night/55 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-accent/15 via-transparent to-accent-2/15" />
+        <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-night/70 to-night" />
       </div>
 
       <div className="mx-auto max-w-5xl px-5">
