@@ -80,6 +80,8 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
     let raf = 0;
     let last = performance.now();
     let paused = false;
+    // Position en décimal : le navigateur arrondit scrollLeft à l'entier, donc on accumule à part.
+    let pos = el.scrollLeft;
     const pause = () => {
       paused = true;
     };
@@ -95,9 +97,12 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
       const dt = Math.min(64, now - last);
       last = now;
       const half = el.scrollWidth / 2;
-      if (!paused && half > el.clientWidth) {
-        el.scrollLeft += (28 * dt) / 1000;
-        if (el.scrollLeft >= half) el.scrollLeft -= half;
+      if (paused || Math.abs(el.scrollLeft - pos) > 1.5) {
+        pos = el.scrollLeft;
+      } else if (half > el.clientWidth) {
+        pos += (28 * dt) / 1000;
+        if (pos >= half) pos -= half;
+        el.scrollLeft = pos;
       }
       raf = requestAnimationFrame(step);
     };
