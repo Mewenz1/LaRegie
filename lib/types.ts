@@ -74,6 +74,8 @@ export type ProfileView = {
   totalCount: number | null;
   historyRead: number;
   historyComplete: boolean;
+  /** Des notes ont changé depuis le dernier calcul des recommandations. */
+  prefsDirty: boolean;
   lastError: string | null;
   entries: EnrichedTitle[];
   watchlist: { tmdbId: number; title: string; year: number | null }[];

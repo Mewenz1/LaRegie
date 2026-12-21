@@ -236,7 +236,7 @@ export async function ResultsPage({
             </nav>
           </div>
 
-          <SuggestionExplorer items={sorted} rateable />
+          <SuggestionExplorer items={sorted} rateable needsSync={profile.prefsDirty} />
             </>
           )}
         </div>

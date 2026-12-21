@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
 import { formatNote10 } from "@/lib/film-analysis";
+import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
 /** Grille des titres vus : fiche détaillée et note modifiable aux étoiles. */
@@ -16,6 +17,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
   const [ratings, setRatings] = useState<Record<number, number | null>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { syncing, schedule } = useRecommendationsSync(kind);
 
   const ratingOf = (entry: EnrichedTitle) =>
     ratings[entry.tmdbId] !== undefined ? ratings[entry.tmdbId] : entry.rating;
@@ -33,6 +35,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+      schedule();
       router.refresh();
     } catch (err) {
       setRatings((prev) => ({ ...prev, [entry.tmdbId]: previous }));
@@ -47,6 +50,11 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
       {error && (
         <p className="rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-xs text-accent-2" role="alert">
           {error}
+        </p>
+      )}
+      {syncing && (
+        <p className="text-xs text-muted" role="status">
+          {SYNC_LABEL}
         </p>
       )}
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

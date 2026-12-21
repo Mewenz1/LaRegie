@@ -185,7 +185,7 @@ export async function CollectionPage({
       </div>
 
       <div className="mt-8">
-        <SuggestionExplorer items={items} rateable />
+        <SuggestionExplorer items={items} rateable needsSync={profile.prefsDirty} />
         {items.length === 0 && (
           <p className="mt-4 text-xs text-faint">
             Aucun titre pour ce {type === "genre" ? "genre" : type === "pays" ? "pays" : "continent"} avec les

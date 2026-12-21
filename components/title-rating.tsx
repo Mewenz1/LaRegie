@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
 import { formatNote10 } from "@/lib/film-analysis";
+import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { MediaKind } from "@/lib/types";
 
 /** Change la note d'un titre depuis sa fiche détail (films ou séries vus). */
@@ -22,6 +23,11 @@ export function TitleRating({
   const [rating, setRating] = useState<number | null>(initialRating);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { syncing, schedule } = useRecommendationsSync(kind);
+
+  useEffect(() => {
+    setRating(initialRating);
+  }, [initialRating]);
 
   async function rate(stars: number) {
     const previous = rating;
@@ -36,6 +42,7 @@ export function TitleRating({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+      schedule();
       router.refresh();
     } catch (err) {
       setRating(previous);
@@ -56,6 +63,11 @@ export function TitleRating({
         sizeClass="text-xl"
       />
       <span className="text-xs tabular-nums text-muted">{rating != null ? formatNote10(rating) : "Non noté"}</span>
+      {syncing && (
+        <span className="text-[11px] text-faint" role="status">
+          {SYNC_LABEL}
+        </span>
+      )}
       {error && (
         <span className="text-[11px] text-accent-2" role="alert">
           {error}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
+import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 
 export type ExcludedItem = {
   id: string;
@@ -33,6 +34,7 @@ export function ExcludedBoard({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const { syncing, schedule } = useRecommendationsSync(kind);
 
   async function removeFromExcluded(item: ExcludedItem) {
     setBusyId(item.tmdbId);
@@ -72,6 +74,7 @@ export function ExcludedBoard({
       setNotice(
         `« ${item.title} » noté ${stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} étoile${stars > 1 ? "s" : ""} : il quitte les exclus.`,
       );
+      schedule();
       router.refresh();
       window.dispatchEvent(
         new CustomEvent("regie:rated", {
@@ -104,9 +107,9 @@ export function ExcludedBoard({
           {error}
         </p>
       )}
-      {busyId != null && (
+      {(busyId != null || syncing) && (
         <p className="text-xs text-muted" role="status">
-          Enregistrement…
+          {busyId != null ? "Enregistrement…" : SYNC_LABEL}
         </p>
       )}
       {rows.length === 0 ? (

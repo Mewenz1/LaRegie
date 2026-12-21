@@ -7,6 +7,7 @@ import { COUNTRY_FR } from "@/lib/countries";
 import { Poster } from "./poster";
 import { ScoreRing } from "./score-ring";
 import { StarPicker } from "./star-picker";
+import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { Provider, SuggestionView } from "@/lib/types";
 
 const TYPE_LABEL: Record<Provider["type"], string> = {
@@ -388,6 +389,7 @@ export function SuggestionExplorer({
   rateable = false,
   ratings = {},
   compact = false,
+  needsSync = false,
 }: {
   items: SuggestionView[];
   /** Affiche les étoiles pour noter chaque titre (sans compte, par genre). */
@@ -396,8 +398,18 @@ export function SuggestionExplorer({
   ratings?: Record<number, number>;
   /** Cartes plus petites, 4 par ligne sur grand écran. */
   compact?: boolean;
+  /** Des notes ont changé depuis le dernier calcul : recalculer en arrivant sur la page. */
+  needsSync?: boolean;
 }) {
   const [selected, setSelected] = useState<SuggestionView | null>(null);
+  const { syncing, schedule, ensure } = useRecommendationsSync(items[0]?.mediaKind === "tv" ? "tv" : "film");
+  const autoSyncDone = useRef(false);
+  useEffect(() => {
+    // Recommandations marquées à recalculer (note changée) : on les met à jour tout de suite.
+    if (!needsSync || autoSyncDone.current) return;
+    autoSyncDone.current = true;
+    ensure();
+  }, [needsSync, ensure]);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
@@ -469,6 +481,8 @@ export function SuggestionExplorer({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+      // Recalcule les recommandations pour tenir compte de la nouvelle note.
+      schedule();
       // Prévient la liste « Mes titres notés » et le bouton « Actualiser les préférences ».
       window.dispatchEvent(
         new CustomEvent("regie:rated", {
@@ -493,7 +507,7 @@ export function SuggestionExplorer({
     } finally {
       setBusyId(null);
     }
-  }, []);
+  }, [schedule]);
 
   async function confirmExclude() {
     if (!pendingExclude || excludeBusy) return;
@@ -546,9 +560,9 @@ export function SuggestionExplorer({
               {rateError}
             </p>
           )}
-          {busyId != null && (
+          {(busyId != null || syncing) && (
             <p className="text-xs text-muted" role="status">
-              Enregistrement de la note…
+              {busyId != null ? "Enregistrement de la note…" : SYNC_LABEL}
             </p>
           )}
         </div>

@@ -1042,6 +1042,32 @@ export async function unrateTitle(ownerId: string, kind: MediaKind, tmdbId: numb
 }
 
 /**
+ * Recalcule les recommandations des profils du propriétaire dont les notes ont
+ * changé (profil actif et profil « notes »), une seule fois chacun.
+ * Appelé après une note pour que les propositions suivent les étoiles.
+ */
+export async function refreshDirtyProfiles(ownerId: string, kind: MediaKind): Promise<{ rebuilt: number }> {
+  const prefs = await getPrefs(ownerId);
+  const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  const notes = await findNotesProfile(kind, ownerId);
+  const ids = [...new Set([activeId, notes?.id].filter((id): id is string => Boolean(id)))];
+  let rebuilt = 0;
+  for (const id of ids) {
+    const profile = await db.profile.findUnique({ where: { id }, select: { source: true, prefsDirty: true } });
+    if (!profile || !profile.prefsDirty) continue;
+    // La démo et les anciens profils Letterboxd ne se recalculent pas depuis la base.
+    if (profile.source === "demo" || profile.source === "letterboxd") continue;
+    try {
+      await rebuildProfile(kind, id, ownerId, false);
+      rebuilt++;
+    } catch (err) {
+      console.error("[refresh-dirty]", id, err);
+    }
+  }
+  return { rebuilt };
+}
+
+/**
  * Recalcule les propositions à partir de toutes les notes (bouton « Actualiser les préférences »).
  * Même moteur et mêmes poids qu'un import.
  */

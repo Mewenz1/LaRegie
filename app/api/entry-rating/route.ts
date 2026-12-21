@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { findNotesProfile } from "@/lib/analyze";
 import { db } from "@/lib/db";
 import { userMessage } from "@/lib/errors";
 import { requireOwner } from "@/lib/owner";
@@ -47,6 +48,18 @@ export async function POST(request: Request) {
     }
     await db.entry.update({ where: { id: entry.id }, data: { rating } });
     await db.profile.update({ where: { id: profileId }, data: { prefsDirty: true } }).catch(() => undefined);
+    // Même titre dans le profil « notes » : on y garde la même étoile.
+    const notes = await findNotesProfile(kind, ownerId).catch(() => null);
+    if (notes && notes.id !== profileId) {
+      const notesEntry = await db.entry.findUnique({
+        where: { profileId_tmdbId: { profileId: notes.id, tmdbId } },
+        select: { id: true },
+      });
+      if (notesEntry) {
+        await db.entry.update({ where: { id: notesEntry.id }, data: { rating } });
+        await db.profile.update({ where: { id: notes.id }, data: { prefsDirty: true } }).catch(() => undefined);
+      }
+    }
     return NextResponse.json({ ok: true, rating });
   } catch (err) {
     console.error("[entry-rating]", err);

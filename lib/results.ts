@@ -53,6 +53,7 @@ export async function loadProfile(kind: MediaKind, prefs?: PrefsView): Promise<P
     totalCount: profile.totalCount,
     historyRead: profile.historyRead,
     historyComplete: profile.historyComplete,
+    prefsDirty: profile.prefsDirty,
     lastError: profile.lastError,
     entries: profile.entries.map((e) => ({
       tmdbId: e.tmdbId,

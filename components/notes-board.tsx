@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
+import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 
 type Kind = "film" | "tv";
 
@@ -31,6 +32,7 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
+  const { syncing, schedule } = useRecommendationsSync(kind);
 
   const noun = kind === "film" ? "film" : "série";
   const base = kind === "film" ? "/films" : "/series";
@@ -87,6 +89,7 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Enregistrement impossible.");
+      schedule();
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Enregistrement impossible.");
@@ -167,9 +170,9 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
         </ul>
       )}
 
-      {busy && (
+      {(busy || syncing) && (
         <p className="text-xs text-muted" role="status">
-          Enregistrement de la note…
+          {busy ? "Enregistrement de la note…" : SYNC_LABEL}
         </p>
       )}
       {error && (
