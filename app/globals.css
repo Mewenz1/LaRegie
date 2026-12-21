@@ -121,25 +121,30 @@
     }
   }
 
-  /* Espace films : fond bleu nuit. */
+  /* Espace films : fond bleu nuit et accents bleu clair / bleu foncé. */
   html[data-space="film"] {
     --color-night: #051226;
     --color-halo: #0c2145;
     --color-nav: rgba(5, 18, 38, 0.74);
+    --color-accent: #7ad1ff;
+    --color-accent-2: #3f6fff;
+    --color-accent-soft: rgba(122, 209, 255, 0.14);
+    --glow-primary: 0 0 40px rgba(122, 209, 255, 0.3);
+    --glow-hover: 0 0 40px rgba(63, 111, 255, 0.26);
   }
 
   html[data-space="film"] body::before {
     background-image:
       radial-gradient(
         circle 360px at 6% 2%,
-        rgba(64, 160, 255, 0.24) 0%,
-        rgba(64, 160, 255, 0.1) 38%,
+        rgba(122, 209, 255, 0.24) 0%,
+        rgba(122, 209, 255, 0.1) 38%,
         transparent 74%
       ),
       radial-gradient(
         circle 330px at 96% 98%,
-        rgba(40, 110, 255, 0.18) 0%,
-        rgba(40, 110, 255, 0.07) 40%,
+        rgba(63, 111, 255, 0.22) 0%,
+        rgba(63, 111, 255, 0.08) 40%,
         transparent 74%
       );
   }
