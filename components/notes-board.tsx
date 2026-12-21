@@ -45,10 +45,14 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
     function onRated(e: Event) {
       const d = (e as CustomEvent<{ kind?: string; tmdbId: number; title: string; year: number | null; poster: string | null; stars: number }>).detail;
       if (!d || d.kind !== kind) return;
-      setExtraRated((prev) => [
-        { tmdbId: d.tmdbId, title: d.title, year: d.year, poster: d.poster, stars: d.stars },
-        ...prev.filter((r) => r.tmdbId !== d.tmdbId),
-      ]);
+      setExtraRated((prev) =>
+        d.stars > 0
+          ? [
+              { tmdbId: d.tmdbId, title: d.title, year: d.year, poster: d.poster, stars: d.stars },
+              ...prev.filter((r) => r.tmdbId !== d.tmdbId),
+            ]
+          : prev.filter((r) => r.tmdbId !== d.tmdbId),
+      );
     }
     window.addEventListener("regie:rated", onRated);
     return () => window.removeEventListener("regie:rated", onRated);

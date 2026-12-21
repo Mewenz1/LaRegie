@@ -1044,7 +1044,7 @@ export async function unrateTitle(ownerId: string, kind: MediaKind, tmdbId: numb
 }
 
 /**
- * Marque un titre comme vu sans note, ou annule ce marquage.
+ * Marque un titre comme vu sans note, ou l'enlève des vus (la note éventuelle est supprimée).
  * Un titre vu sans note sort des propositions mais ne pèse pas dans les recommandations.
  */
 export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number, seen: boolean) {
@@ -1059,14 +1059,13 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
   const target = active && active.source !== "demo" ? active : null;
 
   if (!seen) {
-    // On ne retire que les titres vus sans note : une note garde le titre dans l'historique.
+    // Enlève le titre des vus, avec sa note s'il y en a une.
     if (!target) return { seen: false };
     const entry = await db.entry.findUnique({
       where: { profileId_tmdbId: { profileId: target.id, tmdbId } },
-      select: { id: true, rating: true },
+      select: { id: true },
     });
     if (!entry) return { seen: false };
-    if (entry.rating != null) return { seen: true };
     await db.entry.delete({ where: { id: entry.id } });
     if (target.source === NOTES_SOURCE) {
       const remaining = await syncNotesProfile(target.id, true);
@@ -1076,6 +1075,22 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
         await db.profile.delete({ where: { id: target.id } }).catch(() => undefined);
       }
     } else {
+      // Profil importé actif : la note avait aussi été copiée dans le profil « notes ».
+      const notes = await findNotesProfile(kind, ownerId).catch(() => null);
+      if (notes && notes.id !== target.id) {
+        const notesEntry = await db.entry.findUnique({
+          where: { profileId_tmdbId: { profileId: notes.id, tmdbId } },
+          select: { id: true },
+        });
+        if (notesEntry) {
+          await db.entry.delete({ where: { id: notesEntry.id } });
+          const remainingNotes = await syncNotesProfile(notes.id, true);
+          if (remainingNotes === 0) {
+            await db.suggestion.deleteMany({ where: { profileId: notes.id } }).catch(() => undefined);
+            await db.profile.delete({ where: { id: notes.id } }).catch(() => undefined);
+          }
+        }
+      }
       const keys = parseWatchedKeys(target.watchedKeys).filter((k) => k.tmdbId !== tmdbId);
       await db.profile.update({
         where: { id: target.id },

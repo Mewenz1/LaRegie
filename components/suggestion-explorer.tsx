@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CountryFlag } from "./country-flag";
 import { COUNTRY_FR } from "@/lib/countries";
 import { formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { Poster } from "./poster";
+import { SeenToggle } from "./seen-toggle";
 import { ScoreRing } from "./score-ring";
 import { StarPicker } from "./star-picker";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
@@ -192,6 +193,8 @@ function DetailPanel({
   stars,
   busy,
   onRate,
+  seen,
+  onToggleSeen,
 }: {
   item: SuggestionView;
   onClose: () => void;
@@ -199,6 +202,8 @@ function DetailPanel({
   stars: number;
   busy: boolean;
   onRate: (stars: number) => void;
+  seen: boolean;
+  onToggleSeen: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [lengthLabel, setLengthLabel] = useState<string | null>(null);
@@ -310,21 +315,48 @@ function DetailPanel({
           </div>
 
           {rateable && (
-            <div
-              className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-inset px-4 py-3 ${
-                isDemo ? "justify-center" : "justify-between"
-              }`}
-            >
+            <div className="rounded-card border border-line bg-inset px-4 py-3">
+              <div
+                className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${
+                  isDemo ? "justify-center" : "justify-between"
+                }`}
+              >
+                {!isDemo && (
+                  <Link
+                    href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
+                    className="chip px-3.5 py-1.5 text-xs font-medium"
+                  >
+                    Détail
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                )}
+                <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass="text-2xl" />
+              </div>
               {!isDemo && (
-                <Link
-                  href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
-                  className="chip px-3.5 py-1.5 text-xs font-medium"
-                >
-                  Détail
-                  <span aria-hidden="true">→</span>
-                </Link>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">
+                  <span className="text-xs text-muted">
+                    {stars > 0 ? "Vu" : seen ? "Vu, non noté" : "Non vu, non noté"}
+                  </span>
+                  <SeenToggle
+                    seen={seen}
+                    disabled={busy}
+                    onToggle={onToggleSeen}
+                    label={stars > 0 ? "Vu" : "Vu sans note"}
+                    title={
+                      seen
+                        ? stars > 0
+                          ? "Retirer de tes vus (la note est supprimée)"
+                          : "Retirer de tes vus"
+                        : "Marquer comme vu sans note"
+                    }
+                    ariaLabel={
+                      seen
+                        ? "Retirer ce titre de tes vus"
+                        : "Marquer ce titre comme vu sans note"
+                    }
+                  />
+                </div>
               )}
-              <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass="text-2xl" />
             </div>
           )}
 
@@ -427,7 +459,9 @@ export function SuggestionExplorer({
   needsSync?: boolean;
 }) {
   const [selected, setSelected] = useState<SuggestionView | null>(null);
-  const { syncing, schedule, ensure } = useRecommendationsSync(items[0]?.mediaKind === "tv" ? "tv" : "film");
+  // Type figé au montage : la liste peut devenir vide après un recalcul, le type reste bon.
+  const [kind] = useState<"film" | "tv">(() => (items[0]?.mediaKind === "tv" ? "tv" : "film"));
+  const { syncing, schedule, ensure } = useRecommendationsSync(kind);
   const autoSyncDone = useRef(false);
   useEffect(() => {
     // Recommandations marquées à recalculer (note changée) : on les met à jour tout de suite.
@@ -438,9 +472,30 @@ export function SuggestionExplorer({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
-  // Titres notés ou exclus : retirés de la liste tout de suite, sans attendre le serveur.
+  // Titres exclus : retirés de la liste tout de suite, sans attendre le serveur.
   const [hiddenIds, setHiddenIds] = useState<Set<number>>(() => new Set());
-  const visible = items.filter((i) => !hiddenIds.has(i.tmdbId));
+  // Notes et statut « vu » modifiés sur place : la carte reste visible pour changer les étoiles.
+  const [starsById, setStarsById] = useState<Record<number, number>>(() => ({ ...ratings }));
+  const [seenIds, setSeenIds] = useState<Set<number>>(() => new Set());
+  // Titres gardés à l'écran même quand le recalcul les retire de la liste du serveur.
+  const [keptItems, setKeptItems] = useState<SuggestionView[]>([]);
+  const visible = useMemo(() => {
+    const base = items.filter((i) => !hiddenIds.has(i.tmdbId));
+    const baseIds = new Set(base.map((i) => i.tmdbId));
+    const extra = keptItems.filter((i) => !baseIds.has(i.tmdbId) && !hiddenIds.has(i.tmdbId));
+    return [...base, ...extra];
+  }, [items, hiddenIds, keptItems]);
+  const starsOf = useCallback(
+    (item: SuggestionView) => (item.tmdbId in starsById ? starsById[item.tmdbId] : (ratings[item.tmdbId] ?? 0)),
+    [starsById, ratings],
+  );
+  const seenOf = useCallback(
+    (item: SuggestionView) => starsOf(item) > 0 || seenIds.has(item.tmdbId),
+    [starsOf, seenIds],
+  );
+  const keepItem = useCallback((item: SuggestionView) => {
+    setKeptItems((prev) => (prev.some((i) => i.tmdbId === item.tmdbId) ? prev : [...prev, item]));
+  }, []);
   // Croix « exclure » : demande de confirmation avant d'enregistrer.
   const [pendingExclude, setPendingExclude] = useState<SuggestionView | null>(null);
   const [excludeBusy, setExcludeBusy] = useState(false);
@@ -492,47 +547,97 @@ export function SuggestionExplorer({
     if (selected && !visible.some((i) => i.id === selected.id)) setSelected(null);
   }, [visible, selected]);
 
-  // Enregistre la note sans recalculer les propositions : le titre sort juste
-  // de la liste. Le recalcul se fait avec le bouton « Actualiser les préférences ».
-  const rate = useCallback(async (item: SuggestionView, stars: number) => {
-    setBusyId(item.tmdbId);
-    setRateError(null);
-    setHiddenIds((prev) => new Set(prev).add(item.tmdbId));
-    try {
-      const res = await fetch("/api/notes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: item.mediaKind, tmdbId: item.tmdbId, stars }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
-      // Recalcule les recommandations pour tenir compte de la nouvelle note.
-      schedule();
-      // Prévient la liste « Mes titres notés » et le bouton « Actualiser les préférences ».
-      window.dispatchEvent(
-        new CustomEvent("regie:rated", {
-          detail: {
-            kind: item.mediaKind,
-            tmdbId: item.tmdbId,
-            title: item.title,
-            year: item.year,
-            poster: item.poster,
-            stars,
-          },
-        }),
-      );
-    } catch (err) {
-      // Échec : la carte revient et le message s'affiche.
-      setHiddenIds((prev) => {
-        const next = new Set(prev);
-        next.delete(item.tmdbId);
-        return next;
-      });
-      setRateError(err instanceof Error ? err.message : "Note impossible à enregistrer.");
-    } finally {
-      setBusyId(null);
-    }
-  }, [schedule]);
+  // Enregistre la note. La carte reste à l'écran avec ses étoiles pour pouvoir
+  // les modifier ; les recommandations se recalculent en arrière-plan.
+  const rate = useCallback(
+    async (item: SuggestionView, stars: number) => {
+      const previous = starsOf(item);
+      setBusyId(item.tmdbId);
+      setRateError(null);
+      setStarsById((prev) => ({ ...prev, [item.tmdbId]: stars }));
+      keepItem(item);
+      try {
+        const res = await fetch("/api/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: item.mediaKind, tmdbId: item.tmdbId, stars }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+        // Recalcule les recommandations pour tenir compte de la nouvelle note.
+        schedule();
+        // Prévient la liste « Mes titres notés » et le bouton « Actualiser les préférences ».
+        window.dispatchEvent(
+          new CustomEvent("regie:rated", {
+            detail: {
+              kind: item.mediaKind,
+              tmdbId: item.tmdbId,
+              title: item.title,
+              year: item.year,
+              poster: item.poster,
+              stars,
+            },
+          }),
+        );
+      } catch (err) {
+        // Échec : la note revient à sa valeur précédente et le message s'affiche.
+        setStarsById((prev) => ({ ...prev, [item.tmdbId]: previous }));
+        setRateError(err instanceof Error ? err.message : "Note impossible à enregistrer.");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [keepItem, schedule, starsOf],
+  );
+
+  // Enlève un titre des vus (sa note est supprimée) ou le marque vu sans note.
+  // La carte reste à l'écran ; le recalcul la remettra dans les propositions si besoin.
+  const toggleSeen = useCallback(
+    async (item: SuggestionView) => {
+      const next = !seenOf(item);
+      setBusyId(item.tmdbId);
+      setRateError(null);
+      try {
+        const res = await fetch("/api/seen", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: item.mediaKind, tmdbId: item.tmdbId, seen: next }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string; seen?: boolean };
+        if (!res.ok) throw new Error(json.error || "Statut « vu » impossible à enregistrer.");
+        const seenNow = typeof json.seen === "boolean" ? json.seen : next;
+        if (seenNow) {
+          setSeenIds((prev) => new Set(prev).add(item.tmdbId));
+        } else {
+          setSeenIds((prev) => {
+            const n = new Set(prev);
+            n.delete(item.tmdbId);
+            return n;
+          });
+          setStarsById((prev) => ({ ...prev, [item.tmdbId]: 0 }));
+        }
+        keepItem(item);
+        schedule();
+        window.dispatchEvent(
+          new CustomEvent("regie:rated", {
+            detail: {
+              kind: item.mediaKind,
+              tmdbId: item.tmdbId,
+              title: item.title,
+              year: item.year,
+              poster: item.poster,
+              stars: seenNow ? starsOf(item) : 0,
+            },
+          }),
+        );
+      } catch (err) {
+        setRateError(err instanceof Error ? err.message : "Statut « vu » impossible à enregistrer.");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [keepItem, schedule, seenOf, starsOf],
+  );
 
   async function confirmExclude() {
     if (!pendingExclude || excludeBusy) return;
@@ -555,6 +660,7 @@ export function SuggestionExplorer({
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Exclusion impossible.");
       setHiddenIds((prev) => new Set(prev).add(item.tmdbId));
+      setKeptItems((prev) => prev.filter((i) => i.tmdbId !== item.tmdbId));
       setExcludedNotice({ title: item.title, kind: item.mediaKind });
       setPendingExclude(null);
     } catch (err) {
@@ -564,7 +670,7 @@ export function SuggestionExplorer({
     }
   }
 
-  if (!items.length) {
+  if (!visible.length) {
     return (
       <div className="card-surface p-8 text-center">
         <p className="font-display text-2xl uppercase">Aucune suggestion pour ces filtres.</p>
@@ -620,7 +726,7 @@ export function SuggestionExplorer({
               glow={index === 0}
               onOpen={open}
               rateable={rateable}
-              stars={ratings[item.tmdbId] ?? 0}
+              stars={starsOf(item)}
               busy={busyId === item.tmdbId}
               onRate={(stars) => void rate(item, stars)}
               compact={compact}
@@ -684,9 +790,11 @@ export function SuggestionExplorer({
           item={selected}
           onClose={close}
           rateable={rateable}
-          stars={ratings[selected.tmdbId] ?? 0}
+          stars={starsOf(selected)}
           busy={busyId === selected.tmdbId}
           onRate={(stars) => void rate(selected, stars)}
+          seen={seenOf(selected)}
+          onToggleSeen={() => void toggleSeen(selected)}
         />
       )}
     </>
