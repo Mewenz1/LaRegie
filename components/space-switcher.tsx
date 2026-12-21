@@ -86,8 +86,8 @@ export function SpaceSwitcher() {
             transform: isTv ? "translateX(calc(100% + 0.25rem))" : "translateX(0)",
             backgroundImage: isTv
               ? "linear-gradient(90deg, #ff4fae 0%, #a56bff 100%)"
-              : "linear-gradient(90deg, #7ad1ff 0%, #3f6fff 100%)",
-            boxShadow: isTv ? "0 0 24px rgba(255, 79, 174, 0.45)" : "0 0 24px rgba(122, 209, 255, 0.4)",
+              : "linear-gradient(90deg, #4fc9c4 0%, #3462f0 100%)",
+            boxShadow: isTv ? "0 0 24px rgba(255, 79, 174, 0.45)" : "0 0 24px rgba(79, 201, 196, 0.42)",
           }}
         />
         {(

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CountryFlag } from "./country-flag";
 import { COUNTRY_FR } from "@/lib/countries";
 import { formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
@@ -62,7 +63,6 @@ function countryLabel(name: string | null | undefined) {
 
 function Card({
   item,
-  glow,
   onOpen,
   rateable,
   stars,
@@ -72,7 +72,6 @@ function Card({
   onExclude,
 }: {
   item: SuggestionView;
-  glow: boolean;
   onOpen: (item: SuggestionView, el: HTMLButtonElement) => void;
   rateable: boolean;
   stars: number;
@@ -82,7 +81,7 @@ function Card({
   onExclude: (item: SuggestionView) => void;
 }) {
   return (
-    <article className={`suggestion-card group relative flex h-full flex-col rounded-card border border-line bg-panel ${glow ? "is-glow" : ""}`}>
+    <article className="suggestion-card group relative flex h-full flex-col rounded-card border border-line bg-panel">
       <div className="relative">
         <button
           type="button"
@@ -253,7 +252,8 @@ function DetailPanel({
   const seriesGraph = isDemo ? null : `https://seriesgraph.com/show/${item.tmdbId}`;
   const tmdb = item.tmdbLink ?? `https://www.themoviedb.org/search?query=${encodeURIComponent(item.title)}`;
 
-  return (
+  // Portail dans body : le panneau passe au-dessus de la barre du haut (z-40).
+  return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="detail-titre">
       <button
         type="button"
@@ -263,7 +263,7 @@ function DetailPanel({
         tabIndex={-1}
       />
       <aside className="panel-in quick-panel relative flex h-full w-full max-w-[460px] flex-col overflow-y-auto">
-        <div className="sticky top-0 z-10 flex items-center justify-between bg-panel-solid px-5 py-3">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-night px-5 py-3">
           <span className="label text-faint">
             {item.mediaKind === "film" ? "Fiche film" : "Fiche série"}
           </span>
@@ -437,7 +437,8 @@ function DetailPanel({
           </div>
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -719,11 +720,10 @@ export function SuggestionExplorer({
               : "list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3"
           }
         >
-          {visible.map((item, index) => (
+          {visible.map((item) => (
             <Card
               key={item.id}
               item={item}
-              glow={index === 0}
               onOpen={open}
               rateable={rateable}
               stars={starsOf(item)}
