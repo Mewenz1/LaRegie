@@ -147,7 +147,7 @@ export function TitleRating({
             )}
           </svg>
         </span>
-        Vu sans note
+        {rating != null ? "Vu" : "Vu sans note"}
       </button>
       {syncing && (
         <span className="text-[11px] text-faint" role="status">
