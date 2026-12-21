@@ -24,8 +24,8 @@ function previewOptions(options: Option[]): Option[] {
 /**
  * Écran avant les propositions par genre : une note de 0 à 10 par genre.
  * Seuls deux genres sont affichés au départ ; « Afficher tous les genres »
- * déplie la liste complète. Le formulaire se replie en une barre compacte
- * une fois les choix enregistrés.
+ * déplie la liste complète. Le formulaire reste ouvert même quand des choix
+ * sont déjà enregistrés ; « Réduire » permet de le replier en une barre compacte.
  */
 export function GenreNotesForm({
   kind,
@@ -45,7 +45,7 @@ export function GenreNotesForm({
     for (const o of options) base[o.slug] = initial[o.slug] ?? 5;
     return base;
   });
-  const [editing, setEditing] = useState(!collapsed);
+  const [editing, setEditing] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +78,6 @@ export function GenreNotesForm({
       });
       if (!res.ok) throw new Error("Choix de genres impossibles à enregistrer.");
       const hasChosen = Object.keys(chosen).length > 0;
-      setEditing(false);
       setBusy(false);
       router.push(`/sans-compte?type=${kind}${hasChosen ? "" : "&g="}`);
       router.refresh();
