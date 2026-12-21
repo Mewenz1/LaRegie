@@ -371,41 +371,70 @@ export type RecCandidate = {
   seed: { tmdbId: number; title: string; rating: number; genres: string[]; countryName: string | null };
 };
 
-/** movie/{id}/recommendations (+ similar), tv/{id}/recommendations. */
+type RecItem = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  poster: string | null;
+  overview: string | null;
+  genres: string[];
+  genreIds: number[];
+  countryCode: string | null;
+  voteAverage: number;
+  voteCount: number;
+  popularity: number;
+  /** Vrai pour un autre film de la même saga (collection TMDB). */
+  inCollection: boolean;
+};
+
+type CollectionInfo = { belongs_to_collection?: { id: number } | null };
+type CollectionParts = { parts?: SearchResult[] };
+
+/**
+ * movie/{id}/recommendations (+ similar), tv/{id}/recommendations.
+ * Pour un film, ajoute aussi les autres films de sa saga (collection TMDB) :
+ * après Dune 1 et Dune 2, Dune 3 arrive en tête des propositions.
+ */
 export async function recommendFromSeed(seedTmdbId: number, kind: MediaKind) {
   const base = kind === "film" ? `/movie/${seedTmdbId}` : `/tv/${seedTmdbId}`;
   const endpoints = kind === "film" ? [`${base}/recommendations`, `${base}/similar`] : [`${base}/recommendations`];
-  const out: {
-    tmdbId: number;
-    title: string;
-    year: number | null;
-    poster: string | null;
-    overview: string | null;
-    genres: string[];
-    genreIds: number[];
-    countryCode: string | null;
-    voteAverage: number;
-    voteCount: number;
-    popularity: number;
-  }[] = [];
+  const out: RecItem[] = [];
+  const pushResult = (r: SearchResult, inCollection: boolean) => {
+    const date = r.release_date ?? r.first_air_date ?? "";
+    out.push({
+      tmdbId: r.id,
+      title: r.title ?? r.name ?? "Sans titre",
+      year: Number(date.slice(0, 4)) || null,
+      poster: r.poster_path ? `${IMG}/w500${r.poster_path}` : null,
+      overview: r.overview?.trim() || null,
+      genres: [],
+      genreIds: r.genre_ids ?? [],
+      countryCode: (r.origin_country ?? [])[0] ?? null,
+      voteAverage: r.vote_average ?? 0,
+      voteCount: r.vote_count ?? 0,
+      popularity: r.popularity ?? 0,
+      inCollection,
+    });
+  };
+
+  if (kind === "film") {
+    try {
+      const info = await tmdbGet<CollectionInfo>(`/movie/${seedTmdbId}`, {}, 1000 * 60 * 60 * 24 * 7);
+      const collectionId = info.belongs_to_collection?.id;
+      if (collectionId) {
+        const col = await tmdbGet<CollectionParts>(`/collection/${collectionId}`, {}, 1000 * 60 * 60 * 24 * 7);
+        for (const part of col.parts ?? []) {
+          if (part.id !== seedTmdbId) pushResult(part, true);
+        }
+      }
+    } catch {
+      // Saga inconnue : on garde seulement les recommandations TMDB.
+    }
+  }
+
   for (const endpoint of endpoints) {
     const data = await tmdbGet<RecsResponse>(endpoint, {}, 1000 * 60 * 60 * 24 * 3).catch(() => ({ results: [] }));
-    for (const r of data.results ?? []) {
-      const date = r.release_date ?? r.first_air_date ?? "";
-      out.push({
-        tmdbId: r.id,
-        title: r.title ?? r.name ?? "Sans titre",
-        year: Number(date.slice(0, 4)) || null,
-        poster: r.poster_path ? `${IMG}/w500${r.poster_path}` : null,
-        overview: r.overview?.trim() || null,
-        genres: [],
-        genreIds: r.genre_ids ?? [],
-        countryCode: (r.origin_country ?? [])[0] ?? null,
-        voteAverage: r.vote_average ?? 0,
-        voteCount: r.vote_count ?? 0,
-        popularity: r.popularity ?? 0,
-      });
-    }
+    for (const r of data.results ?? []) pushResult(r, false);
   }
   return out;
 }

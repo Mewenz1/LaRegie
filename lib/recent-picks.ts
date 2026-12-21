@@ -7,9 +7,11 @@ import { genreCatalog, getTitle, hasTmdbKey, recommendFromSeed, watchProvidersFr
 import type { MediaKind, ProfileView, Provider, SuggestionView, EnrichedTitle } from "./types";
 
 /**
- * Propositions de la page « Noter » : elles partent des derniers titres ajoutés
- * (20 au plus). Pour chaque titre, TMDB donne des titres proches ; on retire
- * les titres déjà vus, puis on classe avec le moteur du site.
+ * Propositions de la page « Noter » : elles partent des derniers titres notés
+ * (20 au plus, les plus récents d'abord). Pour chaque titre, TMDB donne des
+ * titres proches et les autres films de sa saga ; on retire les titres déjà
+ * vus, puis on classe avec le moteur du site. Les titres proches des derniers
+ * films vus et les suites de saga passent en premier.
  */
 
 /** Nombre de titres récents utilisés comme point de départ. */
@@ -48,7 +50,7 @@ export async function loadRecentPicks(
   const seeds = recentEntries.slice(0, RECENT_SEED_LIMIT);
   if (seeds.length === 0 || !hasTmdbKey()) return [];
 
-  const cacheKey = `recent-picks:v1:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
+  const cacheKey = `recent-picks:v5:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
     .map((e) => `${e.tmdbId}:${e.rating ?? "x"}`)
     .join(",")}`;
   const cached = await cacheGet<SuggestionView[]>(cacheKey, CACHE_TTL);
@@ -59,6 +61,22 @@ export async function loadRecentPicks(
     const watched = new Set<number>([...profile.entries.map((e) => e.tmdbId), ...exclusions.ids]);
     const catalog = await genreCatalog(kind).catch(() => []);
     const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
+
+    // Poids de chaque graine : la plus récente compte le plus (1), la plus ancienne 0,25.
+    const seedWeight = new Map<number, number>();
+    seeds.forEach((s, i) => {
+      seedWeight.set(s.tmdbId, seeds.length === 1 ? 1 : 1 - (i / (seeds.length - 1)) * 0.75);
+    });
+    /**
+     * Classement interne : les titres proches des films les plus récents montent,
+     * et une suite de saga récente passe devant (Dune 3 après Dune 1 et Dune 2).
+     * Le score affiché reste le score de correspondance, avec un petit bonus.
+     */
+    const rankOf = (base: number, inCollection: boolean, collectionWeight: number, weight: number) =>
+      base + Math.round(30 * weight) + (inCollection ? Math.round(24 * collectionWeight * collectionWeight) : 0);
+    // Score affiché : le score de correspondance (les suites peu votées gardent un plancher lisible).
+    const shownScore = (base: number, inCollection: boolean) =>
+      inCollection ? Math.max(Math.min(99, base), MIN_SCORE + 5) : base;
 
     type PoolItem = {
       tmdbId: number;
@@ -72,6 +90,14 @@ export async function loadRecentPicks(
       voteCount: number;
       popularity: number;
       seeds: SeedLink[];
+      /** Film de la même saga qu'un film récent. */
+      inCollection: boolean;
+      /** Poids de la graine la plus récente qui relie ce titre. */
+      weight: number;
+      /** Poids de la graine récente dont la saga contient ce film (0 sinon). */
+      collectionWeight: number;
+      /** Titre du film récent de la même saga. */
+      collectionSeed: string | null;
     };
     const pool = new Map<number, PoolItem>();
 
@@ -91,9 +117,12 @@ export async function loadRecentPicks(
           countryName: seed.countryName,
           unrated: seed.rating == null,
         };
+        const weight = seedWeight.get(seed.tmdbId) ?? 0.25;
         for (const rec of recs) {
           if (watched.has(rec.tmdbId) || isWatched(rec, exclusions)) continue;
-          if (!rec.poster || !rec.overview || rec.voteCount < MIN_VOTES) continue;
+          // Un autre film de la saga est gardé même s'il est peu voté ou sans synopsis (suite à venir).
+          if (!rec.poster) continue;
+          if (!rec.inCollection && (!rec.overview || rec.voteCount < MIN_VOTES)) continue;
           let item = pool.get(rec.tmdbId);
           if (!item) {
             item = {
@@ -108,8 +137,22 @@ export async function loadRecentPicks(
               voteCount: rec.voteCount,
               popularity: rec.popularity,
               seeds: [],
+              inCollection: rec.inCollection,
+              weight,
+              collectionWeight: rec.inCollection ? weight : 0,
+              collectionSeed: rec.inCollection ? link.title : null,
             };
             pool.set(rec.tmdbId, item);
+          } else {
+            item.weight = Math.max(item.weight, weight);
+            if (rec.inCollection) {
+              item.inCollection = true;
+              if (weight > item.collectionWeight) {
+                item.collectionWeight = weight;
+                item.collectionSeed = link.title;
+              }
+            }
+            if (!item.overview && rec.overview) item.overview = rec.overview;
           }
           if (!item.seeds.some((s) => s.title === link.title)) item.seeds.push(link);
         }
@@ -123,8 +166,8 @@ export async function loadRecentPicks(
 
     const affinities = buildAffinities(profile.entries.length ? profile.entries : seeds);
     const shortlist = [...pool.values()]
-      .map((c) =>
-        scoreCandidate(
+      .map((c) => {
+        const scored = scoreCandidate(
           {
             tmdbId: c.tmdbId,
             title: c.title,
@@ -137,10 +180,15 @@ export async function loadRecentPicks(
             kind,
           },
           affinities,
-        ),
-      )
-      .filter((s) => s.score >= MIN_SCORE)
-      .sort((a, b) => b.score - a.score || b.seeds.length - a.seeds.length || b.voteAverage - a.voteAverage)
+        );
+        return {
+          ...scored,
+          score: shownScore(scored.score, c.inCollection),
+          rank: rankOf(scored.score, c.inCollection, c.collectionWeight, c.weight),
+        };
+      })
+      .filter((s) => s.score >= MIN_SCORE || pool.get(s.tmdbId)?.inCollection)
+      .sort((a, b) => b.rank - a.rank || b.seeds.length - a.seeds.length || b.voteAverage - a.voteAverage)
       .slice(0, DETAIL_LIMIT);
 
     if (shortlist.length === 0) {
@@ -166,8 +214,15 @@ export async function loadRecentPicks(
 
     const finalScored = shortlist
       .map((s) => {
+        const meta = pool.get(s.tmdbId)!;
         const d = details.get(s.tmdbId);
-        if (!d) return s;
+        if (!d) {
+          return {
+            ...s,
+            score: shownScore(s.score, meta.inCollection),
+            rank: rankOf(s.score, meta.inCollection, meta.collectionWeight, meta.weight),
+          };
+        }
         const candidate: Candidate = {
           ...s,
           title: d.title || s.title,
@@ -176,9 +231,16 @@ export async function loadRecentPicks(
           countryName: d.countryName ?? s.countryName,
           director: d.director ?? null,
         };
-        return scoreCandidate(candidate, affinities);
+        const scored = scoreCandidate(candidate, affinities);
+        const score = shownScore(scored.score, meta.inCollection);
+        const rank = rankOf(scored.score, meta.inCollection, meta.collectionWeight, meta.weight);
+        const reason =
+          meta.inCollection && meta.collectionSeed
+            ? `Même saga que ${meta.collectionSeed}, que tu as vu récemment`
+            : scored.reason;
+        return { ...scored, score, rank, reason };
       })
-      .sort((a, b) => b.score - a.score || b.seeds.length - a.seeds.length)
+      .sort((a, b) => b.rank - a.rank || b.seeds.length - a.seeds.length)
       .slice(0, RECENT_PICK_LIMIT);
 
     const items: SuggestionView[] = finalScored.map((s) => {
@@ -200,8 +262,12 @@ export async function loadRecentPicks(
         score: s.score,
         reason: s.reason,
         common: s.common,
-        seedTitle: s.bestSeed?.title ?? null,
-        seedRating: s.bestSeed && !s.bestSeed.unrated ? s.bestSeed.rating : null,
+        seedTitle: (meta.inCollection ? meta.collectionSeed : s.bestSeed?.title) ?? null,
+        seedRating: (() => {
+          const seedName = meta.inCollection ? meta.collectionSeed : s.bestSeed?.title;
+          const seed = s.seeds.find((x) => x.title === seedName) ?? s.bestSeed;
+          return seed && !seed.unrated ? seed.rating : null;
+        })(),
         voteAverage: meta.voteAverage,
         popularity: meta.popularity,
         tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${s.tmdbId}`,

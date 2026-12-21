@@ -325,11 +325,6 @@ async function saveAndRecommend(
   const report = await enrichTitles(kind, scraped.titles);
   const warnings: string[] = [];
   if (report.truncated) warnings.push("Analyse TMDB limitée à une partie des titres ; tout l'historique reste exclu.");
-  if (report.unmatched > 0) {
-    warnings.push(
-      `${report.unmatched} titre${report.unmatched > 1 ? "s" : ""} non reconnu${report.unmatched > 1 ? "s" : ""} par TMDB.`,
-    );
-  }
 
   const historyComplete = scraped.historyComplete !== false;
   const historyRead = scraped.titles.length;

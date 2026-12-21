@@ -12,7 +12,7 @@ import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
 import { hasSeriesGraphKey } from "@/lib/seriesgraph";
 import { CountrySelect } from "./country-select";
-import { profileOwnerName } from "@/lib/profile";
+import { cleanImportWarning, profileOwnerName } from "@/lib/profile";
 import { GenreExclude } from "./genre-exclude";
 import { CONTINENTS } from "@/lib/countries";
 import { excludeGenres } from "@/lib/collections";
@@ -63,7 +63,7 @@ export async function ResultsPage({
   const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
 
-  const [{ items: all, removed, historyComplete }, options] = await Promise.all([
+  const [{ items: all, historyComplete }, options] = await Promise.all([
     loadSuggestions(kind, prefs),
     platformOptions(kind),
   ]);
@@ -102,16 +102,10 @@ export async function ResultsPage({
     >
       {backdrop && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[604px] sm:h-[744px]">
-          {/* Même image de fond et même voile que le haut du profil, avec un bas en fondu. */}
+          {/* Image en fondu sur les quatre bords : les lueurs des coins restent visibles
+              à travers, sans barre nette au bas de l'image. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={backdrop} alt="" className="h-full w-full object-cover" />
-          {/* Fondu sur les quatre bords, coins compris : haut, bas, gauche et droite. */}
-          <div className="absolute inset-0 bg-gradient-to-b from-night via-night/65 to-transparent" />
-          <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-night via-night/40 to-transparent sm:w-48" />
-          <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-night via-night/40 to-transparent sm:w-48" />
-          <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent via-night/75 to-night" />
-          {/* Les taches de lumière des coins passent par-dessus l'image. */}
-          <div className="hero-glow absolute inset-0" />
+          <img src={backdrop} alt="" className="hero-backdrop h-full w-full object-cover" />
         </div>
       )}
       <div className={backdrop ? "mx-auto max-w-6xl px-5 pt-32 sm:pt-36" : undefined}>
@@ -128,9 +122,9 @@ export async function ResultsPage({
             <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>
           )}
           <p className="mt-3 text-[11px] leading-relaxed text-faint">Dernière analyse le {analysed}.</p>
-          {profile.lastError && (
+          {profile.lastError && cleanImportWarning(profile.lastError) && (
             <p className="mt-3 max-w-xl rounded-card border border-line bg-inset px-3 py-2 text-[11px] leading-relaxed text-muted">
-              {profile.lastError}
+              {cleanImportWarning(profile.lastError)}
             </p>
           )}
         </div>
@@ -139,12 +133,6 @@ export async function ResultsPage({
             {historyComplete ? sorted.length : "—"}
             <span className="label ml-2 text-faint">suggestions</span>
           </p>
-          {historyComplete && (
-            <p className="text-[11px] tabular-nums text-faint">
-              {removed} titre{removed > 1 ? "s" : ""} déjà vu{removed > 1 ? "s" : ""} retiré
-              {removed > 1 ? "s" : ""}
-            </p>
-          )}
           <RefreshButton kind={kind} />
           <Link
             href={`${base}?importer=1`}

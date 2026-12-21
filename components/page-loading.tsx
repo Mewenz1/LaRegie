@@ -5,7 +5,7 @@ export function PageLoading({ label = "Chargement de la sélection…" }: { labe
       <div className="flex items-center gap-3 text-[12px] text-muted" role="status" aria-live="polite">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-line-strong border-t-accent"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-line-strong border-t-loading"
         />
         <span>{label}</span>
       </div>

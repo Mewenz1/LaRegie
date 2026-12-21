@@ -193,7 +193,7 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
       <div className="border-t border-line-soft pt-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="label text-faint">
-            Ajoutés récemment ({shownRecent.length})
+            Derniers titres notés ({shownRecent.length})
           </h2>
           <Link
             href={`/vus?type=${kind}`}

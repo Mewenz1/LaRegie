@@ -9,6 +9,7 @@ import { findNotesProfile } from "@/lib/analyze";
 import { db } from "@/lib/db";
 import { parseWatchedKeys } from "@/lib/exclusion";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
+import { cleanImportWarning } from "@/lib/profile";
 import { RECENT_SEED_LIMIT, loadRecentPicks, sortByRecency } from "@/lib/recent-picks";
 import { getViewer } from "@/lib/owner";
 import { getPrefs, type PrefsView } from "@/lib/prefs";
@@ -78,7 +79,8 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
     });
     rated = entries.map(toRated);
 
-    // Derniers titres ajoutés, du plus récent au plus ancien.
+    // Derniers titres notés, du plus récent au plus ancien (les titres vus sans
+    // note sont dans l'onglet « Non noté » de la page Vus).
     const orderRows = await db.entry.findMany({
       where: { profileId: profile.id },
       select: { id: true, tmdbId: true, watchedAt: true },
@@ -86,7 +88,8 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
     const byTmdb = new Map(entries.map((e) => [e.tmdbId, e]));
     const ordered = sortByRecency(orderRows)
       .map((r) => byTmdb.get(r.tmdbId))
-      .filter((e): e is EnrichedTitle => Boolean(e));
+      .filter((e): e is EnrichedTitle => Boolean(e))
+      .filter((e) => e.rating != null && e.rating > 0);
     const recentEntries = ordered.slice(0, RECENT_SEED_LIMIT);
     recent = recentEntries.map(toRated);
 
@@ -95,14 +98,15 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
     const watchedKeys = parseWatchedKeys(profileRow?.watchedKeys ?? null);
     const picks = await loadRecentPicks(kind, profile, recentEntries, watchedKeys);
     if (picks.length > 0) {
-      items = withoutExcluded(sortSuggestions(applyPlatformFilter(picks, prefs), "score"), excludedIds);
+      // L'ordre de loadRecentPicks est déjà le bon : suites des films récents en tête.
+      items = withoutExcluded(applyPlatformFilter(picks, prefs), excludedIds);
       fromRecent = true;
     } else {
       const suggestions = await loadSuggestions(kind, effective);
       items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
     }
     withDirector = kind === "film" && entries.filter((e) => e.director).length >= 5;
-    warning = profile.lastError ?? null;
+    warning = cleanImportWarning(profile.lastError);
     needsRefresh = Boolean(profile.prefsDirty && entries.length > 0);
   }
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
@@ -137,6 +141,11 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
               </h2>
               {rated.length > 0 && <RefreshNotesButton kind={kind} dirty={needsRefresh} />}
             </div>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+              {isFilm
+                ? "Les propositions sont faites en fonction de tes derniers films vus : leurs suites (comme Dune 3 après Dune 1 et Dune 2) et les titres proches passent en premier."
+                : "Les propositions sont faites en fonction de tes dernières séries vues : les séries proches et la suite de celles que tu viens de voir passent en premier."}
+            </p>
             {needsRefresh && (
               <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
                 Tes notes ont changé : clique sur « Actualiser les préférences » pour recalculer les propositions.
@@ -145,7 +154,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
             {items.length > 0 ? (
               <p className="mt-3 text-[11px] leading-relaxed text-faint">
                 {fromRecent
-                  ? `Propositions calculées à partir de tes ${recent.length} dernier${recent.length > 1 ? "s" : ""} titre${recent.length > 1 ? "s" : ""} ajouté${recent.length > 1 ? "s" : ""}, avec les mêmes poids (${weights}). `
+                  ? `Propositions calculées à partir de tes ${recent.length} dernier${recent.length > 1 ? "s" : ""} titre${recent.length > 1 ? "s" : ""} noté${recent.length > 1 ? "s" : ""}, les plus récents d'abord, avec les mêmes poids (${weights}). `
                   : `Comment c'est calculé : ${weights}. `}
                 Le total est converti en % (50 % = correspondance moyenne). Une croix sur une carte exclut le titre
                 des propositions.{" "}

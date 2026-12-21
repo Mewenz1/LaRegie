@@ -1,5 +1,18 @@
 import type { MediaKind } from "./types";
 
+/**
+ * Retire des avertissements importés l'ancienne phrase « N titres non reconnus
+ * par TMDB. », pour ne plus l'afficher sur les pages du site.
+ */
+export function cleanImportWarning(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const cleaned = text
+    .replace(/\b\d+\s+titres?\s+non\s+reconnu(?:s)?\s+par\s+TMDB\.?\s*/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned || null;
+}
+
 export type FavouriteItem = {
   tmdbId: number;
   title: string;

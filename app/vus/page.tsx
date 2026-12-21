@@ -31,10 +31,18 @@ function parseKind(value: string | string[] | undefined): MediaKind {
   return v === "tv" || v === "series" ? "tv" : "film";
 }
 
-function pageHref(kind: MediaKind, tri: Sort, page: number) {
+type Filter = "tous" | "non-notes";
+
+function parseFilter(value: string | string[] | undefined): Filter {
+  const v = Array.isArray(value) ? value[0] : value;
+  return v === "non-notes" ? "non-notes" : "tous";
+}
+
+function pageHref(kind: MediaKind, tri: Sort, page: number, filtre: Filter = "tous") {
   const params = new URLSearchParams();
   if (kind === "tv") params.set("type", "tv");
   if (tri !== "note") params.set("tri", tri);
+  if (filtre === "non-notes") params.set("filtre", "non-notes");
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/vus?${query}` : "/vus";
@@ -63,7 +71,10 @@ export default async function WatchedPage({
   const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
 
   const tri = parseSort(sp.tri);
-  const entries = sortEntries(profile.entries, tri);
+  const filtre = parseFilter(sp.filtre);
+  const nonRated = profile.entries.filter((e) => e.rating == null);
+  const sourceEntries = filtre === "non-notes" ? nonRated : profile.entries;
+  const entries = sortEntries(sourceEntries, tri);
   const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   const wanted = Number(Array.isArray(sp.page) ? sp.page[0] : sp.page);
   const page = Number.isFinite(wanted) ? Math.min(Math.max(1, Math.trunc(wanted)), pageCount) : 1;
@@ -90,12 +101,9 @@ export default async function WatchedPage({
             {kind === "film" ? "Mes films vus" : "Mes séries vues"}
           </h1>
           <p className="mt-4 text-[15px] text-muted">
-            {entries.length.toLocaleString("fr-FR")} {noun}
-            {entries.length > 1 ? "s" : ""} dans ton historique
-            {rated.length > 0 && average != null
-              ? ` — ${rated.length.toLocaleString("fr-FR")} noté${rated.length > 1 ? "s" : ""}, moyenne ${formatNote10(average)}`
-              : ""}
-            .
+            {filtre === "non-notes"
+              ? `${entries.length.toLocaleString("fr-FR")} ${noun}${entries.length > 1 ? "s" : ""} sans note dans ton historique.`
+              : `${entries.length.toLocaleString("fr-FR")} ${noun}${entries.length > 1 ? "s" : ""} dans ton historique${rated.length > 0 && average != null ? ` — ${rated.length.toLocaleString("fr-FR")} noté${rated.length > 1 ? "s" : ""}, moyenne ${formatNote10(average)}` : ""}.`}
           </p>
           <p className="mt-1 text-[11px] text-faint">
             Clique sur une affiche pour ouvrir la fiche {kind === "film" ? "du film" : "de la série"} et changer
@@ -106,7 +114,7 @@ export default async function WatchedPage({
           {SORTS.map((s) => (
             <Link
               key={s.key}
-              href={pageHref(kind, s.key, 1)}
+              href={pageHref(kind, s.key, 1, filtre)}
               aria-current={tri === s.key ? "true" : undefined}
               className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${tri === s.key ? "chip chip-active" : "chip"}`}
             >
@@ -116,8 +124,29 @@ export default async function WatchedPage({
         </nav>
       </header>
 
+      <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Filtrer les titres vus">
+        <Link
+          href={pageHref(kind, tri, 1, "tous")}
+          aria-current={filtre === "tous" ? "true" : undefined}
+          className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${filtre === "tous" ? "chip chip-active" : "chip"}`}
+        >
+          Tous ({profile.entries.length.toLocaleString("fr-FR")})
+        </Link>
+        <Link
+          href={pageHref(kind, tri, 1, "non-notes")}
+          aria-current={filtre === "non-notes" ? "true" : undefined}
+          className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${filtre === "non-notes" ? "chip chip-active" : "chip"}`}
+        >
+          Non noté{nonRated.length > 1 ? "s" : ""} ({nonRated.length.toLocaleString("fr-FR")})
+        </Link>
+      </nav>
+
       <div className="mt-8">
-        <WatchedList entries={visible} kind={kind} />
+        {entries.length === 0 ? (
+          <p className="text-sm text-muted">Aucun {noun} non noté pour l&apos;instant.</p>
+        ) : (
+          <WatchedList entries={visible} kind={kind} />
+        )}
       </div>
 
       {pageCount > 1 && (
@@ -127,12 +156,12 @@ export default async function WatchedPage({
           </p>
           <div className="flex gap-1.5">
             {page > 1 && (
-              <Link href={pageHref(kind, tri, page - 1)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page - 1, filtre)} className="chip px-3 py-1.5 text-[11px]">
                 ← Précédent
               </Link>
             )}
             {page < pageCount && (
-              <Link href={pageHref(kind, tri, page + 1)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page + 1, filtre)} className="chip px-3 py-1.5 text-[11px]">
                 Suivant →
               </Link>
             )}

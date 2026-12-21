@@ -120,7 +120,7 @@ export function GenreNotesForm({
         </p>
         {/* Petit graphique de repère : gauche = ne veut pas, milieu = neutre, droite = adore. */}
         <div className="mt-4 max-w-xl" aria-hidden="true">
-          <div className="h-2 w-full rounded-full bg-gradient-to-r from-[var(--color-accent-2)] via-[var(--color-line-strong)] to-[var(--color-accent)]" />
+          <div className="h-2 w-full rounded-full bg-gradient-to-r from-[var(--color-accent)] to-[var(--color-accent-2)]" />
           <div className="mt-1.5 flex justify-between text-[11px] text-faint">
             <span>0 · Ne veut pas</span>
             <span>5 · Neutre</span>

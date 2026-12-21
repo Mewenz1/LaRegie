@@ -22,6 +22,8 @@
   --color-field: rgba(7, 11, 26, 0.6);
   --color-logo-bg: #ffffff;
   --color-logo-track: #46527a;
+  /* Logo de chargement : bleu foncé, dans les deux espaces. */
+  --color-loading: #3462f0;
 
   /* Bordures */
   --color-line: rgba(255, 255, 255, 0.08);
@@ -137,8 +139,8 @@
     background-image:
       radial-gradient(
         circle 360px at 6% 2%,
-        rgba(79, 201, 196, 0.24) 0%,
-        rgba(79, 201, 196, 0.1) 38%,
+        rgba(79, 201, 196, 0.3) 0%,
+        rgba(79, 201, 196, 0.12) 38%,
         transparent 74%
       ),
       radial-gradient(
@@ -500,20 +502,12 @@ main[data-hero] header .chip {
   background-color: color-mix(in srgb, var(--color-night) 70%, transparent);
 }
 
-/* Taches de lumière des coins (haut gauche, bas droite) dessinées PAR-DESSUS l'image de fond. */
-main[data-hero] .hero-glow {
-  background-image:
-    radial-gradient(
-      circle 360px at 6% 2%,
-      color-mix(in srgb, var(--color-accent) 38%, transparent) 0%,
-      transparent 74%
-    ),
-    radial-gradient(
-      circle 330px at 96% 98%,
-      color-mix(in srgb, var(--color-accent-2) 48%, transparent) 0%,
-      transparent 74%
-    );
-  mix-blend-mode: screen;
+/* Image de fond des recommandations : fondu progressif sur les quatre bords.
+   L'image devient transparente sur les bords : les taches de lumière des coins
+   (body::before) restent visibles à travers, sans barre nette en bas. */
+main[data-hero] .hero-backdrop {
+  -webkit-mask-image: radial-gradient(ellipse 64% 50% at 50% 43%, #000 20%, transparent 78%);
+  mask-image: radial-gradient(ellipse 64% 50% at 50% 43%, #000 20%, transparent 78%);
 }
 
 @keyframes panel-in {
@@ -624,7 +618,7 @@ main[data-hero] .hero-glow {
 .range-pref::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-accent-2) 0%, var(--color-line-strong) 50%, var(--color-accent) 100%);
+  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
 }
 
 .range-pref::-webkit-slider-thumb {
@@ -642,7 +636,7 @@ main[data-hero] .hero-glow {
 .range-pref::-moz-range-track {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-accent-2) 0%, var(--color-line-strong) 50%, var(--color-accent) 100%);
+  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
 }
 
 .range-pref::-moz-range-thumb {
