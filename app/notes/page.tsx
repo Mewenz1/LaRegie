@@ -121,7 +121,11 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
             <p className="label text-accent">Propositions {label.toLowerCase()}</p>
             <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
               <h2 className="font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
-                {items.length > 0 ? `${items.length} ${kind === "film" ? "film" : "série"}${items.length > 1 ? "s" : ""} pour toi` : "Tes propositions arrivent"}
+                {items.length > 0
+                  ? kind === "film"
+                    ? "Films selon ton activité récente"
+                    : "Séries selon ton activité récente"
+                  : "Tes propositions arrivent"}
               </h2>
               {rated.length > 0 && <RefreshNotesButton kind={kind} dirty={needsRefresh} />}
             </div>
