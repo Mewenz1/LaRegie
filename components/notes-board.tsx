@@ -224,14 +224,17 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
                       <p className="mt-0.5 text-[11px] text-faint sm:hidden">Ouvrir la fiche pour noter</p>
                     </div>
                   </Link>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void send({ tmdbId: r.tmdbId, stars: null })}
-                    className="shrink-0 rounded-full border border-line px-2.5 py-1.5 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg disabled:opacity-60"
-                  >
-                    Retirer
-                  </button>
+                  {r.stars > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void send({ tmdbId: r.tmdbId, stars: null })}
+                      className="shrink-0 rounded-full border border-line px-2.5 py-1.5 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg disabled:opacity-60"
+                      title="Efface seulement la note : le titre reste dans tes vus"
+                    >
+                      Retirer la note
+                    </button>
+                  )}
                 </div>
                 <div className="mt-2 hidden border-t border-line-soft pt-2 sm:flex sm:items-center sm:justify-between sm:gap-3">
                   <span className="label text-faint">Ma note</span>

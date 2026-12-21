@@ -1024,23 +1024,53 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
   return { profileId, needsRefresh: true };
 }
 
-/** Retire une note. Supprime le profil « notes » quand il ne reste aucun titre. */
+/**
+ * Retire une note.
+ * Profil importé actif : le titre reste vu, seule la note est effacée.
+ * Profil « notes » actif : le titre est retiré, et le profil est supprimé quand il devient vide.
+ */
 export async function unrateTitle(ownerId: string, kind: MediaKind, tmdbId: number) {
+  const prefs = await getPrefs(ownerId);
+  const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  const active = activeId
+    ? await db.profile.findUnique({ where: { id: activeId }, select: { id: true, source: true } })
+    : null;
   const existing = await findNotesProfile(kind, ownerId);
-  if (!existing) return { profileId: null, count: 0 };
-  await db.entry.deleteMany({ where: { profileId: existing.id, tmdbId } });
-  const remaining = await syncNotesProfile(existing.id, true);
-  const activateNotes = await shouldActivateNotes(ownerId, kind, existing.id);
-  if (remaining === 0) {
-    await db.suggestion.deleteMany({ where: { profileId: existing.id } });
-    const prefs = await getPrefs(ownerId);
-    const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
-    if (activeId === existing.id) await activate(kind, null, ownerId);
-    await db.profile.delete({ where: { id: existing.id } }).catch(() => undefined);
-    return { profileId: null, count: 0 };
+
+  if (active && active.source === NOTES_SOURCE) {
+    await db.entry.deleteMany({ where: { profileId: active.id, tmdbId } });
+    const remaining = await syncNotesProfile(active.id, true);
+    if (remaining === 0) {
+      await db.suggestion.deleteMany({ where: { profileId: active.id } });
+      if (activeId === active.id) await activate(kind, null, ownerId);
+      await db.profile.delete({ where: { id: active.id } }).catch(() => undefined);
+      return { profileId: null, count: 0 };
+    }
+    return { profileId: active.id, needsRefresh: true };
   }
-  if (activateNotes) await activate(kind, existing.id, ownerId);
-  return { profileId: existing.id, needsRefresh: true };
+
+  if (active && active.source !== "demo") {
+    const entry = await db.entry.findUnique({
+      where: { profileId_tmdbId: { profileId: active.id, tmdbId } },
+      select: { id: true, rating: true },
+    });
+    if (entry && entry.rating != null) {
+      await db.entry.update({ where: { id: entry.id }, data: { rating: null } });
+      await db.profile.update({ where: { id: active.id }, data: { prefsDirty: true } });
+    }
+  }
+
+  // Copie dans le profil « notes » (quand le profil actif est un import).
+  if (existing && existing.id !== active?.id) {
+    await db.entry.deleteMany({ where: { profileId: existing.id, tmdbId } });
+    const remaining = await syncNotesProfile(existing.id, true);
+    if (remaining === 0) {
+      await db.suggestion.deleteMany({ where: { profileId: existing.id } }).catch(() => undefined);
+      if (activeId === existing.id) await activate(kind, null, ownerId);
+      await db.profile.delete({ where: { id: existing.id } }).catch(() => undefined);
+    }
+  }
+  return { profileId: active && active.source !== "demo" ? active.id : null, needsRefresh: true };
 }
 
 /**
@@ -1178,22 +1208,27 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
 export async function refreshDirtyProfiles(ownerId: string, kind: MediaKind): Promise<{ rebuilt: number }> {
   const prefs = await getPrefs(ownerId);
   const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  const active = activeId
+    ? await db.profile.findUnique({ where: { id: activeId }, select: { id: true, source: true, prefsDirty: true } })
+    : null;
   const notes = await findNotesProfile(kind, ownerId);
-  const ids = [...new Set([activeId, notes?.id].filter((id): id is string => Boolean(id)))];
-  let rebuilt = 0;
-  for (const id of ids) {
-    const profile = await db.profile.findUnique({ where: { id }, select: { source: true, prefsDirty: true } });
-    if (!profile || !profile.prefsDirty) continue;
-    // La démo et les anciens profils Letterboxd ne se recalculent pas depuis la base.
-    if (profile.source === "demo" || profile.source === "letterboxd") continue;
-    try {
-      await rebuildProfile(kind, id, ownerId, false);
-      rebuilt++;
-    } catch (err) {
-      console.error("[refresh-dirty]", id, err);
-    }
+  // Un seul profil affiché : le profil actif, sinon le profil « notes ».
+  const target =
+    active && active.source !== "demo"
+      ? active
+      : notes
+        ? { id: notes.id, source: notes.source, prefsDirty: notes.prefsDirty }
+        : null;
+  if (!target || !target.prefsDirty) return { rebuilt: 0 };
+  // La démo et les anciens profils Letterboxd ne se recalculent pas depuis la base.
+  if (target.source === "demo" || target.source === "letterboxd") return { rebuilt: 0 };
+  try {
+    await rebuildProfile(kind, target.id, ownerId, false);
+    return { rebuilt: 1 };
+  } catch (err) {
+    console.error("[refresh-dirty]", target.id, err);
+    return { rebuilt: 0 };
   }
-  return { rebuilt };
 }
 
 /**
@@ -1201,13 +1236,22 @@ export async function refreshDirtyProfiles(ownerId: string, kind: MediaKind): Pr
  * Même moteur et mêmes poids qu'un import.
  */
 export async function refreshNotes(kind: MediaKind, ownerId: string) {
-  const profile = await findNotesProfile(kind, ownerId);
-  if (!profile) throw new AnalyzeError("Note d'abord au moins un titre pour calculer tes préférences.");
-  const count = await db.entry.count({ where: { profileId: profile.id } });
+  const prefs = await getPrefs(ownerId);
+  const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  const active = activeId
+    ? await db.profile.findUnique({ where: { id: activeId }, select: { id: true, source: true } })
+    : null;
+  const notes = await findNotesProfile(kind, ownerId);
+  // Même profil que la page Recommandations : le profil actif, sinon le profil « notes ».
+  const target = active && active.source !== "demo" ? active : notes ? { id: notes.id, source: notes.source } : null;
+  if (!target) throw new AnalyzeError("Note d'abord au moins un titre pour calculer tes préférences.");
+  const count = await db.entry.count({ where: { profileId: target.id } });
   if (count === 0) throw new AnalyzeError("Note d'abord au moins un titre pour calculer tes préférences.");
-  const activateNotes = await shouldActivateNotes(ownerId, kind, profile.id);
-  if (activateNotes) await activate(kind, profile.id, ownerId);
-  return rebuildProfile(kind, profile.id, ownerId, false);
+  if (target.source === NOTES_SOURCE) {
+    const activateNotes = await shouldActivateNotes(ownerId, kind, target.id);
+    if (activateNotes) await activate(kind, target.id, ownerId);
+  }
+  return rebuildProfile(kind, target.id, ownerId, false);
 }
 
 export { TmdbError };

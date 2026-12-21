@@ -17,7 +17,7 @@ import {
   sortSuggestions,
   weightsDescription,
 } from "@/lib/results";
-import type { MediaKind, SuggestionView } from "@/lib/types";
+import type { MediaKind, ProfileView, SuggestionView } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Mes notes" };
 export const dynamic = "force-dynamic";
@@ -33,26 +33,37 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   const viewer = await getViewer();
   const ownerId = viewer?.ownerId ?? null;
   const prefs = await getPrefs(ownerId);
-  const notes = ownerId ? await findNotesProfile(kind, ownerId) : null;
   const excludedRows = ownerId ? await loadExcluded(ownerId) : [];
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
+
+  // Un seul profil par espace : le profil actif (import ou notes). Le profil « notes »
+  // sert seulement de repli quand le profil actif est absent ou en démo.
+  let effective: PrefsView = prefs;
+  let profile: ProfileView | null = null;
+  if (ownerId) {
+    const active = await loadProfile(kind, prefs);
+    if (active && active.source !== "demo") {
+      profile = active;
+    } else {
+      const notes = await findNotesProfile(kind, ownerId);
+      if (notes) {
+        effective = {
+          ...prefs,
+          filmProfileId: kind === "film" ? notes.id : prefs.filmProfileId,
+          tvProfileId: kind === "tv" ? notes.id : prefs.tvProfileId,
+        };
+        profile = await loadProfile(kind, effective);
+      }
+    }
+  }
 
   let items: SuggestionView[] = [];
   let rated: RatedItem[] = [];
   let withDirector = false;
   let warning: string | null = null;
   let needsRefresh = false;
-  if (notes) {
-    const effective: PrefsView = {
-      ...prefs,
-      filmProfileId: kind === "film" ? notes.id : prefs.filmProfileId,
-      tvProfileId: kind === "tv" ? notes.id : prefs.tvProfileId,
-    };
-    const [profile, suggestions] = await Promise.all([
-      loadProfile(kind, effective),
-      loadSuggestions(kind, effective),
-    ]);
-    const entries = profile?.entries ?? [];
+  if (profile) {
+    const entries = profile.entries;
     rated = entries.map((e) => ({
       tmdbId: e.tmdbId,
       title: e.title,
@@ -60,10 +71,11 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       poster: e.poster,
       stars: (e.rating ?? 0) / 2,
     }));
+    const suggestions = await loadSuggestions(kind, effective);
     items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
     withDirector = kind === "film" && entries.filter((e) => e.director).length >= 5;
-    warning = profile?.lastError ?? null;
-    needsRefresh = Boolean(notes.prefsDirty && entries.length > 0);
+    warning = profile.lastError ?? null;
+    needsRefresh = Boolean(profile.prefsDirty && entries.length > 0);
   }
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
   const weights = weightsDescription(kind, withDirector, withSeriesGraph);
