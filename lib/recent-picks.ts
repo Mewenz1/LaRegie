@@ -1,17 +1,27 @@
 import { cacheGet, cacheSet } from "./cache";
-import { countryName } from "./countries";
+import { countryCodeFromName, countryName } from "./countries";
 import { buildExclusions, isWatched, type WatchedKey } from "./exclusion";
 import { parseFrProviders } from "./providers";
 import { MIN_SCORE, buildAffinities, scoreCandidate, type Candidate, type SeedLink } from "./recommend";
-import { genreCatalog, getTitle, hasTmdbKey, recommendFromSeed, watchProvidersFr } from "./tmdb";
+import {
+  discoverByCountry,
+  discoverByDirector,
+  genreCatalog,
+  getTitle,
+  hasTmdbKey,
+  recommendFromSeed,
+  watchProvidersFr,
+  type DiscoverCandidate,
+} from "./tmdb";
 import type { MediaKind, ProfileView, Provider, SuggestionView, EnrichedTitle } from "./types";
 
 /**
- * Propositions de la page « Noter » : elles partent des derniers titres notés
- * (20 au plus, les plus récents d'abord). Pour chaque titre, TMDB donne des
- * titres proches et les autres films de sa saga ; on retire les titres déjà
- * vus, puis on classe avec le moteur du site. Les titres proches des derniers
- * films vus et les suites de saga passent en premier.
+ * Propositions de la page « Noter » : elles partent des 20 derniers titres
+ * notés (les plus récents d'abord). Pour chaque titre, TMDB donne des titres
+ * proches et les autres films de sa saga, les films du même réalisateur et des
+ * titres du même pays ; on retire les titres déjà vus, puis on classe avec le
+ * moteur du site. Les suites de saga, les mêmes réalisateurs et les mêmes pays
+ * passent en premier.
  */
 
 /** Nombre de titres récents utilisés comme point de départ. */
@@ -50,7 +60,7 @@ export async function loadRecentPicks(
   const seeds = recentEntries.slice(0, RECENT_SEED_LIMIT);
   if (seeds.length === 0 || !hasTmdbKey()) return [];
 
-  const cacheKey = `recent-picks:v5:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
+  const cacheKey = `recent-picks:v6:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
     .map((e) => `${e.tmdbId}:${e.rating ?? "x"}`)
     .join(",")}`;
   const cached = await cacheGet<SuggestionView[]>(cacheKey, CACHE_TTL);
@@ -72,8 +82,19 @@ export async function loadRecentPicks(
      * et une suite de saga récente passe devant (Dune 3 après Dune 1 et Dune 2).
      * Le score affiché reste le score de correspondance, avec un petit bonus.
      */
-    const rankOf = (base: number, inCollection: boolean, collectionWeight: number, weight: number) =>
-      base + Math.round(30 * weight) + (inCollection ? Math.round(24 * collectionWeight * collectionWeight) : 0);
+    const rankOf = (
+      base: number,
+      inCollection: boolean,
+      collectionWeight: number,
+      weight: number,
+      directorWeight: number,
+      countryWeight: number,
+    ) =>
+      base +
+      Math.round(30 * weight) +
+      (inCollection ? Math.round(24 * collectionWeight * collectionWeight) : 0) +
+      Math.round(16 * directorWeight) +
+      Math.round(8 * countryWeight);
     // Score affiché : le score de correspondance (les suites peu votées gardent un plancher lisible).
     const shownScore = (base: number, inCollection: boolean) =>
       inCollection ? Math.max(Math.min(99, base), MIN_SCORE + 5) : base;
@@ -98,9 +119,102 @@ export async function loadRecentPicks(
       collectionWeight: number;
       /** Titre du film récent de la même saga. */
       collectionSeed: string | null;
+      /** Film du même réalisateur qu'un film récent. */
+      sameDirector: boolean;
+      directorSeed: string | null;
+      directorWeight: number;
+      /** Titre du même pays qu'un film récent. */
+      countrySeed: string | null;
+      countryWeight: number;
+    };
+    type RecInput = {
+      tmdbId: number;
+      title: string;
+      year: number | null;
+      poster: string | null;
+      overview: string | null;
+      genreIds: number[];
+      countryCode: string | null;
+      voteAverage: number;
+      voteCount: number;
+      popularity: number;
+      inCollection: boolean;
     };
     const pool = new Map<number, PoolItem>();
 
+    /** Ajoute un candidat au vivier, avec la graine récente qui le relie. */
+    const addCandidate = (
+      rec: RecInput,
+      link: SeedLink,
+      weight: number,
+      flags?: { director?: boolean; country?: boolean },
+    ) => {
+      if (watched.has(rec.tmdbId) || isWatched(rec, exclusions)) return;
+      // Un autre film de la saga est gardé même s'il est peu voté ou sans synopsis (suite à venir).
+      if (!rec.poster) return;
+      if (!rec.inCollection && (!rec.overview || rec.voteCount < MIN_VOTES)) return;
+      let item = pool.get(rec.tmdbId);
+      if (!item) {
+        item = {
+          tmdbId: rec.tmdbId,
+          title: rec.title,
+          year: rec.year,
+          poster: rec.poster,
+          overview: rec.overview,
+          genres: rec.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n)),
+          countryName: rec.countryCode ? countryName(rec.countryCode) : null,
+          voteAverage: rec.voteAverage,
+          voteCount: rec.voteCount,
+          popularity: rec.popularity,
+          seeds: [],
+          inCollection: rec.inCollection,
+          weight,
+          collectionWeight: rec.inCollection ? weight : 0,
+          collectionSeed: rec.inCollection ? link.title : null,
+          sameDirector: Boolean(flags?.director),
+          directorSeed: flags?.director ? link.title : null,
+          directorWeight: flags?.director ? weight : 0,
+          countrySeed: flags?.country ? link.title : null,
+          countryWeight: flags?.country ? weight : 0,
+        };
+        pool.set(rec.tmdbId, item);
+      } else {
+        item.weight = Math.max(item.weight, weight);
+        if (rec.inCollection) {
+          item.inCollection = true;
+          if (weight > item.collectionWeight) {
+            item.collectionWeight = weight;
+            item.collectionSeed = link.title;
+          }
+        }
+        if (flags?.director && weight > item.directorWeight) {
+          item.sameDirector = true;
+          item.directorWeight = weight;
+          item.directorSeed = link.title;
+        }
+        if (flags?.country && weight > item.countryWeight) {
+          item.countryWeight = weight;
+          item.countrySeed = link.title;
+        }
+        if (!item.overview && rec.overview) item.overview = rec.overview;
+      }
+      if (!item.seeds.some((s) => s.title === link.title)) item.seeds.push(link);
+    };
+    const toRec = (c: DiscoverCandidate): RecInput => ({
+      tmdbId: c.tmdbId,
+      title: c.title,
+      year: c.year,
+      poster: c.poster,
+      overview: c.overview,
+      genreIds: c.genreIds,
+      countryCode: c.countryCode,
+      voteAverage: c.voteAverage,
+      voteCount: c.voteCount,
+      popularity: c.popularity,
+      inCollection: false,
+    });
+
+    const seedLinks = new Map<number, SeedLink>();
     for (let i = 0; i < seeds.length; i += SEED_BATCH) {
       const chunk = seeds.slice(i, i + SEED_BATCH);
       const results = await Promise.all(
@@ -117,46 +231,51 @@ export async function loadRecentPicks(
           countryName: seed.countryName,
           unrated: seed.rating == null,
         };
+        seedLinks.set(seed.tmdbId, link);
         const weight = seedWeight.get(seed.tmdbId) ?? 0.25;
-        for (const rec of recs) {
-          if (watched.has(rec.tmdbId) || isWatched(rec, exclusions)) continue;
-          // Un autre film de la saga est gardé même s'il est peu voté ou sans synopsis (suite à venir).
-          if (!rec.poster) continue;
-          if (!rec.inCollection && (!rec.overview || rec.voteCount < MIN_VOTES)) continue;
-          let item = pool.get(rec.tmdbId);
-          if (!item) {
-            item = {
-              tmdbId: rec.tmdbId,
-              title: rec.title,
-              year: rec.year,
-              poster: rec.poster,
-              overview: rec.overview,
-              genres: rec.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n)),
-              countryName: rec.countryCode ? countryName(rec.countryCode) : null,
-              voteAverage: rec.voteAverage,
-              voteCount: rec.voteCount,
-              popularity: rec.popularity,
-              seeds: [],
-              inCollection: rec.inCollection,
-              weight,
-              collectionWeight: rec.inCollection ? weight : 0,
-              collectionSeed: rec.inCollection ? link.title : null,
-            };
-            pool.set(rec.tmdbId, item);
-          } else {
-            item.weight = Math.max(item.weight, weight);
-            if (rec.inCollection) {
-              item.inCollection = true;
-              if (weight > item.collectionWeight) {
-                item.collectionWeight = weight;
-                item.collectionSeed = link.title;
-              }
-            }
-            if (!item.overview && rec.overview) item.overview = rec.overview;
-          }
-          if (!item.seeds.some((s) => s.title === link.title)) item.seeds.push(link);
-        }
+        for (const rec of recs) addCandidate(rec, link, weight);
       }
+    }
+
+    // Films des mêmes réalisateurs que les films récents (les 10 plus récents).
+    if (kind === "film") {
+      const directorSeeds = new Map<number, { seed: EnrichedTitle; weight: number }>();
+      for (let i = 0; i < seeds.length; i += SEED_BATCH) {
+        const chunk = seeds.slice(i, i + SEED_BATCH);
+        const details = await Promise.all(chunk.map((s) => getTitle("film", s.tmdbId).catch(() => null)));
+        details.forEach((d, idx) => {
+          const dirId = d?.directorId;
+          if (!dirId) return;
+          const seed = chunk[idx];
+          const weight = seedWeight.get(seed.tmdbId) ?? 0.25;
+          const cur = directorSeeds.get(dirId);
+          if (!cur || weight > cur.weight) directorSeeds.set(dirId, { seed, weight });
+        });
+      }
+      const topDirectors = [...directorSeeds.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 10);
+      for (const [dirId, info] of topDirectors) {
+        const link = seedLinks.get(info.seed.tmdbId);
+        if (!link) continue;
+        const list = await discoverByDirector(dirId, 2).catch(() => []);
+        for (const c of list) addCandidate(toRec(c), link, info.weight, { director: true });
+      }
+    }
+
+    // Titres des mêmes pays que les titres récents (les 5 pays les plus récents).
+    const countrySeeds = new Map<string, { seed: EnrichedTitle; weight: number }>();
+    for (const seed of seeds) {
+      const code = seed.countryCode ?? countryCodeFromName(seed.countryName);
+      if (!code) continue;
+      const weight = seedWeight.get(seed.tmdbId) ?? 0.25;
+      const cur = countrySeeds.get(code);
+      if (!cur || weight > cur.weight) countrySeeds.set(code, { seed, weight });
+    }
+    const topCountries = [...countrySeeds.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 5);
+    for (const [code, info] of topCountries) {
+      const link = seedLinks.get(info.seed.tmdbId);
+      if (!link) continue;
+      const list = await discoverByCountry(kind, code, 1).catch(() => []);
+      for (const c of list) addCandidate(toRec(c), link, info.weight, { country: true });
     }
 
     if (pool.size === 0) {
@@ -184,7 +303,7 @@ export async function loadRecentPicks(
         return {
           ...scored,
           score: shownScore(scored.score, c.inCollection),
-          rank: rankOf(scored.score, c.inCollection, c.collectionWeight, c.weight),
+          rank: rankOf(scored.score, c.inCollection, c.collectionWeight, c.weight, c.directorWeight, c.countryWeight),
         };
       })
       .filter((s) => s.score >= MIN_SCORE || pool.get(s.tmdbId)?.inCollection)
@@ -220,7 +339,14 @@ export async function loadRecentPicks(
           return {
             ...s,
             score: shownScore(s.score, meta.inCollection),
-            rank: rankOf(s.score, meta.inCollection, meta.collectionWeight, meta.weight),
+            rank: rankOf(
+              s.score,
+              meta.inCollection,
+              meta.collectionWeight,
+              meta.weight,
+              meta.directorWeight,
+              meta.countryWeight,
+            ),
           };
         }
         const candidate: Candidate = {
@@ -233,11 +359,22 @@ export async function loadRecentPicks(
         };
         const scored = scoreCandidate(candidate, affinities);
         const score = shownScore(scored.score, meta.inCollection);
-        const rank = rankOf(scored.score, meta.inCollection, meta.collectionWeight, meta.weight);
+        const rank = rankOf(
+          scored.score,
+          meta.inCollection,
+          meta.collectionWeight,
+          meta.weight,
+          meta.directorWeight,
+          meta.countryWeight,
+        );
         const reason =
           meta.inCollection && meta.collectionSeed
             ? `Même saga que ${meta.collectionSeed}, que tu as vu récemment`
-            : scored.reason;
+            : meta.sameDirector && meta.directorSeed
+              ? `Du même réalisateur que ${meta.directorSeed}, que tu as vu récemment`
+              : meta.countrySeed
+                ? `Même pays que ${meta.countrySeed}, que tu as vu récemment`
+                : scored.reason;
         return { ...scored, score, rank, reason };
       })
       .sort((a, b) => b.rank - a.rank || b.seeds.length - a.seeds.length)

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { GuestNotice } from "@/components/guest-notice";
 import { NotesBoard, type RatedItem } from "@/components/notes-board";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
@@ -13,15 +12,11 @@ import { cleanImportWarning } from "@/lib/profile";
 import { RECENT_SEED_LIMIT, loadRecentPicks, sortByRecency } from "@/lib/recent-picks";
 import { getViewer } from "@/lib/owner";
 import { getPrefs, type PrefsView } from "@/lib/prefs";
-import { hasSeriesGraphKey } from "@/lib/seriesgraph";
-import {
-  applyPlatformFilter,
-  loadProfile,
-  loadSuggestions,
-  sortSuggestions,
-  weightsDescription,
-} from "@/lib/results";
+import { applyPlatformFilter, loadProfile, loadSuggestions, sortSuggestions } from "@/lib/results";
 import type { EnrichedTitle, MediaKind, ProfileView, SuggestionView } from "@/lib/types";
+
+/** Nombre de titres récents affichés dans la liste de la page Noter. */
+const NOTES_RECENT_LIMIT = 10;
 
 export const metadata: Metadata = { title: "Mes notes" };
 export const dynamic = "force-dynamic";
@@ -64,10 +59,8 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   let items: SuggestionView[] = [];
   let rated: RatedItem[] = [];
   let recent: RatedItem[] = [];
-  let withDirector = false;
   let warning: string | null = null;
   let needsRefresh = false;
-  let fromRecent = false;
   if (profile) {
     const entries = profile.entries;
     const toRated = (e: EnrichedTitle): RatedItem => ({
@@ -90,27 +83,24 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       .map((r) => byTmdb.get(r.tmdbId))
       .filter((e): e is EnrichedTitle => Boolean(e))
       .filter((e) => e.rating != null && e.rating > 0);
-    const recentEntries = ordered.slice(0, RECENT_SEED_LIMIT);
-    recent = recentEntries.map(toRated);
+    // Les 20 derniers titres servent aux recommandations ; la liste n'en montre que 10.
+    const recentSeeds = ordered.slice(0, RECENT_SEED_LIMIT);
+    recent = recentSeeds.slice(0, NOTES_RECENT_LIMIT).map(toRated);
 
     // Propositions liées aux derniers titres ajoutés ; repli sur les suggestions enregistrées.
     const profileRow = await db.profile.findUnique({ where: { id: profile.id }, select: { watchedKeys: true } });
     const watchedKeys = parseWatchedKeys(profileRow?.watchedKeys ?? null);
-    const picks = await loadRecentPicks(kind, profile, recentEntries, watchedKeys);
+    const picks = await loadRecentPicks(kind, profile, recentSeeds, watchedKeys);
     if (picks.length > 0) {
-      // L'ordre de loadRecentPicks est déjà le bon : suites des films récents en tête.
+      // L'ordre de loadRecentPicks est déjà le bon : suites, mêmes réalisateurs et mêmes pays en tête.
       items = withoutExcluded(applyPlatformFilter(picks, prefs), excludedIds);
-      fromRecent = true;
     } else {
       const suggestions = await loadSuggestions(kind, effective);
       items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
     }
-    withDirector = kind === "film" && entries.filter((e) => e.director).length >= 5;
     warning = cleanImportWarning(profile.lastError);
     needsRefresh = Boolean(profile.prefsDirty && entries.length > 0);
   }
-  const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
-  const weights = weightsDescription(kind, withDirector, withSeriesGraph);
   const isFilm = kind === "film";
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
@@ -123,12 +113,6 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Note ce que tu as vu.
       </h1>
-      <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        {isFilm
-          ? "Donne de 0,5 à 5 étoiles (par demi-étoile) aux films que tu as vus. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de films se recalculent comme pour un import, avec les mêmes pourcentages."
-          : "Donne de 0,5 à 5 étoiles (par demi-étoile) aux séries que tu as vues. Quand tu as fini, clique sur « Actualiser les préférences » : les propositions de séries se recalculent comme pour un import, avec les mêmes pourcentages."}
-      </p>
-
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <NotesBoard kind={kind} rated={rated} recent={recent} />
 
@@ -141,29 +125,12 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
               </h2>
               {rated.length > 0 && <RefreshNotesButton kind={kind} dirty={needsRefresh} />}
             </div>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-              {isFilm
-                ? "Les propositions sont faites en fonction de tes derniers films vus : leurs suites (comme Dune 3 après Dune 1 et Dune 2) et les titres proches passent en premier."
-                : "Les propositions sont faites en fonction de tes dernières séries vues : les séries proches et la suite de celles que tu viens de voir passent en premier."}
-            </p>
             {needsRefresh && (
               <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
                 Tes notes ont changé : clique sur « Actualiser les préférences » pour recalculer les propositions.
               </p>
             )}
-            {items.length > 0 ? (
-              <p className="mt-3 text-[11px] leading-relaxed text-faint">
-                {fromRecent
-                  ? `Propositions calculées à partir de tes ${recent.length} dernier${recent.length > 1 ? "s" : ""} titre${recent.length > 1 ? "s" : ""} noté${recent.length > 1 ? "s" : ""}, les plus récents d'abord, avec les mêmes poids (${weights}). `
-                  : `Comment c'est calculé : ${weights}. `}
-                Le total est converti en % (50 % = correspondance moyenne). Une croix sur une carte exclut le titre
-                des propositions.{" "}
-                <Link href={`/exclues?type=${kind}`} className="text-muted underline underline-offset-2 hover:text-accent">
-                  Voir les titres exclus ({excludedIds.size})
-                </Link>
-                .
-              </p>
-            ) : (
+            {items.length === 0 && (
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
                 {rated.length > 0
                   ? "Clique sur « Actualiser les préférences » pour lancer les suggestions."

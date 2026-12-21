@@ -59,11 +59,11 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
   }, [kind]);
   const allRated = [...extraRated.filter((e) => !rated.some((r) => r.tmdbId === e.tmdbId)), ...rated];
   const starsOf = (tmdbId: number) => allRated.find((r) => r.tmdbId === tmdbId)?.stars ?? 0;
-  // Liste affichée : les derniers titres ajoutés, du plus récent au plus ancien.
+  // Liste affichée : les 10 derniers titres ajoutés, du plus récent au plus ancien.
   const shownRecent = [
     ...extraRated.filter((e) => e.stars > 0 && !recent.some((r) => r.tmdbId === e.tmdbId)),
     ...recent,
-  ];
+  ].slice(0, 10);
 
   async function onSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -190,24 +190,19 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
         </p>
       )}
 
-      <div className="border-t border-line-soft pt-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="label text-faint">
-            Derniers titres notés ({shownRecent.length})
-          </h2>
-          <Link
-            href={`/vus?type=${kind}`}
-            className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
-          >
-            Voir tous mes {kind === "film" ? "films" : "séries"} vus ({allRated.length})
-          </Link>
-        </div>
-        {shownRecent.length === 0 ? (
-          <p className="mt-2 text-xs text-muted">
-            Aucun {kind === "film" ? "film" : "série"} pour l&apos;instant. Cherche un titre ci-dessus pour
-            l&apos;ajouter.
-          </p>
-        ) : (
+      {shownRecent.length > 0 && (
+        <div className="border-t border-line-soft pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="label text-faint">
+              {kind === "film" ? "Derniers films vus" : "Dernières séries vues"} ({shownRecent.length})
+            </h2>
+            <Link
+              href={`/vus?type=${kind}`}
+              className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+            >
+              Voir tous mes {kind === "film" ? "films" : "séries"} vus ({allRated.length})
+            </Link>
+          </div>
           <ul className="mt-3 space-y-2">
             {shownRecent.map((r) => (
               <li key={r.tmdbId} className="rounded-card border border-line bg-inset p-2">
@@ -265,8 +260,8 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
               </li>
             ))}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

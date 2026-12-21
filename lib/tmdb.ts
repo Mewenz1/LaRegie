@@ -177,7 +177,7 @@ type DetailResponse = {
   vote_count?: number;
   popularity?: number;
   created_by?: { name: string }[];
-  credits?: { crew?: { job: string; name: string }[] };
+  credits?: { crew?: { id?: number; job: string; name: string }[] };
   runtime?: number | null;
   number_of_seasons?: number | null;
   number_of_episodes?: number | null;
@@ -198,6 +198,8 @@ export type TmdbTitle = {
   popularity: number;
   /** Réalisateur (film, équipe « Director ») ou créateur (série, created_by). */
   director: string | null;
+  /** Identifiant TMDB du réalisateur (films), pour retrouver ses autres films. */
+  directorId: number | null;
   /** Durée du film en minutes (null pour une série ou si TMDB ne la donne pas). */
   runtime: number | null;
   /** Nombre de saisons d'une série (null pour un film). */
@@ -231,6 +233,10 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
       kind === "film"
         ? (d.credits?.crew?.find((c) => c.job === "Director")?.name ?? null)
         : (d.created_by?.[0]?.name ?? null),
+    directorId:
+      kind === "film"
+        ? (d.credits?.crew?.find((c) => c.job === "Director")?.id ?? null)
+        : null,
     runtime: kind === "film" && (d.runtime ?? 0) > 0 ? (d.runtime as number) : null,
     seasons: kind === "tv" && (d.number_of_seasons ?? 0) > 0 ? (d.number_of_seasons as number) : null,
     episodes: kind === "tv" && (d.number_of_episodes ?? 0) > 0 ? (d.number_of_episodes as number) : null,
@@ -555,6 +561,25 @@ export async function discoverByGenres(kind: MediaKind, genreIds: number[], page
     const list = await discoverPage(
       kind,
       { with_genres: ids.join("|"), "vote_count.gte": 300, sort_by: "vote_average.desc" },
+      page,
+    );
+    for (const c of list) out.set(c.tmdbId, c);
+    if (list.length === 0) break;
+  }
+  return [...out.values()];
+}
+
+/**
+ * Films d'un même réalisateur (identifiant TMDB de la personne), triés par
+ * popularité : sert aux propositions de la page Noter.
+ */
+export async function discoverByDirector(personId: number, pages = 1): Promise<DiscoverCandidate[]> {
+  const out = new Map<number, DiscoverCandidate>();
+  const last = Math.max(1, Math.min(3, pages));
+  for (let page = 1; page <= last; page++) {
+    const list = await discoverPage(
+      "film",
+      { with_crew: personId, "vote_count.gte": 50, sort_by: "popularity.desc" },
       page,
     );
     for (const c of list) out.set(c.tmdbId, c);
