@@ -338,7 +338,10 @@ export type Stats = {
   count: number;
   rated: number;
   average: number | null;
+  /** Coups de cœur : titres notés 5 étoiles (10/10). */
   favorites: number;
+  /** Nombre de titres par note, de 0,5 à 5 étoiles (par pas de 0,5). */
+  ratings: { stars: number; count: number }[];
   genres: { name: string; count: number }[];
   countries: { name: string; count: number }[];
   decades: { name: string; count: number }[];
@@ -360,11 +363,24 @@ export function computeStats(entries: EnrichedTitle[]): Stats {
   const sort = (m: Map<string, number>) =>
     [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([name, count]) => ({ name, count }));
 
+  const buckets = new Map<number, number>();
+  for (const e of rated) {
+    const raw = e.rating ?? 0;
+    if (raw <= 0) continue;
+    const stars = Math.min(5, Math.max(0.5, Math.round(raw) / 2));
+    buckets.set(stars, (buckets.get(stars) ?? 0) + 1);
+  }
+  const ratings = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((stars) => ({
+    stars,
+    count: buckets.get(stars) ?? 0,
+  }));
+
   return {
     count: entries.length,
     rated: rated.length,
     average: rated.length ? rated.reduce((a, e) => a + (e.rating ?? 0), 0) / rated.length : null,
-    favorites: rated.filter((e) => (e.rating ?? 0) >= 9).length,
+    favorites: ratings[ratings.length - 1].count,
+    ratings,
     genres: sort(genres).slice(0, 8),
     countries: sort(countries).slice(0, 8),
     decades: sort(decades).slice(0, 6),

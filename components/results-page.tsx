@@ -12,7 +12,7 @@ import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
 import { hasSeriesGraphKey } from "@/lib/seriesgraph";
 import { CountrySelect } from "./country-select";
-import { profileDisplayName } from "@/lib/profile";
+import { profileOwnerName } from "@/lib/profile";
 import { GenreExclude } from "./genre-exclude";
 import { CONTINENTS } from "@/lib/countries";
 import { excludeGenres } from "@/lib/collections";
@@ -79,30 +79,17 @@ export async function ResultsPage({
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
   const weights = weightsDescription(kind, withDirector, withSeriesGraph);
   const base = kind === "film" ? "/films" : "/series";
-  const sourceNotice =
-    profile.source === "demo"
-      ? "Profil de démonstration : données fictives, aucun compte requis."
-      : profile.source === "letterboxd"
-        ? "Analyse basée sur tes pages publiques Letterboxd, non officielles."
-        : profile.source === "letterboxd-csv"
-          ? "Analyse basée sur ton export CSV Letterboxd."
-          : profile.source === "tvtime"
-            ? "Analyse basée sur ton export TV Time."
-            : profile.source === "trakt"
-              ? "Analyse basée sur ton export Trakt."
-              : profile.source === "notes"
-                ? "Analyse basée sur les notes que tu as données sur le site (étoiles sur 5)."
-                : "Analyse basée sur ton profil importé.";
-  const isImport =
-    profile.source === "letterboxd-csv" ||
-    profile.source === "tvtime" ||
-    profile.source === "trakt" ||
-    profile.source === "notes";
-  const analysed = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  // Profil « notes » : on montre le pseudo du compte, jamais « Mes notes ».
+  const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
+  const profileName = profileOwnerName(profile, kind, accountName);
+  // Dernière fois que les recommandations ont été recalculées (date du profil).
+  const fetched = new Date(profile.fetchedAt);
+  const analysed = fetched.toLocaleDateString(
+    "fr-FR",
+    fetched.getFullYear() === new Date().getFullYear()
+      ? { day: "numeric", month: "long" }
+      : { day: "numeric", month: "long", year: "numeric" },
+  );
 
   return (
     <main
@@ -130,12 +117,12 @@ export async function ResultsPage({
         <div className="min-w-0">
           <p className="label text-accent">Profil {kindLabel(kind)}</p>
           <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-            {profileDisplayName({ ...profile, kind })}
+            {profileName}
           </h1>
-          {profile.bio && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>}
-          <p className="mt-3 text-[11px] leading-relaxed text-faint">
-            {isImport && profile.source !== "notes" ? "" : `${sourceNotice} `}Analysé le {analysed}.
-          </p>
+          {profile.source !== "notes" && profile.bio && (
+            <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>
+          )}
+          <p className="mt-3 text-[11px] leading-relaxed text-faint">Dernière analyse le {analysed}.</p>
           {profile.lastError && (
             <p className="mt-3 max-w-xl rounded-card border border-line bg-inset px-3 py-2 text-[11px] leading-relaxed text-muted">
               {profile.lastError}

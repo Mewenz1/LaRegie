@@ -73,3 +73,16 @@ export function profileDisplayName(profile: {
   }
   return `@${profile.username}`;
 }
+
+/**
+ * Nom du profil affiché à l'écran. Pour le profil « notes », on montre le pseudo
+ * du compte connecté (ou « Anonyme » sans compte), jamais « Mes notes ».
+ */
+export function profileOwnerName(
+  profile: { displayName: string | null; username: string; source: string },
+  kind: MediaKind | undefined,
+  accountName: string | null | undefined,
+): string {
+  if (profile.source === "notes") return accountName?.trim() || "Anonyme";
+  return profileDisplayName({ ...profile, kind });
+}

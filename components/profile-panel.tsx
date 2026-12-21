@@ -41,6 +41,7 @@ function Bar({ label, count, max, href }: { label: string; count: number; max: n
 export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
   const maxGenre = Math.max(1, ...stats.genres.map((g) => g.count));
   const maxDecade = Math.max(1, ...stats.decades.map((d) => d.count));
+  const maxRating = Math.max(1, ...stats.ratings.map((r) => r.count));
   const base = kind === "film" ? "/films" : "/series";
   const average =
     stats.average == null
@@ -71,6 +72,48 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
             <dd className="mt-1 font-display text-2xl tabular-nums leading-none">{stats.favorites}</dd>
           </div>
         </dl>
+        <div className="mt-5 border-t border-line-soft pt-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="label text-faint">Notes par étoile</h2>
+            <span className="text-[10px] text-faint">nombre de titres</span>
+          </div>
+          {stats.rated > 0 ? (
+            <div
+              className="mt-3 flex items-end gap-1.5"
+              role="img"
+              aria-label="Nombre de titres par note, de 0,5 à 5 étoiles"
+            >
+              {stats.ratings.map((r) => (
+                <div
+                  key={r.stars}
+                  className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                  title={`${r.count} titre${r.count > 1 ? "s" : ""} à ${r.stars.toLocaleString("fr-FR")} étoile${r.stars > 1 ? "s" : ""}`}
+                >
+                  <span
+                    className={`text-[9px] tabular-nums leading-none ${
+                      r.count > 0 ? "text-muted" : "text-transparent"
+                    }`}
+                  >
+                    {r.count}
+                  </span>
+                  <span className="flex h-16 w-full items-end">
+                    <span
+                      className={`w-full rounded-t-[3px] ${
+                        r.count > 0 ? "bg-gradient-to-t from-star-deep to-star" : "bg-raised"
+                      }`}
+                      style={{ height: r.count > 0 ? `${Math.max(8, (r.count / maxRating) * 100)}%` : "2px" }}
+                    />
+                  </span>
+                  <span className="text-[9px] tabular-nums leading-none text-faint">
+                    {r.stars.toLocaleString("fr-FR")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Aucune note pour l&apos;instant.</p>
+          )}
+        </div>
       </div>
 
       <div className={`card-surface p-5 ${compactExtras ? "hidden lg:block" : ""}`}>

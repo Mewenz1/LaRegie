@@ -6,7 +6,8 @@ import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
 import { TitleRating } from "@/components/title-rating";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
-import { profileDisplayName } from "@/lib/profile";
+import { profileOwnerName } from "@/lib/profile";
+import { getViewer } from "@/lib/owner";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { loadProfile } from "@/lib/results";
 import {
@@ -109,6 +110,8 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   }
 
   const profileEntries = profile?.entries ?? [];
+  const viewer = await getViewer();
+  const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
   const lengthLabel = detail
     ? isFilm
@@ -135,7 +138,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   ];
   const headerLabel =
     entry && profile
-      ? `${isFilm ? "Film vu" : "Série vue"} · ${profileDisplayName({ ...profile, kind })}`
+      ? `${isFilm ? "Film vu" : "Série vue"} · ${profileOwnerName(profile, kind, accountName)}`
       : isFilm
         ? "Fiche film"
         : "Fiche série";
