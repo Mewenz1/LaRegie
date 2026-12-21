@@ -75,34 +75,31 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
         <div className="mt-5 border-t border-line-soft pt-4">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="label text-faint">Notes par étoile</h2>
-            <span className="text-[10px] text-faint">nombre de titres</span>
+            <span className="text-[10px] text-faint">survole une barre</span>
           </div>
           {stats.rated > 0 ? (
             <div
-              className="mt-3 flex items-end gap-1.5"
+              className="rating-chart mt-6 flex items-end gap-1.5"
               role="img"
               aria-label="Nombre de titres par note, de 0,5 à 5 étoiles"
             >
               {stats.ratings.map((r) => (
                 <div
                   key={r.stars}
-                  className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                  className="group relative flex min-w-0 flex-1 flex-col items-center gap-1.5"
                   title={`${r.count} titre${r.count > 1 ? "s" : ""} à ${r.stars.toLocaleString("fr-FR")} étoile${r.stars > 1 ? "s" : ""}`}
                 >
-                  <span
-                    className={`text-[9px] tabular-nums leading-none ${
-                      r.count > 0 ? "text-muted" : "text-transparent"
-                    }`}
-                  >
-                    {r.count}
-                  </span>
-                  <span className="flex h-16 w-full items-end">
+                  <span className="flex h-20 w-full items-end justify-center">
                     <span
-                      className={`w-full rounded-t-[3px] ${
-                        r.count > 0 ? "bg-gradient-to-t from-star-deep to-star" : "bg-raised"
+                      className={`relative w-full max-w-[18px] rounded-t-[4px] ${
+                        r.count > 0 ? "rating-bar" : "bg-raised"
                       }`}
-                      style={{ height: r.count > 0 ? `${Math.max(8, (r.count / maxRating) * 100)}%` : "2px" }}
-                    />
+                      style={{ height: r.count > 0 ? `${Math.max(10, (r.count / maxRating) * 100)}%` : "3px" }}
+                    >
+                      <span className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-panel-solid px-2 py-0.5 text-[10px] font-semibold tabular-nums text-fg opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+                        {r.count}
+                      </span>
+                    </span>
                   </span>
                   <span className="text-[9px] tabular-nums leading-none text-faint">
                     {r.stars.toLocaleString("fr-FR")}

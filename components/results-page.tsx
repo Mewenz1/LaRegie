@@ -105,8 +105,11 @@ export async function ResultsPage({
           {/* Même image de fond et même voile que le haut du profil, avec un bas en fondu. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={backdrop} alt="" className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-b from-night/85 via-night/65 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-night/70 to-night" />
+          {/* Fondu sur les quatre bords, coins compris : haut, bas, gauche et droite. */}
+          <div className="absolute inset-0 bg-gradient-to-b from-night via-night/65 to-transparent" />
+          <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-night via-night/40 to-transparent sm:w-48" />
+          <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-night via-night/40 to-transparent sm:w-48" />
+          <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent via-night/75 to-night" />
         </div>
       )}
       <div className={backdrop ? "mx-auto max-w-6xl px-5 pt-32 sm:pt-36" : undefined}>
