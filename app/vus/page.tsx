@@ -84,7 +84,7 @@ export default async function WatchedPage({
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
-      <div className="space-tabs mb-6">
+      <div className="mb-6">
         <SpaceNav kind={kind} active="vus" />
       </div>
 

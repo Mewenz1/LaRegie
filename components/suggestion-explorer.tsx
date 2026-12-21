@@ -113,10 +113,10 @@ function Card({
           }}
           aria-label={`Exclure ${item.title} des propositions`}
           title="Exclure des propositions"
-          className="absolute right-2 top-2 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-badge text-fg/80 transition-colors duration-200 hover:bg-accent-2 hover:text-ink focus-visible:outline-offset-2"
+          className="absolute right-2 top-2 z-10 grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-wall bg-badge text-fg backdrop-blur-md transition-[transform,background-color,border-color,color,box-shadow] duration-200 hover:scale-110 hover:border-transparent hover:bg-accent-2 hover:text-ink hover:shadow-[0_0_14px_color-mix(in_srgb,var(--color-accent-2)_60%,transparent)] focus-visible:outline-offset-2 active:scale-95"
         >
-          <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-            <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+          <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" />
           </svg>
         </button>
       </div>

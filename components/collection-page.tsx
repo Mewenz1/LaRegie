@@ -78,7 +78,7 @@ export async function CollectionPage({
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-10 pt-10">
-      <div className="space-tabs mb-6">
+      <div className="mb-6">
         <SpaceNav kind={kind} active="reco" />
       </div>
       <nav aria-label="Fil d'Ariane" className="text-xs text-faint">

@@ -517,20 +517,6 @@ html[data-space="film"] {
   --gradient-bar: linear-gradient(180deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
 }
 
-/* Barre des onglets d'un espace : reste en haut sous la barre du site pendant le défilement. */
-.space-tabs {
-  position: sticky;
-  top: 4rem;
-  z-index: 30;
-  margin-left: -1.25rem;
-  margin-right: -1.25rem;
-  padding: 0.5rem 1.25rem;
-  background-color: color-mix(in srgb, var(--color-night) 88%, transparent);
-  border-bottom: 1px solid var(--color-line-soft);
-  backdrop-filter: blur(var(--blur-nav));
-  -webkit-backdrop-filter: blur(var(--blur-nav));
-}
-
 @keyframes panel-in {
   from {
     transform: translateX(24px);

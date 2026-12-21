@@ -13,7 +13,20 @@ type Props = {
   accountName?: string | null;
 };
 
-function Bar({ label, count, max, href }: { label: string; count: number; max: number; href?: string }) {
+function Bar({
+  label,
+  count,
+  max,
+  href,
+  tone = "accent",
+}: {
+  label: string;
+  count: number;
+  max: number;
+  href?: string;
+  /** Couleur de la barre : accent de l'espace, ou seconde couleur (bleu foncé pour les films). */
+  tone?: "accent" | "accent2";
+}) {
   const content = (
     <>
       <span className="flex items-baseline justify-between gap-3 text-[13px]">
@@ -22,7 +35,7 @@ function Bar({ label, count, max, href }: { label: string; count: number; max: n
       </span>
       <span className="mt-2 block h-[3px] w-full rounded-full bg-raised">
         <span
-          className="block h-full rounded-full bg-accent"
+          className={`block h-full rounded-full ${tone === "accent2" ? "bg-accent-2" : "bg-accent"}`}
           style={{ width: `${Math.max(6, (count / max) * 100)}%` }}
         />
       </span>
@@ -118,7 +131,14 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
         {stats.genres.length ? (
           <div className="mt-3 space-y-2.5">
             {stats.genres.slice(0, 5).map((g) => (
-              <Bar key={g.name} label={g.name} count={g.count} max={maxGenre} href={`${base}/genre/${genreSlug(g.name)}`} />
+              <Bar
+                key={g.name}
+                label={g.name}
+                count={g.count}
+                max={maxGenre}
+                href={`${base}/genre/${genreSlug(g.name)}`}
+                tone="accent2"
+              />
             ))}
           </div>
         ) : (

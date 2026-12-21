@@ -114,7 +114,7 @@ export async function ResultsPage({
         </div>
       )}
       <div className={backdrop ? "mx-auto max-w-6xl px-5 pt-32 sm:pt-36" : undefined}>
-      <div className="space-tabs mb-6">
+      <div className="mb-6">
         <SpaceNav kind={kind} active="reco" />
       </div>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-4">

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anton, Inter } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
+import { BackToTop } from "@/components/back-to-top";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SpaceSwitcher } from "@/components/space-switcher";
@@ -53,8 +54,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SpaceTheme />
         </Suspense>
         <SiteHeader />
-        <div id="contenu">{children}</div>
+        <div id="contenu" className="pt-16">
+          {children}
+        </div>
         <SiteFooter />
+        <BackToTop />
         <Suspense fallback={null}>
           <SpaceSwitcher />
         </Suspense>

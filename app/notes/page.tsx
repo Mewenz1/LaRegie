@@ -114,7 +114,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   const isFilm = kind === "film";
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
-      <div className="space-tabs mb-6">
+      <div className="mb-6">
         <SpaceNav kind={kind} active="notes" />
       </div>
       <p className="label text-accent">
