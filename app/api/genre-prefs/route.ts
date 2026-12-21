@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { saveSavedGenreNotes } from "@/lib/genre-picks";
 import { GENRES_COOKIE, GENRES_MAX_AGE, parseSavedGenreNotes } from "@/lib/genre-prefs";
+import { requireOwner } from "@/lib/owner";
 
 export const runtime = "nodejs";
 
@@ -22,6 +24,10 @@ export async function POST(request: Request) {
         if (clamped !== 5) notes[slug] = clamped;
       }
     }
+    // Les choix suivent le compte (ou l'invité) : enregistrés dans sa ligne Prefs.
+    const owner = await requireOwner();
+    await saveSavedGenreNotes(kind, owner.ownerId, notes);
+    // Copie dans un cookie pour les anciens choix et les pages sans profil.
     const jar = await cookies();
     const saved = parseSavedGenreNotes(jar.get(GENRES_COOKIE)?.value);
     const next = { ...saved, [kind]: notes };

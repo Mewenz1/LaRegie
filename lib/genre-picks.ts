@@ -1,9 +1,11 @@
 import { countryName } from "./countries";
 import { db } from "./db";
+import { buildExclusions, isWatched, parseWatchedKeys, type Exclusions } from "./exclusion";
+import { getPrefs } from "./prefs";
 import { parseFrProviders } from "./providers";
 import { buildAffinities, COMMON_PHRASES, scoreCandidate, type Affinities, type Candidate } from "./recommend";
-import { discoverByGenres, genreCatalog, getTitle, hasTmdbKey, watchProvidersFr } from "./tmdb";
-import type { MediaKind, Provider, SuggestionView } from "./types";
+import { discoverByGenre, genreCatalog, getTitle, hasTmdbKey, watchProvidersFr } from "./tmdb";
+import type { EnrichedTitle, MediaKind, Provider, SuggestionView } from "./types";
 
 /**
  * Mode sans compte : propositions faites à partir des genres notés sur 10.
@@ -16,7 +18,7 @@ import type { MediaKind, Provider, SuggestionView } from "./types";
 export const GENRE_PICK_LIMIT = 60;
 /** En dessous, un titre n'a pas assez de votes pour être conseillé. */
 const MIN_VOTES = 50;
-const PAGES = 8;
+const PAGES = 2;
 const PROVIDER_CHUNK = 6;
 /** Même lissage que la note de qualité du moteur (lib/recommend.ts). */
 const QUALITY_PRIOR_VOTES = 750;
@@ -31,8 +33,12 @@ export type GenreNote = { slug: string; note: number };
 export type NotesContext = {
   /** Note en étoiles (0,5 à 5) par identifiant TMDB. */
   ratedStars: Record<number, number>;
-  /** Titres déjà notés, à retirer des propositions. */
+  /** Titres déjà vus ou notés, à retirer des propositions. */
   ratedIds: Set<number>;
+  /** Nombre de titres notés (étoiles). */
+  ratedCount: number;
+  /** Titres de l'historique complet (identifiants et titre + année). */
+  exclusions: Exclusions;
   /** Affinités issues des notes (null si les préférences restent à actualiser). */
   affinities: Affinities | null;
   /** Vrai si des notes ont changé depuis le dernier calcul des propositions. */
@@ -58,30 +64,52 @@ function parseGenres(raw: string): string[] {
   }
 }
 
-/** Notes déjà données par le propriétaire pour ce type (aucune note : contexte vide). */
+/**
+ * Contexte du propriétaire pour ce type : son profil actif (import ou notes),
+ * comme sur les pages Recommandations et Noter. Sert à retirer les titres déjà
+ * vus et à ajuster le classement avec ses notes.
+ */
 export async function loadNotesContext(kind: MediaKind, ownerId: string): Promise<NotesContext> {
-  const profile = await db.profile.findUnique({
-    where: { kind_source_username: { kind, source: "notes", username: ownerId } },
-    include: {
-      entries: {
-        select: {
-          tmdbId: true,
-          title: true,
-          year: true,
-          rating: true,
-          poster: true,
-          genres: true,
-          countryCode: true,
-          countryName: true,
-          director: true,
-        },
+  const prefs = await getPrefs(ownerId);
+  const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  const include = {
+    entries: {
+      select: {
+        tmdbId: true,
+        title: true,
+        year: true,
+        rating: true,
+        poster: true,
+        genres: true,
+        countryCode: true,
+        countryName: true,
+        director: true,
       },
     },
-  });
+  };
+  const active = activeId
+    ? await db.profile.findUnique({ where: { id: activeId }, include }).catch(() => null)
+    : null;
+  const profile =
+    active && active.source !== "demo"
+      ? active
+      : await db.profile.findUnique({
+          where: { kind_source_username: { kind, source: "notes", username: ownerId } },
+          include,
+        });
   const ratedStars: Record<number, number> = {};
   const ratedIds = new Set<number>();
-  if (!profile) return { ratedStars, ratedIds, affinities: null, needsRefresh: false };
-  const entries = profile.entries.map((e) => ({
+  if (!profile) {
+    return {
+      ratedStars,
+      ratedIds,
+      ratedCount: 0,
+      exclusions: buildExclusions([]),
+      affinities: null,
+      needsRefresh: false,
+    };
+  }
+  const entries: EnrichedTitle[] = profile.entries.map((e) => ({
     tmdbId: e.tmdbId,
     title: e.title,
     year: e.year,
@@ -92,17 +120,69 @@ export async function loadNotesContext(kind: MediaKind, ownerId: string): Promis
     countryName: e.countryName,
     director: e.director,
   }));
+  let ratedCount = 0;
   for (const e of entries) {
     ratedIds.add(e.tmdbId);
-    if (e.rating != null) ratedStars[e.tmdbId] = e.rating / 2;
+    if (e.rating != null) {
+      ratedStars[e.tmdbId] = e.rating / 2;
+      ratedCount++;
+    }
   }
+  // Tout l'historique vu est exclu : identifiants TMDB et titres + année de secours.
+  const keys = parseWatchedKeys(profile.watchedKeys);
+  const exclusions = buildExclusions(keys.length ? keys : entries);
   const needsRefresh = profile.prefsDirty && entries.length > 0;
   return {
     ratedStars,
     ratedIds,
+    ratedCount,
+    exclusions,
     affinities: entries.length > 0 && !needsRefresh ? buildAffinities(entries) : null,
     needsRefresh,
   };
+}
+
+/** Notes /10 des genres enregistrées pour ce propriétaire (compte ou invité). */
+export async function loadSavedGenreNotes(kind: MediaKind, ownerId: string): Promise<Record<string, number>> {
+  const row = await db.prefs
+    .findUnique({ where: { id: ownerId }, select: { filmUsername: true, tvUsername: true } })
+    .catch(() => null);
+  return parseGenreNotesJson(kind === "film" ? row?.filmUsername : row?.tvUsername);
+}
+
+/** Enregistre les notes /10 des genres dans la ligne Prefs du propriétaire (liées au compte). */
+export async function saveSavedGenreNotes(
+  kind: MediaKind,
+  ownerId: string,
+  notes: Record<string, number>,
+): Promise<void> {
+  const clean: Record<string, number> = {};
+  for (const [slug, value] of Object.entries(notes)) {
+    const n = Number(value);
+    if (!slug || !Number.isFinite(n)) continue;
+    const clamped = Math.min(10, Math.max(0, Math.round(n)));
+    if (clamped !== 5) clean[slug] = clamped;
+  }
+  const data = kind === "film" ? { filmUsername: JSON.stringify(clean) } : { tvUsername: JSON.stringify(clean) };
+  await db.prefs.upsert({ where: { id: ownerId }, create: { id: ownerId, ...data }, update: data });
+}
+
+function parseGenreNotesJson(raw: string | null | undefined): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    const out: Record<string, number> = {};
+    for (const [slug, v] of Object.entries(value as Record<string, unknown>)) {
+      const n = Number(v);
+      if (!slug || !Number.isFinite(n)) continue;
+      const clamped = Math.min(10, Math.max(0, Math.round(n)));
+      if (clamped !== 5) out[slug] = clamped;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 /** Genres TMDB en français, triés par nom. Liste vide si TMDB ne répond pas. */
@@ -143,7 +223,12 @@ export function genrePickScore(part: number, voteAverage: number, voteCount: num
 export async function loadGenrePicks(
   kind: MediaKind,
   genreNotes: GenreNote[],
-  notes?: { ratedIds?: Set<number>; excludedIds?: Set<number>; affinities?: Affinities | null },
+  notes?: {
+    ratedIds?: Set<number>;
+    excludedIds?: Set<number>;
+    affinities?: Affinities | null;
+    exclusions?: Exclusions;
+  },
 ): Promise<GenrePicksResult> {
   const catalog = await genreCatalog(kind).catch(() => []);
   const bySlug = new Map(catalog.map((g) => [g.slug, g]));
@@ -173,23 +258,37 @@ export async function loadGenrePicks(
   const likedIds = new Map(liked.map((l) => [l.option.id, (l.note - 5) / 5])); // 0,1 à 1
   const avoidedIds = new Set(avoided.map((a) => a.option.id));
   const affinities = notes?.affinities ?? null;
-  // Plus de pages quand des titres sont déjà notés, exclus ou reclassés.
-  const pages = affinities || (notes?.ratedIds?.size ?? 0) > 0 || (notes?.excludedIds?.size ?? 0) > 0 ? 10 : PAGES;
-  const list = await discoverByGenres(kind, [...likedIds.keys()], pages).catch(() => []);
+  const exclusions = notes?.exclusions ?? buildExclusions([]);
+  // Plus de pages quand des titres sont déjà vus, exclus ou reclassés.
+  const hasHistory = (notes?.ratedIds?.size ?? 0) > 1 || exclusions.count > 1;
+  const pages = affinities || hasHistory || (notes?.excludedIds?.size ?? 0) > 0 ? 3 : PAGES;
   const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
+
+  // Un appel par genre aimé, les genres les plus aimés d'abord : chaque genre
+  // choisi apporte ses titres, et les genres les mieux notés pèsent plus au classement.
+  const topLiked = [...liked].sort((a, b) => b.note - a.note).slice(0, 6);
+  const batches = await Promise.all(
+    topLiked.map((l) => discoverByGenre(kind, l.option.id, pages).catch(() => [])),
+  );
+  const listById = new Map<number, (typeof batches)[number][number]>();
+  for (const batch of batches) for (const c of batch) if (!listById.has(c.tmdbId)) listById.set(c.tmdbId, c);
+  const list = [...listById.values()];
 
   const ranked = list
     // Un titre qui porte un genre évité (note sous 5) est écarté.
     .filter((c) => !c.genreIds.some((id) => avoidedIds.has(id)))
-    // Un titre déjà noté ou exclu n'est plus proposé.
+    // Un titre déjà vu (historique du compte), noté ou exclu n'est plus proposé.
     .filter((c) => !notes?.ratedIds?.has(c.tmdbId) && !notes?.excludedIds?.has(c.tmdbId))
+    .filter((c) => !isWatched(c, exclusions))
     // Mêmes critères que le reste du site : affiche, synopsis, votes suffisants.
     .filter((c) => c.poster && c.overview && c.voteCount >= MIN_VOTES)
     .map((candidate) => ({ candidate, match: genrePart(candidate.genreIds, likedIds) }))
     .filter((entry) => entry.match.matched.length > 0)
     .map((entry) => {
-      let score = genrePickScore(entry.match.part, entry.candidate.voteAverage, entry.candidate.voteCount);
-      // Après « Actualiser les préférences » : même moteur que les imports.
+      // Le choix des genres pèse toujours en premier (60 % genre aimé, 40 % qualité).
+      const genreScore = genrePickScore(entry.match.part, entry.candidate.voteAverage, entry.candidate.voteCount);
+      let score = genreScore;
+      // Les notes du compte ajustent ensuite le classement sans effacer le choix des genres.
       if (affinities) {
         const names = entry.candidate.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
         const candidate: Candidate = {
@@ -204,7 +303,8 @@ export async function loadGenrePicks(
           voteCount: entry.candidate.voteCount,
           seeds: [],
         };
-        score = scoreCandidate(candidate, affinities).score;
+        const affinityScore = scoreCandidate(candidate, affinities).score;
+        score = Math.round(genreScore * 0.65 + affinityScore * 0.35);
       }
       return { ...entry, score };
     })

@@ -6,7 +6,10 @@ import { RefreshNotesButton } from "@/components/refresh-notes-button";
 import { SpaceNav } from "@/components/space-nav";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
 import { findNotesProfile } from "@/lib/analyze";
+import { db } from "@/lib/db";
+import { parseWatchedKeys } from "@/lib/exclusion";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
+import { RECENT_SEED_LIMIT, loadRecentPicks, sortByRecency } from "@/lib/recent-picks";
 import { getViewer } from "@/lib/owner";
 import { getPrefs, type PrefsView } from "@/lib/prefs";
 import { hasSeriesGraphKey } from "@/lib/seriesgraph";
@@ -17,7 +20,7 @@ import {
   sortSuggestions,
   weightsDescription,
 } from "@/lib/results";
-import type { MediaKind, ProfileView, SuggestionView } from "@/lib/types";
+import type { EnrichedTitle, MediaKind, ProfileView, SuggestionView } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Mes notes" };
 export const dynamic = "force-dynamic";
@@ -59,20 +62,45 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
 
   let items: SuggestionView[] = [];
   let rated: RatedItem[] = [];
+  let recent: RatedItem[] = [];
   let withDirector = false;
   let warning: string | null = null;
   let needsRefresh = false;
+  let fromRecent = false;
   if (profile) {
     const entries = profile.entries;
-    rated = entries.map((e) => ({
+    const toRated = (e: EnrichedTitle): RatedItem => ({
       tmdbId: e.tmdbId,
       title: e.title,
       year: e.year,
       poster: e.poster,
       stars: (e.rating ?? 0) / 2,
-    }));
-    const suggestions = await loadSuggestions(kind, effective);
-    items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
+    });
+    rated = entries.map(toRated);
+
+    // Derniers titres ajoutés, du plus récent au plus ancien.
+    const orderRows = await db.entry.findMany({
+      where: { profileId: profile.id },
+      select: { id: true, tmdbId: true, watchedAt: true },
+    });
+    const byTmdb = new Map(entries.map((e) => [e.tmdbId, e]));
+    const ordered = sortByRecency(orderRows)
+      .map((r) => byTmdb.get(r.tmdbId))
+      .filter((e): e is EnrichedTitle => Boolean(e));
+    const recentEntries = ordered.slice(0, RECENT_SEED_LIMIT);
+    recent = recentEntries.map(toRated);
+
+    // Propositions liées aux derniers titres ajoutés ; repli sur les suggestions enregistrées.
+    const profileRow = await db.profile.findUnique({ where: { id: profile.id }, select: { watchedKeys: true } });
+    const watchedKeys = parseWatchedKeys(profileRow?.watchedKeys ?? null);
+    const picks = await loadRecentPicks(kind, profile, recentEntries, watchedKeys);
+    if (picks.length > 0) {
+      items = withoutExcluded(sortSuggestions(applyPlatformFilter(picks, prefs), "score"), excludedIds);
+      fromRecent = true;
+    } else {
+      const suggestions = await loadSuggestions(kind, effective);
+      items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
+    }
     withDirector = kind === "film" && entries.filter((e) => e.director).length >= 5;
     warning = profile.lastError ?? null;
     needsRefresh = Boolean(profile.prefsDirty && entries.length > 0);
@@ -98,7 +126,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-        <NotesBoard kind={kind} rated={rated} />
+        <NotesBoard kind={kind} rated={rated} recent={recent} />
 
         <section className="min-w-0 space-y-6" aria-label="Propositions">
           <div>
@@ -116,8 +144,11 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
             )}
             {items.length > 0 ? (
               <p className="mt-3 text-[11px] leading-relaxed text-faint">
-                Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne). Une
-                croix sur une carte exclut le titre des propositions.{" "}
+                {fromRecent
+                  ? `Propositions calculées à partir de tes ${recent.length} dernier${recent.length > 1 ? "s" : ""} titre${recent.length > 1 ? "s" : ""} ajouté${recent.length > 1 ? "s" : ""}, avec les mêmes poids (${weights}). `
+                  : `Comment c'est calculé : ${weights}. `}
+                Le total est converti en % (50 % = correspondance moyenne). Une croix sur une carte exclut le titre
+                des propositions.{" "}
                 <Link href={`/exclues?type=${kind}`} className="text-muted underline underline-offset-2 hover:text-accent">
                   Voir les titres exclus ({excludedIds.size})
                 </Link>

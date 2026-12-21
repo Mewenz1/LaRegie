@@ -4,7 +4,8 @@ import { GenreNotesForm } from "./genre-notes-form";
 import { SearchForm } from "./search-form";
 import { SpaceNav } from "./space-nav";
 import { GENRES_COOKIE, parseSavedGenreNotes } from "@/lib/genre-prefs";
-import { genreOptions } from "@/lib/genre-picks";
+import { genreOptions, loadSavedGenreNotes } from "@/lib/genre-picks";
+import { getViewer } from "@/lib/owner";
 import { getPrefs } from "@/lib/prefs";
 import type { MediaKind } from "@/lib/types";
 
@@ -14,7 +15,10 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
   const prefs = await getPrefs();
   const base = isFilm ? "/films" : "/series";
   const jar = await cookies();
-  const savedGenres = parseSavedGenreNotes(jar.get(GENRES_COOKIE)?.value)[kind] ?? {};
+  const cookieGenres = parseSavedGenreNotes(jar.get(GENRES_COOKIE)?.value)[kind] ?? {};
+  const viewer = await getViewer();
+  const accountGenres = viewer ? await loadSavedGenreNotes(kind, viewer.ownerId) : {};
+  const savedGenres = Object.keys(accountGenres).length > 0 ? accountGenres : cookieGenres;
   const genreChoices = await genreOptions(kind);
 
   return (

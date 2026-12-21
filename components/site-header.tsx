@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { HeaderSearch } from "./header-search";
 
 function LogoMark({ className }: { className?: string }) {
   return (
@@ -125,6 +126,8 @@ export function SiteHeader() {
             films &amp; séries
           </span>
         </Link>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <HeaderSearch />
         {isAccount ? (
           <div className="relative" ref={menuRef}>
             <button
@@ -203,6 +206,7 @@ export function SiteHeader() {
             </Link>
           </div>
         )}
+        </div>
       </div>
     </header>
   );

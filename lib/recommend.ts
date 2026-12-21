@@ -108,7 +108,14 @@ export function buildAffinities(entries: EnrichedTitle[]): Affinities {
   };
 }
 
-export type SeedLink = { title: string; rating: number; genres: string[]; countryName: string | null };
+export type SeedLink = {
+  title: string;
+  rating: number;
+  genres: string[];
+  countryName: string | null;
+  /** Graine ajoutée sans note : le texte ne parle pas d'étoiles. */
+  unrated?: boolean;
+};
 
 export type Candidate = {
   tmdbId: number;
@@ -277,8 +284,9 @@ export function scoreCandidate(candidate: Candidate, affinities: Affinities): Sc
 /** « Parce que tu as mis 5★ à Portrait de la jeune fille en feu (Drame, Portugal) » */
 export function buildReason(seed: SeedLink | null, candidate: Candidate, kind: MediaKind = "film"): string {
   if (!seed) return `Sélection proche de tes goûts (${candidate.genres.slice(0, 2).join(", ") || "cinéma"})`;
-  const note = kind === "film" ? `${formatRating(seed.rating, "film")}★` : `${formatRating(seed.rating, "tv")}/10`;
   const where = [seed.genres[0], seed.countryName].filter(Boolean).join(", ");
+  if (seed.unrated) return `Comme ${seed.title}${where ? ` (${where})` : ""}, que tu viens d'ajouter`;
+  const note = kind === "film" ? `${formatRating(seed.rating, "film")}★` : `${formatRating(seed.rating, "tv")}/10`;
   return `Parce que tu as mis ${note} à ${seed.title}${where ? ` (${where})` : ""}`;
 }
 

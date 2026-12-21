@@ -375,7 +375,19 @@ export type RecCandidate = {
 export async function recommendFromSeed(seedTmdbId: number, kind: MediaKind) {
   const base = kind === "film" ? `/movie/${seedTmdbId}` : `/tv/${seedTmdbId}`;
   const endpoints = kind === "film" ? [`${base}/recommendations`, `${base}/similar`] : [`${base}/recommendations`];
-  const out: { tmdbId: number; title: string; year: number | null; poster: string | null; overview: string | null; genres: string[]; voteAverage: number; voteCount: number; popularity: number }[] = [];
+  const out: {
+    tmdbId: number;
+    title: string;
+    year: number | null;
+    poster: string | null;
+    overview: string | null;
+    genres: string[];
+    genreIds: number[];
+    countryCode: string | null;
+    voteAverage: number;
+    voteCount: number;
+    popularity: number;
+  }[] = [];
   for (const endpoint of endpoints) {
     const data = await tmdbGet<RecsResponse>(endpoint, {}, 1000 * 60 * 60 * 24 * 3).catch(() => ({ results: [] }));
     for (const r of data.results ?? []) {
@@ -387,6 +399,8 @@ export async function recommendFromSeed(seedTmdbId: number, kind: MediaKind) {
         poster: r.poster_path ? `${IMG}/w500${r.poster_path}` : null,
         overview: r.overview?.trim() || null,
         genres: [],
+        genreIds: r.genre_ids ?? [],
+        countryCode: (r.origin_country ?? [])[0] ?? null,
         voteAverage: r.vote_average ?? 0,
         voteCount: r.vote_count ?? 0,
         popularity: r.popularity ?? 0,

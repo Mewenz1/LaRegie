@@ -19,6 +19,17 @@ export type Exclusions = {
   count: number;
 };
 
+/** Lit la liste JSON des titres vus ; renvoie [] si le texte est vide ou invalide. */
+export function parseWatchedKeys(raw: string | null | undefined): WatchedKey[] {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? (value as WatchedKey[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function normalizeTitle(value: string): string {
   return value
     .normalize("NFD")

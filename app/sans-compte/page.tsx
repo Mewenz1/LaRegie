@@ -8,11 +8,11 @@ import { SpaceNav } from "@/components/space-nav";
 import { SuggestionExplorer } from "@/components/suggestion-explorer";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
 import { GENRES_COOKIE, parseSavedGenreNotes } from "@/lib/genre-prefs";
-import { genreOptions, loadGenrePicks, loadNotesContext, type GenreNote } from "@/lib/genre-picks";
+import { genreOptions, loadGenrePicks, loadNotesContext, loadSavedGenreNotes, type GenreNote } from "@/lib/genre-picks";
 import { getViewer } from "@/lib/owner";
 import type { MediaKind } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Sans compte" };
+export const metadata: Metadata = { title: "Par genre" };
 export const dynamic = "force-dynamic";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -52,9 +52,12 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   const label = kind === "film" ? "Films" : "Séries";
   const noun = kind === "film" ? "film" : "série";
 
-  // Choix mémorisés dans un cookie : on les retrouve en changeant de page.
+  const viewer = await getViewer();
+  // Choix liés au compte : enregistrés dans sa ligne Prefs ; repli sur le cookie sinon.
   const jar = await cookies();
-  const saved = parseSavedGenreNotes(jar.get(GENRES_COOKIE)?.value)[kind] ?? {};
+  const cookieSaved = parseSavedGenreNotes(jar.get(GENRES_COOKIE)?.value)[kind] ?? {};
+  const accountSaved = viewer ? await loadSavedGenreNotes(kind, viewer.ownerId) : {};
+  const saved = Object.keys(accountSaved).length > 0 ? accountSaved : cookieSaved;
   const savedNotes: GenreNote[] = Object.entries(saved).map(([slug, note]) => ({ slug, note }));
 
   const urlNotes =
@@ -70,16 +73,16 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   for (const { slug, note } of genreNotes) initial[slug] = Math.min(10, Math.max(0, Math.round(note)));
 
   const options = await genreOptions(kind);
-  const viewer = await getViewer();
   const notesCtx = viewer ? await loadNotesContext(kind, viewer.ownerId) : null;
   const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
-  const ratedCount = notesCtx?.ratedIds.size ?? 0;
+  const ratedCount = notesCtx?.ratedCount ?? 0;
   const rawResult = hasSelection
     ? await loadGenrePicks(kind, genreNotes, {
         ratedIds: notesCtx?.ratedIds,
         excludedIds,
         affinities: notesCtx?.affinities,
+        exclusions: notesCtx?.exclusions,
       })
     : { liked: [], avoided: [], items: [] };
   const result = { ...rawResult, items: withoutExcluded(rawResult.items, excludedIds) };
@@ -90,15 +93,16 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
         <SpaceNav kind={kind} active="genres" />
       </div>
       <p className="label text-accent">
-        {kind === "film" ? "Espace films" : "Espace séries"} · sans compte
+        {kind === "film" ? "Espace films" : "Espace séries"} ·{" "}
+        {viewer?.kind === "account" ? viewer.displayName ?? "mon compte" : "sans compte"}
       </p>
       <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Choisis tes genres.
       </h1>
       <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
         {kind === "film"
-          ? "Pas besoin de compte : note chaque genre de films sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des films bien notés, avec leur disponibilité en France. Tu peux aussi noter les films proposés avec des étoiles : ils sortent de la liste, et « Actualiser les préférences » recalcule le classement."
-          : "Pas besoin de compte : note chaque genre de séries sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des séries bien notées, avec leur disponibilité en France. Tu peux aussi noter les séries proposées avec des étoiles : elles sortent de la liste, et « Actualiser les préférences » recalcule le classement."}
+          ? `${viewer?.kind === "account" ? "Note" : "Pas besoin de compte : note"} chaque genre de films sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des films bien notés, avec leur disponibilité en France. Les films déjà vus sont retirés et tes notes ajustent le classement. Tu peux aussi noter les films proposés avec des étoiles : ils sortent de la liste, et « Actualiser les préférences » recalcule le classement.`
+          : `${viewer?.kind === "account" ? "Note" : "Pas besoin de compte : note"} chaque genre de séries sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des séries bien notées, avec leur disponibilité en France. Les séries déjà vues sont retirées et tes notes ajustent le classement. Tu peux aussi noter les séries proposées avec des étoiles : elles sortent de la liste, et « Actualiser les préférences » recalcule le classement.`}
       </p>
 
       {options.length === 0 ? (
@@ -145,8 +149,8 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
                     </>
                   ) : ratedCount > 0 ? (
                     <>
-                      Classement ajusté selon tes {ratedCount} note{ratedCount > 1 ? "s" : ""}. Les titres notés sont
-                      retirés des propositions.
+                      Classement ajusté selon tes {ratedCount} note{ratedCount > 1 ? "s" : ""} et tes genres choisis.
+                      Les titres déjà vus sont retirés des propositions.
                     </>
                   ) : (
                     <>
