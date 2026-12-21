@@ -502,12 +502,12 @@ main[data-hero] header .chip {
   background-color: color-mix(in srgb, var(--color-night) 70%, transparent);
 }
 
-/* Image de fond des recommandations : fondu progressif sur les quatre bords.
-   L'image devient transparente sur les bords : les taches de lumière des coins
-   (body::before) restent visibles à travers, sans barre nette en bas. */
+/* Image de fond des recommandations : l'image reste entière en haut et sur les côtés.
+   Seul le bas fond progressivement dans la page : aucune démarcation, et les lueurs
+   fixes des coins (body::before) apparaissent naturellement en dessous quand on descend. */
 main[data-hero] .hero-backdrop {
-  -webkit-mask-image: radial-gradient(ellipse 64% 50% at 50% 43%, #000 20%, transparent 78%);
-  mask-image: radial-gradient(ellipse 64% 50% at 50% 43%, #000 20%, transparent 78%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
 }
 
 @keyframes panel-in {

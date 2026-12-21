@@ -101,11 +101,16 @@ export async function ResultsPage({
       }
     >
       {backdrop && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[604px] sm:h-[744px]">
-          {/* Image en fondu sur les quatre bords : les lueurs des coins restent visibles
-              à travers, sans barre nette au bas de l'image. */}
+        <div
+          aria-hidden="true"
+          className="hero-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[604px] sm:h-[744px]"
+        >
+          {/* Image entière, avec le voile du haut et des côtés ; seul le bas fond dans la page. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={backdrop} alt="" className="hero-backdrop h-full w-full object-cover" />
+          <img src={backdrop} alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-b from-night via-night/65 to-transparent" />
+          <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-night via-night/40 to-transparent sm:w-48" />
+          <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-night via-night/40 to-transparent sm:w-48" />
         </div>
       )}
       <div className={backdrop ? "mx-auto max-w-6xl px-5 pt-32 sm:pt-36" : undefined}>
