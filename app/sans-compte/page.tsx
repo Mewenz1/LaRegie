@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { GenreNotesForm } from "@/components/genre-notes-form";
 import { GuestNotice } from "@/components/guest-notice";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
@@ -99,12 +98,6 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
       <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Choisis tes genres.
       </h1>
-      <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        {kind === "film"
-          ? `${viewer?.kind === "account" ? "Note" : "Pas besoin de compte : note"} chaque genre de films sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des films bien notés, avec leur disponibilité en France. Les films déjà vus sont retirés et tes notes ajustent le classement. Tu peux aussi noter les films proposés avec des étoiles : ils sortent de la liste, et « Actualiser les préférences » recalcule le classement.`
-          : `${viewer?.kind === "account" ? "Note" : "Pas besoin de compte : note"} chaque genre de séries sur 10 (0 = tu ne veux pas, 5 = neutre, 10 = tu adores). On propose ensuite des séries bien notées, avec leur disponibilité en France. Les séries déjà vues sont retirées et tes notes ajustent le classement. Tu peux aussi noter les séries proposées avec des étoiles : elles sortent de la liste, et « Actualiser les préférences » recalcule le classement.`}
-      </p>
-
       {options.length === 0 ? (
         <div className="card-surface mt-6 p-6">
           <p className="text-sm leading-relaxed text-muted">
@@ -135,12 +128,8 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
               {result.items.length} {noun}
               {result.items.length > 1 ? "s" : ""} à voir
             </h2>
-            <p className="mt-3 text-xs leading-relaxed text-faint">
-              Classés selon tes genres notés sur 10 et la note TMDB. Les titres sans affiche ou sans synopsis sont
-              écartés.
-            </p>
             <div className="mt-4 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-inset p-4">
-              <div className="max-w-xl">
+              <div className="max-w-2xl">
                 <p className="text-xs leading-relaxed text-muted">
                   {notesCtx?.needsRefresh ? (
                     <>
@@ -150,22 +139,13 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
                   ) : ratedCount > 0 ? (
                     <>
                       Classement ajusté selon tes {ratedCount} note{ratedCount > 1 ? "s" : ""} et tes genres choisis.
-                      Les titres déjà vus sont retirés des propositions.
                     </>
                   ) : (
                     <>
                       Note un titre avec les étoiles : il quitte les propositions. Ensuite, « Actualiser les
                       préférences » recalcule le classement selon tes notes.
                     </>
-                  )}{" "}
-                  {ratedCount > 0 && (
-                    <Link href={`/notes?type=${kind}`} className="underline underline-offset-2 hover:text-accent">
-                      Voir mes notes
-                    </Link>
-                  )}{" "}
-                  <Link href={`/exclues?type=${kind}`} className="underline underline-offset-2 hover:text-accent">
-                    Titres exclus ({excludedIds.size})
-                  </Link>
+                  )}
                 </p>
               </div>
               <RefreshNotesButton kind={kind} dirty={notesCtx?.needsRefresh ?? false} />
