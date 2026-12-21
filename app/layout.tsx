@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Anton, Inter } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
@@ -27,6 +27,16 @@ export const metadata: Metadata = {
   },
   description:
     "Importe tes films Letterboxd et tes séries TV Time ou Trakt, note des titres et choisis des genres : recommandations de films et séries disponibles en France.",
+  applicationName: "La Régie",
+  appleWebApp: {
+    capable: true,
+    title: "La Régie",
+    statusBarStyle: "black",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#070B1A",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
