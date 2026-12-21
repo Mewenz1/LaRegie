@@ -97,22 +97,58 @@ export function TitleRating({
         sizeClass="text-xl"
       />
       <span className="text-xs tabular-nums text-muted">{status}</span>
-      <label
-        className={`ml-auto inline-flex items-center gap-2 text-xs ${
-          rating != null ? "cursor-default text-faint" : "cursor-pointer text-muted"
-        }`}
-        title={rating != null ? "Un titre noté est forcément vu." : undefined}
+      <button
+        type="button"
+        aria-pressed={isSeen}
+        disabled={busy || rating != null}
+        onClick={() => void toggleSeen(!isSeen)}
+        title={
+          rating != null
+            ? "Un titre noté est forcément vu."
+            : isSeen
+              ? "Retirer de tes vus"
+              : "Marquer comme vu sans note"
+        }
+        aria-label={
+          rating != null
+            ? "Titre vu"
+            : isSeen
+              ? kind === "film"
+                ? "Retirer ce film de tes vus"
+                : "Retirer cette série de tes vus"
+              : kind === "film"
+                ? "Marquer ce film comme vu sans note"
+                : "Marquer cette série comme vue sans note"
+        }
+        className={`seen-toggle ml-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors duration-200 disabled:cursor-default disabled:opacity-60 ${
+          isSeen && rating == null ? "border-accent/50 text-fg" : "border-line text-muted"
+        } ${rating == null && !busy ? "hover:border-accent hover:text-fg" : ""}`}
       >
-        <input
-          type="checkbox"
-          checked={isSeen}
-          disabled={busy || rating != null}
-          onChange={(e) => void toggleSeen(e.target.checked)}
-          className="h-4 w-4 shrink-0"
-          aria-label={kind === "film" ? "Marquer ce film comme vu sans note" : "Marquer cette série comme vue sans note"}
-        />
+        <span className="seen-eye" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            className="seen-eye-svg h-[18px] w-[18px]"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {isSeen ? (
+              <>
+                <path d="M2.5 12s3.6-6.2 9.5-6.2S21.5 12 21.5 12s-3.6 6.2-9.5 6.2S2.5 12 2.5 12Z" />
+                <circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none" />
+              </>
+            ) : (
+              <>
+                <path d="M3 12.8c2.5 3.1 5.5 4.7 9 4.7s6.5-1.6 9-4.7" />
+                <path d="M5.6 15.8 4.6 17.9M12 17.5v2.4M18.4 15.8l1 2.1" />
+              </>
+            )}
+          </svg>
+        </span>
         Vu sans note
-      </label>
+      </button>
       {syncing && (
         <span className="text-[11px] text-faint" role="status">
           {SYNC_LABEL}

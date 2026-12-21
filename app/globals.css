@@ -412,6 +412,30 @@
     filter: drop-shadow(0 0 6px rgba(255, 194, 71, 0.45));
   }
 
+  /* Œil « vu sans note » : ouverture élastique, clignement de temps en temps. */
+  .seen-toggle .seen-eye {
+    display: inline-flex;
+    transform-origin: center;
+  }
+
+  .seen-toggle .seen-eye-svg {
+    transform-origin: center;
+  }
+
+  .seen-toggle[aria-pressed="true"] .seen-eye {
+    color: var(--color-accent);
+    filter: drop-shadow(0 0 6px rgba(76, 125, 255, 0.5));
+    animation: eye-open 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .seen-toggle[aria-pressed="true"] .seen-eye-svg {
+    animation: eye-idle 6s ease-in-out 1.2s infinite;
+  }
+
+  .seen-toggle:not([aria-pressed="true"]):not(:disabled):hover .seen-eye-svg {
+    animation: eye-wiggle 600ms ease-in-out;
+  }
+
   .poster-fallback {
     position: relative;
     isolation: isolate;
@@ -463,6 +487,57 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes eye-open {
+  0% {
+    transform: scaleY(0.15);
+    opacity: 0.5;
+  }
+  55% {
+    transform: scaleY(1.15);
+  }
+  78% {
+    transform: scaleY(0.92);
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes eye-idle {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.12);
+  }
+  97% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes eye-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-8deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seen-toggle .seen-eye,
+  .seen-toggle .seen-eye-svg {
+    animation: none !important;
   }
 }
 
