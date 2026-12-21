@@ -178,6 +178,9 @@ type DetailResponse = {
   popularity?: number;
   created_by?: { name: string }[];
   credits?: { crew?: { job: string; name: string }[] };
+  runtime?: number | null;
+  number_of_seasons?: number | null;
+  number_of_episodes?: number | null;
 };
 
 export type TmdbTitle = {
@@ -195,6 +198,12 @@ export type TmdbTitle = {
   popularity: number;
   /** Réalisateur (film, équipe « Director ») ou créateur (série, created_by). */
   director: string | null;
+  /** Durée du film en minutes (null pour une série ou si TMDB ne la donne pas). */
+  runtime: number | null;
+  /** Nombre de saisons d'une série (null pour un film). */
+  seasons: number | null;
+  /** Nombre d'épisodes d'une série (null pour un film). */
+  episodes: number | null;
 };
 
 function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
@@ -222,6 +231,9 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
       kind === "film"
         ? (d.credits?.crew?.find((c) => c.job === "Director")?.name ?? null)
         : (d.created_by?.[0]?.name ?? null),
+    runtime: kind === "film" && (d.runtime ?? 0) > 0 ? (d.runtime as number) : null,
+    seasons: kind === "tv" && (d.number_of_seasons ?? 0) > 0 ? (d.number_of_seasons as number) : null,
+    episodes: kind === "tv" && (d.number_of_episodes ?? 0) > 0 ? (d.number_of_episodes as number) : null,
   };
 }
 

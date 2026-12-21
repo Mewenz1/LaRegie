@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountryFlag } from "./country-flag";
 import { COUNTRY_FR } from "@/lib/countries";
+import { formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { Poster } from "./poster";
 import { ScoreRing } from "./score-ring";
 import { StarPicker } from "./star-picker";
@@ -200,6 +201,30 @@ function DetailPanel({
   onRate: (stars: number) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [lengthLabel, setLengthLabel] = useState<string | null>(null);
+
+  // Durée (film) ou saisons et épisodes (série) : chargés à l'ouverture du panneau.
+  useEffect(() => {
+    setLengthLabel(null);
+    if (item.tmdbId >= 900000) return;
+    let alive = true;
+    fetch(`/api/title-info?kind=${item.mediaKind}&id=${item.tmdbId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((info: { runtime?: number | null; seasons?: number | null; episodes?: number | null } | null) => {
+        if (!alive || !info) return;
+        const text =
+          item.mediaKind === "film"
+            ? info.runtime
+              ? formatRuntime(info.runtime)
+              : null
+            : formatSeriesLength(info.seasons ?? null, info.episodes ?? null) || null;
+        setLengthLabel(text);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [item.mediaKind, item.tmdbId]);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -257,7 +282,7 @@ function DetailPanel({
                 {item.title}
               </h2>
               <p className="label mt-2 text-faint">
-                {[item.year, item.genres.join(", ")].filter(Boolean).join(" — ")}
+                {[item.year, item.genres.join(", "), lengthLabel].filter(Boolean).join(" — ")}
               </p>
               <p className="mt-2 flex items-center gap-2 text-xs text-muted">
                 <CountryFlag name={item.countryName ?? ""} />

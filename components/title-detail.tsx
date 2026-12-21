@@ -5,7 +5,7 @@ import { NoProfile } from "@/components/empty-state";
 import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
 import { TitleRating } from "@/components/title-rating";
-import { analyzeTitle, formatNote10 } from "@/lib/film-analysis";
+import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { profileDisplayName } from "@/lib/profile";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { loadProfile } from "@/lib/results";
@@ -110,9 +110,29 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
 
   const profileEntries = profile?.entries ?? [];
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
-  const facts = physicalDate
-    ? [...analysis.facts, { label: "Sortie physique", value: formatPhysicalDate(physicalDate) }]
-    : analysis.facts;
+  const lengthLabel = detail
+    ? isFilm
+      ? detail.runtime
+        ? formatRuntime(detail.runtime)
+        : null
+      : formatSeriesLength(detail.seasons, detail.episodes) || null
+    : null;
+  const lengthFacts = detail
+    ? isFilm
+      ? detail.runtime
+        ? [{ label: "Durée", value: formatRuntime(detail.runtime) }]
+        : []
+      : [
+          ...(detail.seasons ? [{ label: "Saisons", value: detail.seasons.toLocaleString("fr-FR") }] : []),
+          ...(detail.episodes ? [{ label: "Épisodes", value: detail.episodes.toLocaleString("fr-FR") }] : []),
+        ]
+    : [];
+  const facts = [
+    ...analysis.facts.slice(0, 1),
+    ...lengthFacts,
+    ...analysis.facts.slice(1),
+    ...(physicalDate ? [{ label: "Sortie physique", value: formatPhysicalDate(physicalDate) }] : []),
+  ];
   const headerLabel =
     entry && profile
       ? `${isFilm ? "Film vu" : "Série vue"} · ${profileDisplayName({ ...profile, kind })}`
@@ -149,7 +169,8 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               {view.title}
             </h1>
             <p className="mt-3 text-sm text-muted">
-              {[view.year, view.genres.join(" · "), view.countryName].filter(Boolean).join(" — ") || "Informations incomplètes"}
+              {[view.year, view.genres.join(" · "), view.countryName, lengthLabel].filter(Boolean).join(" — ") ||
+                "Informations incomplètes"}
             </p>
             {view.director && (
               <p className="mt-1 text-sm text-muted">

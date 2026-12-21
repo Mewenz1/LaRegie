@@ -25,6 +25,23 @@ export function formatNote10(value: number) {
   return `${text}/10`;
 }
 
+/** Durée d'un film en minutes -> « 1 h 52 » (ou « 52 min » sous une heure). */
+export function formatRuntime(minutes: number) {
+  const total = Math.round(minutes);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
+}
+
+/** « 8 saisons · 177 épisodes » (seulement les valeurs connues). */
+export function formatSeriesLength(seasons: number | null, episodes: number | null) {
+  const parts: string[] = [];
+  if (seasons && seasons > 0) parts.push(count(seasons, "saison", "saisons"));
+  if (episodes && episodes > 0) parts.push(count(episodes, "épisode", "épisodes"));
+  return parts.join(" · ");
+}
+
 /** Note sur 10 -> « 8,5 » (entier sans décimale). */
 function bareNote(value: number) {
   return formatNote10(value).replace("/10", "");
