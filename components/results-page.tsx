@@ -7,6 +7,7 @@ import { ProfilePanel } from "./profile-panel";
 import { RefreshButton } from "./refresh-button";
 import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
+import { db } from "@/lib/db";
 import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
 import { hasSeriesGraphKey } from "@/lib/seriesgraph";
@@ -51,6 +52,14 @@ export async function ResultsPage({
   if (!profile) return <NoProfile kind={kind} />;
 
   const viewer = await getViewer();
+  const account =
+    viewer?.kind === "account" && viewer.accountId
+      ? await db.account.findUnique({
+          where: { id: viewer.accountId },
+          select: { filmBackdrop: true, tvBackdrop: true },
+        })
+      : null;
+  const backdrop = (kind === "film" ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
 
@@ -96,7 +105,24 @@ export async function ResultsPage({
   });
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-10 pt-10">
+    <main
+      data-hero={backdrop ? "1" : undefined}
+      className={
+        backdrop
+          ? "relative isolate -mt-16 overflow-hidden pb-10"
+          : "mx-auto max-w-6xl px-5 pb-10 pt-10"
+      }
+    >
+      {backdrop && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[604px] sm:h-[744px]">
+          {/* Même image de fond et même voile que le haut du profil, avec un bas en fondu. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={backdrop} alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-b from-night/85 via-night/65 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent via-night/70 to-night" />
+        </div>
+      )}
+      <div className={backdrop ? "mx-auto max-w-6xl px-5 pt-32 sm:pt-36" : undefined}>
       <div className="mb-6">
         <SpaceNav kind={kind} active="reco" />
       </div>
@@ -242,6 +268,7 @@ export async function ResultsPage({
         </div>
       </div>
       {historyComplete && sorted.length > 0 && <GuestNotice />}
+      </div>
     </main>
   );
 }

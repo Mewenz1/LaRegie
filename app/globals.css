@@ -470,6 +470,24 @@
   }
 }
 
+/* Page reco avec image de fond (data-hero) : cartes plus sombres et textes gris plus clairs,
+   pour rester lisibles sur la photo. Sans image de fond, rien ne change. */
+main[data-hero] .card-surface {
+  background-color: color-mix(in srgb, var(--color-night) 82%, transparent);
+}
+
+main[data-hero] .text-faint {
+  color: var(--color-muted);
+}
+
+main[data-hero] header .text-muted {
+  color: color-mix(in srgb, var(--color-fg) 88%, transparent);
+}
+
+main[data-hero] header .chip {
+  background-color: color-mix(in srgb, var(--color-night) 70%, transparent);
+}
+
 @keyframes panel-in {
   from {
     transform: translateX(24px);
