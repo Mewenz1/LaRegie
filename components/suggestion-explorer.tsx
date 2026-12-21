@@ -170,7 +170,7 @@ function Card({
         </p>
         {rateable && (
           <div
-            className={`mt-auto hidden border-t border-line-soft pt-2 sm:flex sm:items-center sm:justify-between sm:gap-2 ${
+            className={`mt-auto hidden border-t border-line-soft pt-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-2 sm:gap-y-1 ${
               compact ? "sm:pt-1.5" : ""
             }`}
           >
@@ -284,11 +284,21 @@ function DetailPanel({
           </div>
 
           {rateable && (
-            <div className="flex flex-col gap-2 rounded-card border border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              <span className="text-xs leading-relaxed text-muted">
-                Ta note (le titre passe dans « Vus » et quitte les propositions)
-              </span>
-              <StarPicker value={stars} disabled={busy} onSelect={onRate} />
+            <div
+              className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-inset px-4 py-3 ${
+                isDemo ? "justify-center" : "justify-between"
+              }`}
+            >
+              {!isDemo && (
+                <Link
+                  href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
+                  className="chip px-3.5 py-1.5 text-xs font-medium"
+                >
+                  Détail
+                  <span aria-hidden="true">→</span>
+                </Link>
+              )}
+              <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass="text-2xl" />
             </div>
           )}
 
