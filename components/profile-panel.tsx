@@ -67,7 +67,9 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
       <div className="card-surface relative overflow-hidden p-5">
         <span
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-accent via-accent-2 to-transparent"
+          className={`absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r to-transparent ${
+            kind === "film" ? "from-accent-2 via-accent" : "from-accent via-accent-2"
+          }`}
         />
         <dl className="grid grid-cols-3 gap-2 text-center">
           <div>
@@ -137,7 +139,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
                 count={g.count}
                 max={maxGenre}
                 href={`${base}/genre/${genreSlug(g.name)}`}
-                tone="accent2"
+                tone={kind === "film" ? "accent2" : "accent"}
               />
             ))}
           </div>
@@ -171,7 +173,15 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
         <h2 className="label text-faint">Décennies</h2>
         <div className="mt-3 space-y-2.5">
           {stats.decades.length ? (
-            stats.decades.map((d) => <Bar key={d.name} label={d.name} count={d.count} max={maxDecade} />)
+            stats.decades.map((d) => (
+              <Bar
+                key={d.name}
+                label={d.name}
+                count={d.count}
+                max={maxDecade}
+                tone={kind === "film" ? "accent2" : "accent"}
+              />
+            ))
           ) : (
             <p className="text-sm text-muted">Années inconnues.</p>
           )}

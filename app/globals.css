@@ -68,6 +68,8 @@
   --motion-slow: 240ms;
   --gradient-accent: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
   --gradient-bar: linear-gradient(180deg, var(--color-accent-2) 0%, var(--color-accent) 100%);
+  /* Couleur du survol des cartes et de la croix d'exclusion. */
+  --card-hover-glow: var(--color-accent-2);
   --glow-primary: 0 0 40px rgba(76, 125, 255, 0.35);
   --glow-hover: 0 0 40px rgba(76, 125, 255, 0.2);
 }
@@ -403,8 +405,38 @@
   .suggestion-card:hover,
   .suggestion-card:focus-within {
     transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-line-strong));
-    box-shadow: 0 0 34px color-mix(in srgb, var(--color-accent-2) 42%, transparent);
+    border-color: color-mix(in srgb, var(--card-hover-glow) 45%, var(--color-line-strong));
+    box-shadow: 0 0 34px color-mix(in srgb, var(--card-hover-glow) 42%, transparent);
+  }
+
+  /* Croix « exclure » d'une carte : au repos, pastille sombre nette et lisible ;
+     au survol, elle prend la couleur du survol de l'espace (bleu foncé ou rose). */
+  .exclude-btn {
+    background-color: color-mix(in srgb, var(--color-night) 86%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-fg) 20%, transparent);
+    color: var(--color-fg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition:
+      transform var(--motion) ease,
+      background-color var(--motion) ease,
+      border-color var(--motion) ease,
+      color var(--motion) ease,
+      box-shadow var(--motion) ease;
+  }
+
+  .exclude-btn:hover,
+  .exclude-btn:focus-visible {
+    background-color: var(--card-hover-glow);
+    border-color: transparent;
+    color: var(--color-ink);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--card-hover-glow) 60%, transparent);
+    transform: scale(1.1);
+  }
+
+  .exclude-btn:active {
+    transform: scale(0.95);
   }
 
   /* Étoiles remplies : lueur chaude. */
@@ -515,6 +547,12 @@ main[data-hero] .hero-backdrop {
 html[data-space="film"] {
   --gradient-accent: linear-gradient(90deg, var(--color-accent-2) 0%, var(--color-accent) 100%);
   --gradient-bar: linear-gradient(180deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
+  --card-hover-glow: var(--color-accent-2);
+}
+
+/* Espace séries : le survol des cartes et des croix est rose. */
+html[data-space="tv"] {
+  --card-hover-glow: var(--color-accent);
 }
 
 @keyframes panel-in {
