@@ -409,30 +409,23 @@
     box-shadow: 0 0 34px color-mix(in srgb, var(--card-hover-glow) 42%, transparent);
   }
 
-  /* Croix « exclure » d'une carte : au repos, pastille sombre nette et lisible ;
-     au survol, elle prend la couleur du survol de l'espace (bleu foncé ou rose). */
+  /* Croix « exclure » d'une carte : juste une croix, sans tour.
+     Une ombre portée la garde lisible sur les affiches claires ; au survol,
+     elle prend la couleur du survol de l'espace (bleu foncé ou rose). */
   .exclude-btn {
-    background-color: color-mix(in srgb, var(--color-night) 86%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-fg) 20%, transparent);
     color: var(--color-fg);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
     transition:
       transform var(--motion) ease,
-      background-color var(--motion) ease,
-      border-color var(--motion) ease,
       color var(--motion) ease,
-      box-shadow var(--motion) ease;
+      filter var(--motion) ease;
   }
 
   .exclude-btn:hover,
   .exclude-btn:focus-visible {
-    background-color: var(--card-hover-glow);
-    border-color: transparent;
-    color: var(--color-ink);
-    box-shadow: 0 0 14px color-mix(in srgb, var(--card-hover-glow) 60%, transparent);
-    transform: scale(1.1);
+    color: var(--card-hover-glow);
+    filter: drop-shadow(0 0 7px color-mix(in srgb, var(--card-hover-glow) 60%, transparent));
+    transform: scale(1.15);
   }
 
   .exclude-btn:active {
