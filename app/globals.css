@@ -22,8 +22,9 @@
   --color-field: rgba(7, 11, 26, 0.6);
   --color-logo-bg: #ffffff;
   --color-logo-track: #46527a;
-  /* Logo de chargement : bleu foncé, dans les deux espaces. */
+  /* Logo de chargement : bleu foncé pour les films, rose pour les séries. */
   --color-loading: #3462f0;
+  --color-loading-tv: #ff4fae;
 
   /* Bordures */
   --color-line: rgba(255, 255, 255, 0.08);
@@ -429,6 +430,42 @@
   }
 
   .exclude-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* Œil « retirer des vus » : sans tour, comme la croix. Au survol, l'œil se ferme
+     et prend la couleur de l'espace. */
+  .watched-eye {
+    color: var(--color-fg);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+    transition:
+      transform var(--motion) ease,
+      color var(--motion) ease,
+      filter var(--motion) ease;
+  }
+
+  .watched-eye .eye-closed {
+    display: none;
+  }
+
+  .watched-eye:hover,
+  .watched-eye:focus-visible {
+    color: var(--card-hover-glow);
+    filter: drop-shadow(0 0 7px color-mix(in srgb, var(--card-hover-glow) 60%, transparent));
+    transform: scale(1.12);
+  }
+
+  .watched-eye:hover .eye-open,
+  .watched-eye:focus-visible .eye-open {
+    display: none;
+  }
+
+  .watched-eye:hover .eye-closed,
+  .watched-eye:focus-visible .eye-closed {
+    display: block;
+  }
+
+  .watched-eye:active {
     transform: scale(0.95);
   }
 

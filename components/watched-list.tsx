@@ -116,11 +116,15 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                   onClick={() => void removeWatched(entry)}
                   aria-label={`Retirer ${entry.title} de mes ${isFilm ? "films vus" : "séries vues"}`}
                   title="Retirer des vus"
-                  className="absolute right-2 top-2 z-10 grid h-8 w-8 cursor-pointer place-items-center rounded-full border border-white/20 bg-night/80 text-fg shadow-[0_2px_8px_rgba(0,0,0,0.45)] backdrop-blur-md transition-[transform,background-color,border-color,color] duration-200 hover:scale-110 hover:border-transparent hover:bg-accent hover:text-ink focus-visible:outline-offset-2 active:scale-95 disabled:opacity-60"
+                  className="watched-eye absolute right-2 top-2 z-10 grid h-8 w-8 cursor-pointer place-items-center focus-visible:outline-offset-2 disabled:opacity-60"
                 >
-                  <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" className="eye-open h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z" />
                     <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  <svg viewBox="0 0 24 24" className="eye-closed h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2.5 10c3 4.2 6.2 6.3 9.5 6.3s6.5-2.1 9.5-6.3" />
+                    <path d="M5.2 13.5 3.5 15.8M9 15.8l-.7 2.9M15 15.8l.7 2.9M18.8 13.5l1.7 2.3M12 16.3v2.9" />
                   </svg>
                 </button>
                 <div className="hidden border-t border-line-soft px-3 pb-3 pt-2 sm:flex sm:items-center sm:justify-between sm:gap-2">

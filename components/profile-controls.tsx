@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FavouriteItem } from "@/lib/profile";
 import type { MediaKind } from "@/lib/types";
 
@@ -492,6 +492,80 @@ export function FavouritesEditor({
   );
 }
 
+/** Rangée défilante de photos de fond, avec deux petites flèches gauche / droite. */
+function BackdropRow({
+  group,
+  url,
+  saving,
+  onChoose,
+}: {
+  group: { title: string; urls: string[] };
+  url: string | null;
+  saving: boolean;
+  onChoose: (next: string) => void;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const scroll = (direction: -1 | 1) => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * Math.max(240, el.clientWidth * 0.75), behavior: "smooth" });
+  };
+  return (
+    <div className="relative mt-2">
+      <div
+        ref={scroller}
+        className="flex gap-2 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {group.urls.map((u) => (
+          <button
+            key={u}
+            type="button"
+            disabled={saving}
+            onClick={() => onChoose(u)}
+            aria-label={`Utiliser une image de ${group.title} comme fond`}
+            aria-pressed={url === u}
+            className={`relative w-44 shrink-0 overflow-hidden rounded-card border transition-colors duration-200 disabled:opacity-60 sm:w-56 ${
+              url === u ? "border-accent" : "border-line hover:border-accent"
+            }`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={u} alt="" className="aspect-video w-full object-cover" loading="lazy" />
+            {url === u && (
+              <span className="absolute left-1.5 top-1.5 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-ink">
+                Fond actuel
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      {group.urls.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => scroll(-1)}
+            aria-label={`Images précédentes de ${group.title}`}
+            className="absolute left-1 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-panel-solid/90 text-fg shadow-lg backdrop-blur transition-colors duration-200 hover:border-accent hover:text-accent"
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => scroll(1)}
+            aria-label={`Images suivantes de ${group.title}`}
+            className="absolute right-1 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-line bg-panel-solid/90 text-fg shadow-lg backdrop-blur transition-colors duration-200 hover:border-accent hover:text-accent"
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Choix de l'image de fond du profil parmi les photos TMDB de films ou séries. */
 export function BackdropPicker({
   kind,
@@ -523,7 +597,7 @@ export function BackdropPicker({
     const res = await fetch(`/api/backdrops?kind=${kind}&tmdbId=${tmdbId}`);
     const json = (await res.json().catch(() => ({}))) as { backdrops?: string[]; error?: string };
     if (!res.ok) throw new Error(json.error || "Images indisponibles.");
-    return (json.backdrops ?? []).slice(0, 4);
+    return json.backdrops ?? [];
   }
 
   async function toggleOpen() {
@@ -689,29 +763,7 @@ export function BackdropPicker({
           {groups.map((g) => (
             <div key={g.title}>
               <p className="label text-faint">{g.title}</p>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {g.urls.map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void choose(u)}
-                    aria-label={`Utiliser une image de ${g.title} comme fond`}
-                    aria-pressed={url === u}
-                    className={`relative overflow-hidden rounded-card border transition-colors duration-200 disabled:opacity-60 ${
-                      url === u ? "border-accent" : "border-line hover:border-accent"
-                    }`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={u} alt="" className="aspect-video w-full object-cover" loading="lazy" />
-                    {url === u && (
-                      <span className="absolute left-1.5 top-1.5 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-ink">
-                        Fond actuel
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
+              <BackdropRow group={g} url={url} saving={saving} onChoose={(u) => void choose(u)} />
             </div>
           ))}
         </div>

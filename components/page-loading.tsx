@@ -1,11 +1,11 @@
 /** Écran de chargement des pages films / séries : un retour visible en moins d'une seconde. */
-export function PageLoading({ label = "Chargement de la sélection…" }: { label?: string }) {
+export function PageLoading({ label = "Chargement de la sélection…", tone = "film" }: { label?: string; tone?: "film" | "tv" }) {
   return (
     <main className="mx-auto max-w-6xl px-5 pb-10 pt-12" aria-busy="true">
       <div className="flex items-center gap-3 text-[12px] text-muted" role="status" aria-live="polite">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-line-strong border-t-loading"
+          className={`h-4 w-4 animate-spin rounded-full border-2 border-line-strong ${tone === "tv" ? "border-t-loading-tv" : "border-t-loading"}`}
         />
         <span>{label}</span>
       </div>

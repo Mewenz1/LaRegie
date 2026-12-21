@@ -88,10 +88,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
           </div>
         </dl>
         <div className="mt-5 border-t border-line-soft pt-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="label text-faint">Notes par étoile</h2>
-            <span className="text-[10px] text-faint">survole une barre</span>
-          </div>
+          <h2 className="label text-faint">Notes par étoile</h2>
           {stats.rated > 0 ? (
             <div
               className="rating-chart mt-6 flex items-end gap-1.5"
