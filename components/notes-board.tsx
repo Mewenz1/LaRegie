@@ -183,7 +183,7 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
 
       <div className="border-t border-line-soft pt-4">
         <h2 className="label text-faint">
-          Mes {kind === "film" ? "films" : "séries"} notés ({allRated.length})
+          Mes {kind === "film" ? "films" : "séries"} notés ou vus ({allRated.length})
         </h2>
         {allRated.length === 0 ? (
           <p className="mt-2 text-xs text-muted">Aucune note pour l&apos;instant.</p>
@@ -208,7 +208,12 @@ export function NotesBoard({ kind, rated }: { kind: Kind; rated: RatedItem[] }) 
                         {r.title}
                       </p>
                       <p className="text-[11px] text-faint">
-                        {[r.year, `${r.stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/5 étoiles`]
+                        {[
+                          r.year,
+                          r.stars > 0
+                            ? `${r.stars.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/5 étoiles`
+                            : "Vu, non noté",
+                        ]
                           .filter(Boolean)
                           .join(" — ")}
                       </p>

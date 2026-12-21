@@ -60,26 +60,21 @@ export function buildAffinities(entries: EnrichedTitle[]): Affinities {
   let noteEntries = 0;
   let directorCount = 0;
   for (const entry of entries) {
+    // Un titre vu sans note ne compte pas dans les recommandations.
+    if (entry.rating == null) continue;
     // Les titres les mieux notés pèsent plus lourd dans l'affinité.
-    const weight = entry.rating != null ? Math.max(0.4, entry.rating / 10) : 0.5;
-    if (entry.rating != null) {
-      noteTotal += entry.rating;
-      noteEntries++;
-    }
+    const weight = Math.max(0.4, entry.rating / 10);
+    noteTotal += entry.rating;
+    noteEntries++;
     for (const genre of entry.genres) {
       genres.set(genre, (genres.get(genre) ?? 0) + weight);
-      // Moyenne des notes seulement : un titre sans note ne change pas le goût.
-      if (entry.rating != null) {
-        noteSum.set(genre, (noteSum.get(genre) ?? 0) + entry.rating);
-        noteCount.set(genre, (noteCount.get(genre) ?? 0) + 1);
-      }
+      noteSum.set(genre, (noteSum.get(genre) ?? 0) + entry.rating);
+      noteCount.set(genre, (noteCount.get(genre) ?? 0) + 1);
     }
     if (entry.countryName) {
       countries.set(entry.countryName, (countries.get(entry.countryName) ?? 0) + weight);
-      if (entry.rating != null) {
-        countryNoteSum.set(entry.countryName, (countryNoteSum.get(entry.countryName) ?? 0) + entry.rating);
-        countryNoteCount.set(entry.countryName, (countryNoteCount.get(entry.countryName) ?? 0) + 1);
-      }
+      countryNoteSum.set(entry.countryName, (countryNoteSum.get(entry.countryName) ?? 0) + entry.rating);
+      countryNoteCount.set(entry.countryName, (countryNoteCount.get(entry.countryName) ?? 0) + 1);
     }
     if (entry.director) {
       directors.set(entry.director, (directors.get(entry.director) ?? 0) + weight);

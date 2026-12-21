@@ -496,9 +496,11 @@ export function pickSeeds(
 function topCountries(entries: EnrichedTitle[], limit: number): string[] {
   const weights = new Map<string, number>();
   for (const entry of entries) {
+    // Un titre vu sans note ne compte pas dans les recommandations.
+    if (entry.rating == null) continue;
     const code = entry.countryCode ?? countryCodeFromName(entry.countryName);
     if (!code) continue;
-    const weight = entry.rating != null ? Math.max(0.4, entry.rating / 10) : 0.5;
+    const weight = Math.max(0.4, entry.rating / 10);
     weights.set(code, (weights.get(code) ?? 0) + weight);
   }
   return [...weights.entries()]
@@ -1039,6 +1041,118 @@ export async function unrateTitle(ownerId: string, kind: MediaKind, tmdbId: numb
   }
   if (activateNotes) await activate(kind, existing.id, ownerId);
   return { profileId: existing.id, needsRefresh: true };
+}
+
+/**
+ * Marque un titre comme vu sans note, ou annule ce marquage.
+ * Un titre vu sans note sort des propositions mais ne pèse pas dans les recommandations.
+ */
+export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number, seen: boolean) {
+  const prefs = await getPrefs(ownerId);
+  const activeId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  const active = activeId
+    ? await db.profile.findUnique({
+        where: { id: activeId },
+        select: { id: true, source: true, watchedKeys: true, totalCount: true },
+      })
+    : null;
+  const target = active && active.source !== "demo" ? active : null;
+
+  if (!seen) {
+    // On ne retire que les titres vus sans note : une note garde le titre dans l'historique.
+    if (!target) return { seen: false };
+    const entry = await db.entry.findUnique({
+      where: { profileId_tmdbId: { profileId: target.id, tmdbId } },
+      select: { id: true, rating: true },
+    });
+    if (!entry) return { seen: false };
+    if (entry.rating != null) return { seen: true };
+    await db.entry.delete({ where: { id: entry.id } });
+    if (target.source === NOTES_SOURCE) {
+      const remaining = await syncNotesProfile(target.id, true);
+      if (remaining === 0) {
+        await db.suggestion.deleteMany({ where: { profileId: target.id } });
+        if (activeId === target.id) await activate(kind, null, ownerId);
+        await db.profile.delete({ where: { id: target.id } }).catch(() => undefined);
+      }
+    } else {
+      const keys = parseWatchedKeys(target.watchedKeys).filter((k) => k.tmdbId !== tmdbId);
+      await db.profile.update({
+        where: { id: target.id },
+        data: {
+          watchedKeys: JSON.stringify(keys),
+          totalCount: Math.max(0, (target.totalCount ?? 0) - 1),
+          prefsDirty: true,
+        },
+      });
+    }
+    return { seen: false };
+  }
+
+  await assertTmdb();
+  const detail = await getTitle(kind, tmdbId).catch((err) => {
+    if (err instanceof TmdbError) throw err;
+    throw new AnalyzeError("Ce titre est introuvable sur TMDB.");
+  });
+  const data = {
+    title: detail.title,
+    year: detail.year,
+    rating: null,
+    poster: detail.poster,
+    genres: JSON.stringify(detail.genres),
+    countryCode: detail.countryCode,
+    countryName: detail.countryName,
+    director: detail.director,
+  };
+
+  // Sans profil actif (démo ou aucun) : on crée le profil « notes » et on l'active.
+  if (!target) {
+    const notes = await findNotesProfile(kind, ownerId);
+    const profileId = notes?.id ?? notesProfileId(ownerId, kind);
+    if (!notes) {
+      await db.profile.create({
+        data: {
+          id: profileId,
+          kind,
+          source: NOTES_SOURCE,
+          username: ownerId,
+          displayName: "Mes notes",
+          bio: kind === "film" ? "Films notés sur le site (étoiles sur 5)." : "Séries notées sur le site (étoiles sur 5).",
+          totalCount: 0,
+          historyRead: 0,
+          historyComplete: true,
+        },
+      });
+    }
+    await db.entry.upsert({
+      where: { profileId_tmdbId: { profileId, tmdbId } },
+      create: { profileId, tmdbId, ...data },
+      update: {},
+    });
+    await syncNotesProfile(profileId, true);
+    await db.suggestion.deleteMany({ where: { profileId, tmdbId } }).catch(() => undefined);
+    if (await shouldActivateNotes(ownerId, kind, profileId)) await activate(kind, profileId, ownerId);
+    return { seen: true };
+  }
+
+  const existing = await db.entry.findUnique({
+    where: { profileId_tmdbId: { profileId: target.id, tmdbId } },
+    select: { id: true },
+  });
+  if (existing) return { seen: true };
+  await db.entry.create({ data: { profileId: target.id, tmdbId, ...data } });
+  if (target.source === NOTES_SOURCE) {
+    await syncNotesProfile(target.id, true);
+  } else {
+    const keys = parseWatchedKeys(target.watchedKeys);
+    keys.push({ tmdbId, title: detail.title, year: detail.year });
+    await db.profile.update({
+      where: { id: target.id },
+      data: { watchedKeys: JSON.stringify(keys), totalCount: { increment: 1 }, prefsDirty: true },
+    });
+  }
+  await db.suggestion.deleteMany({ where: { profileId: target.id, tmdbId } }).catch(() => undefined);
+  return { seen: true };
 }
 
 /**

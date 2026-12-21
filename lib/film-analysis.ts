@@ -49,6 +49,7 @@ export function analyzeTitle(
   const thisUpper = isFilm ? "Ce film" : "Cette série";
 
   const rated = entries.filter((e) => e.rating != null);
+  const inHistory = entries.some((e) => e.tmdbId === entry.tmdbId);
   const average = rated.length ? rated.reduce((sum, e) => sum + (e.rating ?? 0), 0) / rated.length : null;
   const rating = entry.rating;
   const below = rating != null ? rated.filter((e) => (e.rating ?? 0) < rating).length : 0;
@@ -56,7 +57,9 @@ export function analyzeTitle(
 
   const verdict =
     rating == null
-      ? "Vu, non noté"
+      ? inHistory
+        ? "Vu, non noté"
+        : "Non vu, non noté"
       : average == null
         ? "Ta note"
         : rating >= average + 1.5
@@ -78,7 +81,9 @@ export function analyzeTitle(
         }`
       : rating != null
         ? `Tu lui as mis ${formatNote10(rating)}. Tu n'as pas encore assez de notes pour comparer.`
-        : `Tu n'as pas noté ${thisOne}. ${isFilm ? "Il figure" : "Elle figure"} parmi tes ${count(entries.length, vuOne, vuMany)}, mais ${isFilm ? "il" : "elle"} ne compte pas dans ta moyenne.`;
+        : inHistory
+          ? `Tu n'as pas noté ${thisOne}. ${isFilm ? "Il figure" : "Elle figure"} parmi tes ${count(entries.length, vuOne, vuMany)}, mais ${isFilm ? "il" : "elle"} ne compte pas dans ta moyenne.`
+          : `Tu n'as pas vu ${thisOne} et tu ne l'as pas ${isFilm ? "noté" : "notée"}. ${isFilm ? "Marque-le vu" : "Marque-la vue"} sans note ou donne-lui des étoiles si ${isFilm ? "il" : "elle"} t'intéresse.`;
 
   // 2. Sa place dans tes goûts : genres, réalisateur/créateur, pays.
   const genreParts = entry.genres
@@ -92,7 +97,7 @@ export function analyzeTitle(
   if (genreParts.length) tasteParts.push(`Genres : ${genreParts.join(", ")} dans ton historique.`);
   if (entry.director && directorCount > 1) {
     tasteParts.push(`Tu as ${count(directorCount - 1, otherOne, otherMany)} ${isFilm ? "de" : "de"} ${entry.director}.`);
-  } else if (entry.director) {
+  } else if (entry.director && directorCount === 1) {
     tasteParts.push(`C'est ${isFilm ? "ton seul film" : "ta seule série"} de ${entry.director}.`);
   }
   if (entry.countryName && countryCount > 1) {
@@ -108,7 +113,9 @@ export function analyzeTitle(
     const gap = rating != null ? rating - consensus.voteAverage : null;
     const compare =
       gap == null
-        ? `${isFilm ? "Il est" : "Elle est"} dans ton historique sans note de ta part.`
+        ? inHistory
+          ? `${isFilm ? "Il est" : "Elle est"} dans ton historique sans note de ta part.`
+          : `${isFilm ? "Il n'est pas" : "Elle n'est pas"} dans ton historique.`
         : gap >= 0.8
           ? `Tu es plus généreux que le public (+${bareNote(gap)}).`
           : gap <= -0.8
