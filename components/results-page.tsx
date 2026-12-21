@@ -128,16 +128,7 @@ export async function ResultsPage({
       </div>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-4">
         <div className="min-w-0">
-          <p className="label text-accent">
-            Profil {kindLabel(kind)}
-            {profile.source === "demo"
-              ? " · démo"
-              : profile.source === "tvtime" || profile.source === "letterboxd-csv" || profile.source === "trakt"
-                ? " · import"
-                : profile.source === "notes"
-                  ? null
-                  : ` · ${profile.source}`}
-          </p>
+          <p className="label text-accent">Profil {kindLabel(kind)}</p>
           <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {profileDisplayName({ ...profile, kind })}
           </h1>

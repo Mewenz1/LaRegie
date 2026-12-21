@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { profileDisplayName } from "@/lib/profile";
 import type { Stats } from "@/lib/recommend";
 import { countrySlug, genreSlug } from "@/lib/slug";
 import type { MediaKind, ProfileView } from "@/lib/types";
@@ -10,7 +9,7 @@ type Props = {
   kind: MediaKind;
   /** Sur téléphone, on garde la carte de synthèse et on cache les cartes secondaires. */
   compactExtras?: boolean;
-  /** Pseudo du compte connecté (null pour un invité ou sans compte). */
+  /** Conservé pour compatibilité : le pseudo est déjà affiché dans l'en-tête de la page. */
   accountName?: string | null;
 };
 
@@ -39,7 +38,7 @@ function Bar({ label, count, max, href }: { label: string; count: number; max: n
   return <div className="py-1">{content}</div>;
 }
 
-export function ProfilePanel({ profile, stats, kind, compactExtras, accountName }: Props) {
+export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
   const maxGenre = Math.max(1, ...stats.genres.map((g) => g.count));
   const maxDecade = Math.max(1, ...stats.decades.map((d) => d.count));
   const base = kind === "film" ? "/films" : "/series";
@@ -49,37 +48,6 @@ export function ProfilePanel({ profile, stats, kind, compactExtras, accountName 
       : kind === "film"
         ? `${(stats.average / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`
         : `${stats.average.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 10`;
-  const sourceLabel =
-    profile.source === "letterboxd"
-      ? "Letterboxd"
-      : profile.source === "tvtime"
-        ? "Import TV Time"
-        : profile.source === "trakt"
-          ? "Import Trakt"
-          : profile.source === "letterboxd-csv"
-            ? "Import Letterboxd"
-            : profile.source === "notes"
-              ? "Profil"
-              : "Démo";
-  // Un import n'a pas de compte : on montre la date du fichier, pas son identifiant.
-  const isImport =
-    profile.source === "letterboxd-csv" || profile.source === "tvtime" || profile.source === "trakt";
-  const importedOn = new Date(profile.fetchedAt).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const isNotes = profile.source === "notes";
-  const subtitle = isImport
-    ? `Importé le ${importedOn}`
-    : isNotes
-      ? "Tes notes sur le site"
-      : `@${profile.username} · ${sourceLabel}`;
-  // Profil « notes » : le pseudo du compte, ou « Anonyme » sans compte.
-  const title = isNotes
-    ? accountName?.trim() || "Anonyme"
-    : profileDisplayName({ ...profile, kind });
-
   return (
     <aside className="space-y-4" aria-label="Profil de goûts">
       <div className="card-surface relative overflow-hidden p-5">
@@ -87,25 +55,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras, accountName 
           aria-hidden="true"
           className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-accent via-accent-2 to-transparent"
         />
-        <div className="flex items-start gap-3">
-          {profile.avatarUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={profile.avatarUrl}
-              alt={`Avatar de ${profile.displayName ?? profile.username}`}
-              width={44}
-              height={44}
-              className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-line"
-            />
-          )}
-          <div className="min-w-0">
-            <p className={`label ${isNotes ? "text-accent" : "text-faint"}`}>{sourceLabel}</p>
-            <p className="mt-1 truncate font-display text-xl uppercase leading-tight">{title}</p>
-            <p className="mt-0.5 truncate text-xs text-faint">{subtitle}</p>
-          </div>
-        </div>
-
-        <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-line-soft pt-4 text-center">
+        <dl className="grid grid-cols-3 gap-2 text-center">
           <div>
             <dt className="label text-faint">Vus</dt>
             <dd className="mt-1 font-display text-2xl tabular-nums leading-none">
