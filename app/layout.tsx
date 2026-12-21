@@ -54,9 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SpaceTheme />
         </Suspense>
         <SiteHeader />
-        <div id="contenu" className="pt-16">
-          {children}
-        </div>
+        <div id="contenu">{children}</div>
         <SiteFooter />
         <BackToTop />
         <Suspense fallback={null}>
