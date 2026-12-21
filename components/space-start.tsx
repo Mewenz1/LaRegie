@@ -23,7 +23,7 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
-      <div className="mb-6">
+      <div className="space-tabs mb-6">
         <SpaceNav kind={kind} active="reco" />
       </div>
       <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>

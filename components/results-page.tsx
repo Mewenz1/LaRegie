@@ -96,7 +96,7 @@ export async function ResultsPage({
       data-hero={backdrop ? "1" : undefined}
       className={
         backdrop
-          ? "relative isolate -mt-16 overflow-hidden pb-10"
+          ? "relative isolate -mt-16 overflow-x-clip pb-10"
           : "mx-auto max-w-6xl px-5 pb-10 pt-10"
       }
     >
@@ -114,7 +114,7 @@ export async function ResultsPage({
         </div>
       )}
       <div className={backdrop ? "mx-auto max-w-6xl px-5 pt-32 sm:pt-36" : undefined}>
-      <div className="mb-6">
+      <div className="space-tabs mb-6">
         <SpaceNav kind={kind} active="reco" />
       </div>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-4">

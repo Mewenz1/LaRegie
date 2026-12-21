@@ -67,6 +67,7 @@
   --motion: 200ms;
   --motion-slow: 240ms;
   --gradient-accent: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
+  --gradient-bar: linear-gradient(180deg, var(--color-accent-2) 0%, var(--color-accent) 100%);
   --glow-primary: 0 0 40px rgba(76, 125, 255, 0.35);
   --glow-hover: 0 0 40px rgba(76, 125, 255, 0.2);
 }
@@ -139,14 +140,14 @@
     background-image:
       radial-gradient(
         circle 360px at 6% 2%,
-        rgba(79, 201, 196, 0.3) 0%,
-        rgba(79, 201, 196, 0.12) 38%,
+        rgba(52, 98, 240, 0.28) 0%,
+        rgba(52, 98, 240, 0.11) 38%,
         transparent 74%
       ),
       radial-gradient(
         circle 330px at 96% 98%,
-        rgba(52, 98, 240, 0.22) 0%,
-        rgba(52, 98, 240, 0.08) 40%,
+        rgba(79, 201, 196, 0.26) 0%,
+        rgba(79, 201, 196, 0.1) 40%,
         transparent 74%
       );
   }
@@ -429,7 +430,7 @@
 
   /* Graphique « Notes par étoile » : barres néon aux couleurs de l'espace. */
   .rating-chart .rating-bar {
-    background: linear-gradient(180deg, var(--color-accent-2) 0%, var(--color-accent) 100%);
+    background: var(--gradient-bar);
     box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 55%, transparent);
     transition:
       filter var(--motion-fast) ease,
@@ -508,6 +509,26 @@ main[data-hero] header .chip {
 main[data-hero] .hero-backdrop {
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+}
+
+/* Espace films : sens des couleurs inversé (bleu foncé vers vert d'eau). */
+html[data-space="film"] {
+  --gradient-accent: linear-gradient(90deg, var(--color-accent-2) 0%, var(--color-accent) 100%);
+  --gradient-bar: linear-gradient(180deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
+}
+
+/* Barre des onglets d'un espace : reste en haut sous la barre du site pendant le défilement. */
+.space-tabs {
+  position: sticky;
+  top: 4rem;
+  z-index: 30;
+  margin-left: -1.25rem;
+  margin-right: -1.25rem;
+  padding: 0.5rem 1.25rem;
+  background-color: color-mix(in srgb, var(--color-night) 88%, transparent);
+  border-bottom: 1px solid var(--color-line-soft);
+  backdrop-filter: blur(var(--blur-nav));
+  -webkit-backdrop-filter: blur(var(--blur-nav));
 }
 
 @keyframes panel-in {
@@ -618,7 +639,7 @@ main[data-hero] .hero-backdrop {
 .range-pref::-webkit-slider-runnable-track {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
+  background: var(--gradient-accent);
 }
 
 .range-pref::-webkit-slider-thumb {
@@ -636,7 +657,7 @@ main[data-hero] .hero-backdrop {
 .range-pref::-moz-range-track {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
+  background: var(--gradient-accent);
 }
 
 .range-pref::-moz-range-thumb {
