@@ -9,10 +9,24 @@ import { analyzeTitle, formatNote10 } from "@/lib/film-analysis";
 import { profileDisplayName } from "@/lib/profile";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { loadProfile } from "@/lib/results";
-import { getTitle, hasTmdbKey, titleImages, watchProvidersFr, type TitleImages, type TmdbTitle } from "@/lib/tmdb";
+import {
+  filmPhysicalRelease,
+  getTitle,
+  hasTmdbKey,
+  titleImages,
+  watchProvidersFr,
+  type TitleImages,
+  type TmdbTitle,
+} from "@/lib/tmdb";
 import type { EnrichedTitle, MediaKind, ProfileView, Provider } from "@/lib/types";
 
 const EMPTY_IMAGES: TitleImages = { backdrops: [], posters: [] };
+
+function formatPhysicalDate(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
 
 function providerInitials(name: string) {
   const cleaned = name.replace(/[^A-Za-z0-9+ ]/g, " ").trim();
@@ -57,17 +71,20 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   let providers: Provider[] = [];
   let watchLink: string | null = null;
   let providersError = false;
+  let physicalDate: string | null = null;
   if (hasTmdbKey()) {
-    const [detailRes, imagesRes, rawProviders] = await Promise.all([
+    const [detailRes, imagesRes, rawProviders, physicalRes] = await Promise.all([
       getTitle(kind, tmdbId).catch(() => null),
       titleImages(kind, tmdbId).catch(() => EMPTY_IMAGES),
       watchProvidersFr(kind, tmdbId).catch(() => null),
+      isFilm ? filmPhysicalRelease(tmdbId).catch(() => null) : Promise.resolve(null),
     ]);
     detail = detailRes;
     images = imagesRes;
     providers = parseFrProviders(rawProviders);
     watchLink = frWatchLink(rawProviders);
     providersError = rawProviders == null;
+    physicalDate = physicalRes;
   }
 
   // Un titre pas encore vu (liste de recommandations du profil) reste consultable via TMDB.
@@ -93,6 +110,9 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
 
   const profileEntries = profile?.entries ?? [];
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
+  const facts = physicalDate
+    ? [...analysis.facts, { label: "Sortie physique", value: formatPhysicalDate(physicalDate) }]
+    : analysis.facts;
   const headerLabel =
     entry && profile
       ? `${isFilm ? "Film vu" : "Série vue"} · ${profileDisplayName({ ...profile, kind })}`
@@ -242,7 +262,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               Repères
             </h2>
             <dl className="mt-3 divide-y divide-line-soft">
-              {analysis.facts.map((fact) => (
+              {facts.map((fact) => (
                 <div key={fact.label} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
                   <dt className="shrink-0 text-faint">{fact.label}</dt>
                   <dd className="text-right text-fg">{fact.value}</dd>

@@ -696,6 +696,29 @@ export async function titleImages(kind: MediaKind, id: number): Promise<TitleIma
   return { backdrops, posters };
 }
 
+/**
+ * Date de sortie physique (Blu-ray, DVD, 4K) d'un film d'après TMDB
+ * (type 5 = « Physical »). La date en France est préférée ; sinon la première
+ * date trouvée dans le monde. Les séries n'ont pas de sortie physique sur TMDB.
+ */
+export async function filmPhysicalRelease(id: number): Promise<string | null> {
+  const data = await tmdbGet<{
+    results?: { iso_3166_1?: string; release_dates?: { type?: number; release_date?: string }[] }[];
+  }>(`/movie/${id}/release_dates`, {}, 1000 * 60 * 60 * 24 * 7);
+  const dates: { country: string; date: string }[] = [];
+  for (const r of data.results ?? []) {
+    const country = r.iso_3166_1 ?? "";
+    for (const d of r.release_dates ?? []) {
+      if (d.type !== 5 || !d.release_date) continue;
+      dates.push({ country, date: d.release_date.slice(0, 10) });
+    }
+  }
+  if (!dates.length) return null;
+  const fr = dates.filter((d) => d.country === "FR").sort((a, b) => a.date.localeCompare(b.date));
+  if (fr.length) return fr[0].date;
+  return dates.sort((a, b) => a.date.localeCompare(b.date))[0].date;
+}
+
 export async function watchProvidersFr(kind: MediaKind, id: number) {
   return tmdbGet<import("./providers").RawProviders>(
     kind === "film" ? `/movie/${id}/watch/providers` : `/tv/${id}/watch/providers`,
