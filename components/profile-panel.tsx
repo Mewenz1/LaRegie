@@ -10,6 +10,8 @@ type Props = {
   kind: MediaKind;
   /** Sur téléphone, on garde la carte de synthèse et on cache les cartes secondaires. */
   compactExtras?: boolean;
+  /** Pseudo du compte connecté (null pour un invité ou sans compte). */
+  accountName?: string | null;
 };
 
 function Bar({ label, count, max, href }: { label: string; count: number; max: number; href?: string }) {
@@ -37,7 +39,7 @@ function Bar({ label, count, max, href }: { label: string; count: number; max: n
   return <div className="py-1">{content}</div>;
 }
 
-export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
+export function ProfilePanel({ profile, stats, kind, compactExtras, accountName }: Props) {
   const maxGenre = Math.max(1, ...stats.genres.map((g) => g.count));
   const maxDecade = Math.max(1, ...stats.decades.map((d) => d.count));
   const base = kind === "film" ? "/films" : "/series";
@@ -73,7 +75,10 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
     : isNotes
       ? "Tes notes sur le site"
       : `@${profile.username} · ${sourceLabel}`;
-  const title = profileDisplayName({ ...profile, kind });
+  // Profil « notes » : le pseudo du compte, ou « Anonyme » sans compte.
+  const title = isNotes
+    ? accountName?.trim() || "Anonyme"
+    : profileDisplayName({ ...profile, kind });
 
   return (
     <aside className="space-y-4" aria-label="Profil de goûts">

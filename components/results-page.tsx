@@ -103,14 +103,14 @@ export async function ResultsPage({
       <header className="flex flex-wrap items-end justify-between gap-6 pb-4">
         <div className="min-w-0">
           <p className="label text-accent">
-            Profil {kindLabel(kind)} ·{" "}
+            Profil {kindLabel(kind)}
             {profile.source === "demo"
-              ? "démo"
+              ? " · démo"
               : profile.source === "tvtime" || profile.source === "letterboxd-csv" || profile.source === "trakt"
-                ? "import"
+                ? " · import"
                 : profile.source === "notes"
-                  ? "mes notes"
-                  : profile.source}
+                  ? null
+                  : ` · ${profile.source}`}
           </p>
           <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {profileDisplayName({ ...profile, kind })}
@@ -154,7 +154,13 @@ export async function ResultsPage({
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
-          <ProfilePanel profile={profile} stats={stats} kind={kind} compactExtras />
+          <ProfilePanel
+            profile={profile}
+            stats={stats}
+            kind={kind}
+            compactExtras
+            accountName={viewer?.kind === "account" ? viewer.displayName ?? null : null}
+          />
           <PlatformControls options={options} prefs={prefs} watchlistCount={profile.watchlist.length} />
         </div>
 
