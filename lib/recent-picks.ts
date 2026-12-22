@@ -46,7 +46,11 @@ export function sortByRecency<T extends { id: string; watchedAt: string | null }
   return [...rows].sort((a, b) => {
     const aw = a.watchedAt ?? "";
     const bw = b.watchedAt ?? "";
-    if (aw && bw && aw !== bw) return bw.localeCompare(aw);
+    if (aw !== bw) {
+      // Un titre daté passe toujours avant un titre sans date.
+      if (aw && bw) return bw.localeCompare(aw);
+      return aw ? -1 : 1;
+    }
     return b.id.localeCompare(a.id);
   });
 }

@@ -1,0 +1,509 @@
+/**
+ * Cas de test d'affichage mobile (et non-régression ordinateur).
+ *
+ * Prérequis :
+ *   1. bun run tests/mobile-db-setup.ts
+ *   2. DATABASE_URL="file:./mobile-test.db" bun run dev
+ *   3. bun run tests/mobile-ui.ts
+ *
+ * Variables : MOBILE_TEST_URL (défaut http://127.0.0.1:3000),
+ * MOBILE_REAL_TOKEN, MOBILE_DEMO_TOKEN.
+ * Les tests sont en lecture seule : aucune note, aucun import, aucune exclusion.
+ */
+import { chromium, type Browser, type Page } from "playwright-core";
+
+const BASE = (process.env.MOBILE_TEST_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
+const REAL_TOKEN = process.env.MOBILE_REAL_TOKEN ?? "11111111111111111111111111111111";
+const DEMO_TOKEN = process.env.MOBILE_DEMO_TOKEN ?? "22222222222222222222222222222222";
+
+const MOBILE = { width: 390, height: 844 };
+const MOBILE_SMALL = { width: 360, height: 800 };
+const MOBILE_TINY = { width: 320, height: 568 };
+const DESKTOP = { width: 1280, height: 900 };
+
+type Result = { id: string; name: string; ok: boolean; detail?: string };
+const results: Result[] = [];
+const pageErrors: string[] = [];
+
+function assert(cond: unknown, message: string): asserts cond {
+  if (!cond) throw new Error(message);
+}
+
+async function caseRun(id: string, name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    results.push({ id, name, ok: true });
+    console.log(`PASS  ${id}  ${name}`);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    results.push({ id, name, ok: false, detail });
+    console.log(`FAIL  ${id}  ${name}\n      ${detail}`);
+  }
+}
+
+async function openContext(browser: Browser, viewport: { width: number; height: number }, token?: string, mobile = true) {
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor: mobile ? 2 : 1,
+    isMobile: mobile,
+    hasTouch: mobile,
+    locale: "fr-FR",
+  });
+  if (token) await context.addCookies([{ name: "regie_invite", value: token, url: BASE }]);
+  // Masque le rappel « Sans compte » fixé en bas à droite, qui recouvrirait les boutons en bas de l'écran.
+  await context.addInitScript(() => {
+    try {
+      window.sessionStorage.setItem("regie:guest-notice-dismissed", "1");
+    } catch {
+      // stockage indisponible : le rappel s'affichera, sans conséquence pour les tests
+    }
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => pageErrors.push(`${viewport.width}px ${page.url()} : ${e.message}`));
+  return { context, page };
+}
+
+async function visit(page: Page, path: string) {
+  let response = null;
+  try {
+    response = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+  } catch (err) {
+    // En développement, Next.js peut recharger la page (compilation) : un nouvel essai suffit.
+    if (!(err instanceof Error) || !err.message.includes("ERR_ABORTED")) throw err;
+    response = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+  }
+  // Laisse le temps aux scripts de la page de se charger et à React de s'hydrater.
+  await page.waitForLoadState("load", { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(700);
+  return response;
+}
+
+/** Texte brut du contenu principal (sans les majuscules CSS de innerText). */
+async function mainText(page: Page) {
+  return page.evaluate(() => document.querySelector("main")?.textContent ?? "");
+}
+
+async function overflowOf(page: Page) {
+  return page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+}
+
+async function assertNoHorizontalOverflow(page: Page, label: string) {
+  const { scrollWidth, innerWidth } = await overflowOf(page);
+  assert(scrollWidth <= innerWidth + 1, `${label} : débordement horizontal (${scrollWidth}px pour ${innerWidth}px)`);
+}
+
+type RectInfo = { text: string; left: number; right: number; top: number; bottom: number };
+
+async function visibleRects(page: Page, selector: string): Promise<RectInfo[]> {
+  return page.evaluate((sel) => {
+    const out: RectInfo[] = [];
+    for (const el of Array.from(document.querySelectorAll(sel))) {
+      const style = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      if (style.display === "none" || style.visibility === "hidden" || r.width === 0 || r.height === 0) continue;
+      out.push({
+        text: (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+      });
+    }
+    return out;
+  }, selector);
+}
+
+function assertOneLine(rects: RectInfo[], label: string, expectedCount: number) {
+  assert(rects.length === expectedCount, `${label} : ${rects.length} élément(s) visible(s), ${expectedCount} attendu(s)`);
+  const top = Math.min(...rects.map((r) => r.top));
+  const bottom = Math.max(...rects.map((r) => r.bottom));
+  const lineCount = new Set(rects.map((r) => Math.round(r.top))).size;
+  assert(lineCount === 1, `${label} : ${lineCount} lignes au lieu d'une (top ${rects.map((r) => Math.round(r.top)).join(", ")})`);
+  assert(bottom - top <= 48, `${label} : hauteur de ligne anormale (${Math.round(bottom - top)}px)`);
+}
+
+/** Vérifie qu'une rangée tient sur une ligne ET dans la largeur de l'écran. */
+async function assertRowFits(page: Page, selector: string, label: string, expectedCount: number) {
+  const rects = await visibleRects(page, selector);
+  assertOneLine(rects, label, expectedCount);
+  const width = page.viewportSize()?.width ?? 0;
+  const maxRight = Math.max(...rects.map((r) => r.right));
+  const minLeft = Math.min(...rects.map((r) => r.left));
+  assert(maxRight <= width + 0.5, `${label} : dépasse à droite (${Math.round(maxRight)}px pour ${width}px)`);
+  assert(minLeft >= -0.5, `${label} : dépasse à gauche (${Math.round(minLeft)}px)`);
+  return rects;
+}
+
+/** Ouvre le panneau Détail de la première suggestion (réessaie si l'hydratation n'est pas finie). */
+async function openFirstDetail(page: Page) {
+  const dialog = page.locator('[role="dialog"]');
+  const openBtn = page.locator('article.suggestion-card button[aria-label^="Voir la fiche de"]').first();
+  await openBtn.waitFor({ timeout: 5000 });
+  await page.waitForTimeout(600);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await openBtn.click();
+    try {
+      await dialog.waitFor({ state: "visible", timeout: 2500 });
+      await page.waitForTimeout(300);
+      return dialog;
+    } catch {
+      await page.waitForTimeout(400);
+    }
+  }
+  throw new Error("le panneau Détail ne s'est pas ouvert");
+}
+
+const SPACE_NAV = (kind: "films" | "séries") =>
+  `nav[aria-label="Espace ${kind}"] a`;
+const SORT_NAV = 'nav[aria-label="Trier les recommandations"] a';
+
+/** Rectangles des paragraphes visibles dont le texte exact est donné (ou contient le texte). */
+async function visibleParagraph(page: Page, wanted: string, mode: "exact" | "contains" = "exact"): Promise<RectInfo[]> {
+  return page.evaluate(
+    ({ wanted, mode }) => {
+      const out: RectInfo[] = [];
+      for (const el of Array.from(document.querySelectorAll("main p"))) {
+        const text = (el.textContent ?? "").trim();
+        if (mode === "exact" ? text !== wanted : !text.includes(wanted)) continue;
+        const style = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        if (style.display === "none" || style.visibility === "hidden" || r.width === 0 || r.height === 0) continue;
+        out.push({ text, left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
+      return out;
+    },
+    { wanted, mode },
+  );
+}
+
+async function main() {
+  // Vérifie que le serveur répond avant de lancer le navigateur.
+  try {
+    const res = await fetch(BASE, { redirect: "manual" });
+    if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
+  } catch (err) {
+    console.error(`Serveur injoignable sur ${BASE} : ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(2);
+  }
+
+  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  try {
+    // ---------- 1. Mobile sans cookie : accueil et page d'entrée ----------
+    {
+      const { context, page } = await openContext(browser, MOBILE);
+
+      await caseRun("M01", "Accueil mobile : titre, deux espaces, aucun débordement", async () => {
+        const res = await visit(page, "/");
+        assert(res?.status() === 200, `statut ${res?.status()}`);
+        await page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: 5000 });
+        const links = await visibleRects(page, 'main a[href="/films"], main a[href="/series"]');
+        assert(links.length >= 2, "liens Films et Séries absents");
+        await assertNoHorizontalOverflow(page, "accueil");
+      });
+
+      await caseRun("M02", "Barre d'espace (Recommandations, Vus, Noter, Par genre, Exclus) sur une ligne", async () => {
+        for (const viewport of [MOBILE, MOBILE_SMALL, MOBILE_TINY]) {
+          await page.setViewportSize(viewport);
+          await visit(page, "/films");
+          await assertRowFits(page, SPACE_NAV("films"), `barre d'espace à ${viewport.width}px`, 5);
+          await assertNoHorizontalOverflow(page, `page d'entrée films à ${viewport.width}px`);
+        }
+        await page.setViewportSize(MOBILE);
+      });
+
+      await caseRun("M03", "Page d'entrée films : genres sur 10 et import visibles sur mobile", async () => {
+        await visit(page, "/films");
+        const body = await mainText(page);
+        assert(body.includes("Choisir en fonction des genres sur 10"), "section genres absente");
+        assert(body.includes("Ou importer un export"), "section import absente");
+        assert(body.includes("Importer Letterboxd"), "carte d'import Letterboxd absente");
+        assert(body.includes("Voir les films par genre"), "bouton de validation des genres absent");
+        const plus = await visibleRects(page, 'button[aria-label^="Monter "]');
+        assert(plus.length >= 1, "boutons + des genres absents sur mobile");
+      });
+
+      await context.close();
+    }
+
+    // ---------- 2. Mobile avec profil réel : page reco ----------
+    {
+      const { context, page } = await openContext(browser, MOBILE, REAL_TOKEN);
+
+      await caseRun("M04", "Reco films mobile : barre d'espace sur une ligne, liste et filtres affichés", async () => {
+        const res = await visit(page, "/films");
+        assert(res?.status() === 200, `statut ${res?.status()}`);
+        await assertRowFits(page, SPACE_NAV("films"), "barre d'espace", 5);
+        const body = await mainText(page);
+        assert(body.includes("suggestions"), "compteur de suggestions absent");
+        assert(body.includes("Comment c'est calculé"), "explication des poids absente");
+        const cards = await page.locator("article.suggestion-card").count();
+        assert(cards > 0, "aucune carte de suggestion");
+        await assertNoHorizontalOverflow(page, "reco films");
+      });
+
+      await caseRun("M05", "Tri mobile : « Trier par : » au-dessus des 4 boutons, sur une ligne", async () => {
+        for (const viewport of [MOBILE, MOBILE_SMALL, MOBILE_TINY]) {
+          await page.setViewportSize(viewport);
+          await visit(page, "/films");
+          const label = await visibleParagraph(page, "Trier par :");
+          assert(label.length === 1, `libellé « Trier par : » visible ${label.length} fois à ${viewport.width}px`);
+          const chips = await assertRowFits(page, SORT_NAV, `boutons de tri à ${viewport.width}px`, 4);
+          assert(label[0].bottom <= chips[0].top + 1, "« Trier par : » n'est pas au-dessus des boutons");
+          await assertNoHorizontalOverflow(page, `reco films à ${viewport.width}px`);
+        }
+        await page.setViewportSize(MOBILE);
+      });
+
+      await caseRun("M06", "Liens « Importer un export… » et « Titres exclus » en bas de page, sur une ligne", async () => {
+        for (const viewport of [MOBILE, MOBILE_SMALL, MOBILE_TINY]) {
+          await page.setViewportSize(viewport);
+          await visit(page, "/films");
+          const links = (await visibleRects(page, "main a")).filter(
+            (r) => r.text.startsWith("Importer un export") || r.text.startsWith("Titres exclus ("),
+          );
+          const importRects = links.filter((r) => r.text.startsWith("Importer un export"));
+          const excludedRects = links.filter((r) => r.text.startsWith("Titres exclus ("));
+          assert(
+            importRects.length === 1 && excludedRects.length === 1,
+            `liens visibles à ${viewport.width}px : ${links.map((l) => `« ${l.text} »`).join(", ")}`,
+          );
+          const all = [...importRects, ...excludedRects];
+          assertOneLine(all, `liens du bas à ${viewport.width}px`, 2);
+          const width = viewport.width;
+          assert(Math.max(...all.map((r) => r.right)) <= width + 0.5, `liens hors écran à ${viewport.width}px`);
+          const note = await visibleParagraph(page, "Comment c'est calculé", "contains");
+          assert(note.length === 1, "paragraphe de calcul absent");
+          assert(all[0].top >= note[0].bottom, `les liens ne sont pas en bas de page à ${viewport.width}px`);
+        }
+        await page.setViewportSize(MOBILE);
+      });
+
+      await caseRun("M07", "Bloc Vus / Moyenne / Coups de cœur + graphique compact sur mobile", async () => {
+        await visit(page, "/films");
+        const stats = await page.evaluate(() => {
+          const aside = document.querySelector('aside[aria-label="Profil de goûts"]');
+          const card = aside?.querySelector(".card-surface");
+          if (!card) return null;
+          const text = card.textContent ?? "";
+          const dd = card.querySelector("dd");
+          const chart = card.querySelector(".rating-chart");
+          const barBox = chart?.querySelector("div > span.flex, div > span");
+          const firstBarColumn = chart?.querySelector("div");
+          const bar = firstBarColumn?.querySelector("span.flex");
+          const style = getComputedStyle(card);
+          const ddStyle = dd ? getComputedStyle(dd) : null;
+          const dtStyle = card.querySelector("dt") ? getComputedStyle(card.querySelector("dt")!) : null;
+          return {
+            text,
+            cardPad: style.paddingTop,
+            ddFont: ddStyle?.fontSize,
+            dtFont: dtStyle?.fontSize,
+            barHeight: bar ? bar.getBoundingClientRect().height : null,
+            bars: chart ? chart.querySelectorAll(".rating-bar").length : 0,
+            barBoxExists: Boolean(barBox),
+          };
+        });
+        assert(stats, "bloc de statistiques introuvable");
+        for (const word of ["Vus", "Moyenne", "Coups de cœur", "Notes par étoile"]) {
+          assert(stats.text.includes(word), `« ${word} » absent du bloc`);
+        }
+        assert(stats.cardPad === "16px", `marge intérieure mobile ${stats.cardPad}, 16px attendu`);
+        assert(stats.ddFont === "20px", `chiffres à ${stats.ddFont}, 20px attendu`);
+        assert(stats.dtFont === "10px", `libellés à ${stats.dtFont}, 10px attendu`);
+        assert(stats.barHeight === 56, `graphique haut de ${stats.barHeight}px, 56px attendu`);
+        assert(stats.bars > 0, "aucune barre dans le graphique");
+      });
+
+      await caseRun("M08", "Tri « Note TMDB » : clic mobile, bouton actif et URL mise à jour", async () => {
+        await visit(page, "/films");
+        const chip = page.locator(SORT_NAV).filter({ hasText: "Note TMDB" });
+        let navigated = false;
+        for (let attempt = 0; attempt < 3 && !navigated; attempt++) {
+          await chip.click();
+          navigated = await page
+            .waitForURL(/tri=note/, { timeout: 4000 })
+            .then(() => true)
+            .catch(() => false);
+        }
+        assert(navigated, `URL sans tri=note après clic : ${page.url()}`);
+        await page.waitForTimeout(300);
+        assert(page.url().includes("tri=note"), `URL sans tri=note : ${page.url()}`);
+        const current = await page.locator(`${SORT_NAV}[aria-current="true"]`).innerText();
+        assert(current.trim() === "Note TMDB", `bouton actif : ${current}`);
+        assert((await page.locator("article.suggestion-card").count()) > 0, "plus de suggestions après le tri");
+      });
+
+      await caseRun("M09", "Filtre Genre : le bloc se déplie au toucher", async () => {
+        await visit(page, "/films");
+        const summary = page.locator("summary").filter({ hasText: "Genre" }).first();
+        await summary.click();
+        await page.waitForTimeout(200);
+        const chips = await visibleRects(page, '[aria-label="Filtres genre, continent et pays"] details[open] a.chip');
+        assert(chips.length > 0, "aucun genre affiché après ouverture");
+      });
+
+      await caseRun("M10", "Panneau Détail mobile : « Détail » hors du bloc des étoiles", async () => {
+        await visit(page, "/films");
+        const openBtn = page.locator('article.suggestion-card button[aria-label^="Voir la fiche de"]').first();
+        await openBtn.click();
+        const dialog = page.locator('[role="dialog"]');
+        await dialog.waitFor({ timeout: 5000 });
+        await page.waitForTimeout(300);
+        const info = await page.evaluate(() => {
+          const dlg = document.querySelector('[role="dialog"]');
+          if (!dlg) return null;
+          const visible = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const s = getComputedStyle(el);
+            return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
+          };
+          const picker = Array.from(dlg.querySelectorAll('[role="group"]')).find((g) =>
+            (g.getAttribute("aria-label") ?? "").includes("Ma note sur 5 étoiles"),
+          );
+          const block = picker?.closest("div.rounded-card") ?? null;
+          const detailLinks = Array.from(dlg.querySelectorAll("a")).filter(
+            (a) => (a.textContent ?? "").includes("Détail") && visible(a),
+          );
+          const stars = Array.from(dlg.querySelectorAll("button[data-star]")).filter(visible).length;
+          const link = detailLinks[0];
+          const rLink = link?.getBoundingClientRect();
+          const rBlock = block?.getBoundingClientRect();
+          return {
+            hasPicker: Boolean(picker),
+            hasBlock: Boolean(block),
+            detailCount: detailLinks.length,
+            insideBlock: Boolean(link && block && block.contains(link)),
+            linkBottom: rLink?.bottom ?? null,
+            blockTop: rBlock?.top ?? null,
+            stars,
+          };
+        });
+        assert(info, "panneau introuvable");
+        assert(info.hasPicker && info.hasBlock, "bloc des étoiles introuvable");
+        assert(info.stars === 5, `${info.stars} étoile(s) visible(s), 5 attendues`);
+        assert(info.detailCount === 1, `${info.detailCount} bouton(s) « Détail » visible(s)`);
+        assert(!info.insideBlock, "le bouton « Détail » est encore dans le bloc des étoiles");
+        assert(
+          info.linkBottom != null && info.blockTop != null && info.linkBottom <= info.blockTop + 1,
+          `le bouton « Détail » n'est pas au-dessus du bloc (bas ${info.linkBottom}px, haut du bloc ${info.blockTop}px)`,
+        );
+        await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
+        await page.waitForTimeout(300);
+        assert((await page.locator('[role="dialog"]').count()) === 0, "le panneau ne s'est pas fermé");
+      });
+
+      await caseRun("M11", "Séries et pages Vus, Noter, Par genre, Exclus : une ligne, aucun débordement", async () => {
+        for (const path of ["/series", "/vus?type=film", "/notes?type=film", "/sans-compte?type=film", "/exclues?type=film"]) {
+          const res = await visit(page, path);
+          assert(res && res.status() < 400, `${path} : statut ${res?.status()}`);
+          const navs = await visibleRects(page, 'nav[aria-label^="Espace "] a');
+          assertOneLine(navs, `barre d'espace de ${path}`, 5);
+          await assertNoHorizontalOverflow(page, path);
+        }
+      });
+
+      await context.close();
+    }
+
+    // ---------- 3. Mobile profil démo : pages secondaires ----------
+    {
+      const { context, page } = await openContext(browser, MOBILE, DEMO_TOKEN);
+      await caseRun("M12", "Démo mobile : reco films et séries sans débordement, graphique présent", async () => {
+        for (const path of ["/films", "/series"]) {
+          const res = await visit(page, path);
+          assert(res?.status() === 200, `${path} : statut ${res?.status()}`);
+          const body = await mainText(page);
+          assert(body.includes("Camille"), `${path} : profil démo absent`);
+          assert(body.includes("Notes par étoile"), `${path} : graphique absent`);
+          await assertRowFits(page, SORT_NAV, `tri de ${path}`, 4);
+          await assertNoHorizontalOverflow(page, path);
+        }
+      });
+      await context.close();
+    }
+
+    // ---------- 4. Non-régression ordinateur (inchangé) ----------
+    {
+      const { context, page } = await openContext(browser, DESKTOP, REAL_TOKEN, false);
+
+      await caseRun("D01", "Ordinateur : liens d'import en haut, pas de « Trier par : »", async () => {
+        await visit(page, "/films");
+        const label = await visibleParagraph(page, "Trier par :");
+        assert(label.length === 0, "« Trier par : » est visible sur ordinateur");
+        const links = (await visibleRects(page, "main a")).filter(
+          (r) => r.text.startsWith("Importer un export") || r.text.startsWith("Titres exclus ("),
+        );
+        const imports = links.filter((r) => r.text.startsWith("Importer un export"));
+        const excluded = links.filter((r) => r.text.startsWith("Titres exclus (")).sort((a, b) => a.top - b.top);
+        assert(imports.length === 1, `${imports.length} lien(s) d'import visibles`);
+        assert(excluded.length >= 1, "lien Titres exclus absent");
+        assert(imports[0].top < 300, `lien d'import en haut attendu (top ${Math.round(imports[0].top)}px)`);
+        assert(excluded[0].top < 350, `lien Titres exclus en haut attendu (top ${Math.round(excluded[0].top)}px)`);
+        assert(imports[0].bottom <= excluded[0].top + 1, "sur ordinateur, les liens doivent rester l'un sous l'autre");
+      });
+
+      await caseRun("D02", "Ordinateur : bloc de statistiques et graphique à leur taille d'origine", async () => {
+        await visit(page, "/films");
+        const stats = await page.evaluate(() => {
+          const aside = document.querySelector('aside[aria-label="Profil de goûts"]');
+          const card = aside?.querySelector(".card-surface");
+          if (!card) return null;
+          const dd = card.querySelector("dd");
+          const chart = card.querySelector(".rating-chart");
+          const bar = chart?.querySelector("div")?.querySelector("span.flex");
+          return {
+            cardPad: getComputedStyle(card).paddingTop,
+            ddFont: dd ? getComputedStyle(dd).fontSize : null,
+            barHeight: bar ? bar.getBoundingClientRect().height : null,
+          };
+        });
+        assert(stats, "bloc de statistiques introuvable");
+        assert(stats.cardPad === "20px", `marge intérieure ordinateur ${stats.cardPad}, 20px attendue`);
+        assert(stats.ddFont === "24px", `chiffres à ${stats.ddFont}, 24px attendus`);
+        assert(stats.barHeight === 80, `graphique haut de ${stats.barHeight}px, 80px attendu`);
+      });
+
+      await caseRun("D03", "Ordinateur : « Détail » reste dans le bloc des étoiles", async () => {
+        await visit(page, "/films");
+        const dialog = await openFirstDetail(page);
+        const info = await page.evaluate(() => {
+          const dlg = document.querySelector('[role="dialog"]');
+          if (!dlg) return null;
+          const visible = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none";
+          };
+          const picker = Array.from(dlg.querySelectorAll('[role="group"]')).find((g) =>
+            (g.getAttribute("aria-label") ?? "").includes("Ma note sur 5 étoiles"),
+          );
+          const block = picker?.closest("div.rounded-card") ?? null;
+          const links = Array.from(dlg.querySelectorAll("a")).filter(
+            (a) => (a.textContent ?? "").includes("Détail") && visible(a),
+          );
+          return { count: links.length, inside: Boolean(links[0] && block && block.contains(links[0])) };
+        });
+        assert(info, "panneau introuvable");
+        assert(info.count === 1, `${info.count} bouton(s) « Détail » visible(s)`);
+        assert(info.inside, "« Détail » n'est plus dans le bloc des étoiles sur ordinateur");
+        await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
+      });
+
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length} cas réussis, ${failed.length} en échec, sur ${results.length}.`);
+  if (pageErrors.length) {
+    console.log(`Erreurs JavaScript dans la page (${pageErrors.length}) :`);
+    for (const e of pageErrors.slice(0, 10)) console.log(`  - ${e}`);
+  }
+  if (failed.length) process.exit(1);
+}
+
+await main();

@@ -216,7 +216,7 @@ export async function ResultsPage({
                   key={s.key}
                   href={hrefWith(base, { sort: s.key, exclude: current })}
                   aria-current={sort === s.key ? "true" : undefined}
-                  className={`whitespace-nowrap px-2 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
+                  className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
                     sort === s.key ? "chip chip-active" : "chip"
                   }`}
                 >

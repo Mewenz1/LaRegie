@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "bun test",
+    "test:mobile:db": "bun run tests/mobile-db-setup.ts",
+    "test:mobile": "bun run tests/mobile-ui.ts",
     "db:push": "prisma db push",
     "db:seed": "bun run prisma/seed.ts",
     "cf:build": "opennextjs-cloudflare build",
@@ -43,6 +45,7 @@
     "@types/react-dom": "^19.0.3",
     "eslint": "^9.18.0",
     "eslint-config-next": "^15.1.6",
+    "playwright-core": "^1.66.1",
     "prisma": "^6.2.1",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.3"
