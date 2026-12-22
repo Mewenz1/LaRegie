@@ -12,13 +12,16 @@ export function SpaceNav({ kind, active }: { kind: MediaKind; active?: string })
     { key: "exclus", href: `/exclues?type=${kind}`, label: "Exclus" },
   ];
   return (
-    <nav className="flex flex-wrap gap-1.5" aria-label={kind === "film" ? "Espace films" : "Espace séries"}>
+    <nav
+      className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5"
+      aria-label={kind === "film" ? "Espace films" : "Espace séries"}
+    >
       {items.map((item) => (
         <Link
           key={item.key}
           href={item.href}
           aria-current={active === item.key ? "page" : undefined}
-          className={`px-3 py-1.5 text-xs transition-colors duration-200 ${
+          className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-xs ${
             active === item.key ? "chip chip-active" : "chip"
           }`}
         >

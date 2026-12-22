@@ -134,7 +134,7 @@ export async function ResultsPage({
             </p>
           )}
         </div>
-        <div className="flex flex-nowrap items-center gap-x-2.5 sm:flex-col sm:items-end sm:gap-2">
+        <div className="hidden sm:flex sm:flex-col sm:items-end sm:gap-2">
           <Link
             href={`${base}?importer=1`}
             className="whitespace-nowrap text-[10px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent sm:text-[11px]"
@@ -208,7 +208,8 @@ export async function ResultsPage({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <p className="text-[11px] text-muted sm:hidden">Trier par :</p>
             <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier les recommandations">
               {SORTS.map((s) => (
                 <Link
@@ -246,6 +247,20 @@ export async function ResultsPage({
         </p>
       )}
       {historyComplete && sorted.length > 0 && <GuestNotice />}
+      <div className="mt-8 flex flex-nowrap items-center gap-x-2.5 sm:hidden">
+        <Link
+          href={`${base}?importer=1`}
+          className="whitespace-nowrap text-[10px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+        >
+          {kind === "film" ? "Importer un export Letterboxd" : "Importer un export Trakt ou TV Time"}
+        </Link>
+        <Link
+          href={`/exclues?type=${kind}`}
+          className="whitespace-nowrap text-[10px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+        >
+          Titres exclus ({excludedIds.size})
+        </Link>
+      </div>
       </div>
     </main>
   );
