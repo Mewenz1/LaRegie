@@ -208,10 +208,7 @@ export async function ResultsPage({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-faint">
-              {sorted.length} titre{sorted.length > 1 ? "s" : ""} · classés par score de correspondance
-            </p>
+          <div className="flex flex-wrap items-center gap-3">
             <nav className="flex flex-wrap gap-1.5" aria-label="Trier les recommandations">
               {SORTS.map((s) => (
                 <Link
