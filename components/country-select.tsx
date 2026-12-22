@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ALL_COUNTRIES, CONTINENTS } from "@/lib/countries";
+import { ALL_COUNTRIES } from "@/lib/countries";
 import { hrefWith } from "@/lib/results";
 import { CountryFlag } from "./country-flag";
 
 /**
- * Liste déroulante des pays : un bouton fermé, les continents puis les pays.
+ * Liste déroulante des pays : un bouton fermé, puis les pays.
  * `sans` garde le genre exclu dans les liens.
  */
 export function CountrySelect({ base, current, sans }: { base: string; current?: string; sans?: string | null }) {
@@ -37,19 +37,7 @@ export function CountrySelect({ base, current, sans }: { base: string; current?:
             Tous les pays
           </Link>
         </li>
-        <li className="px-2 pb-1 pt-2 text-[10px] uppercase tracking-wide text-faint">Continents</li>
-        {CONTINENTS.map((c) => (
-          <li key={c.slug}>
-            <Link
-              href={hrefWith(`${base}/continent/${c.slug}`, { exclude: sans ?? null })}
-              prefetch={false}
-              className="block rounded px-2 py-1.5 text-[13px] text-muted transition-colors duration-200 hover:bg-raised hover:text-accent"
-            >
-              {c.name}
-            </Link>
-          </li>
-        ))}
-        <li className="px-2 pb-1 pt-2 text-[10px] uppercase tracking-wide text-faint">Pays</li>
+
         {ALL_COUNTRIES.map((c) => (
           <li key={c.slug}>
             <Link

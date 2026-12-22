@@ -65,7 +65,7 @@ Note sur PC-17 et PC-18 : sur le serveur local, la transition React (navigation 
 | PC-19 | Panneau détail | Ouvrir le panneau d'une suggestion, lire le contenu, fermer par Échap | Fiche complète, 5 étoiles XL, défilement bloqué, Échap ferme | Réussi |
 | PC-20 | Exclure un titre | Exclure, annuler, confirmer, retrouver dans Exclus, enlever | Confirmation, titre dans Exclus, puis retiré | Réussi |
 | PC-21 | Filtre genre | Déplier Genre, cliquer Drame | Page `/films/genre/drame`, 30 titres | Réussi |
-| PC-22 | Filtres pays et continent | Vérifier les liens, ouvrir `/films/continent/asie` | Liens présents, titre ASIE | Réussi |
+| PC-22 | Filtres pays et continent | Vérifier le menu Pays (sans continent), ouvrir `/films/continent/asie` | Menu Pays sans lien continent, bloc Continent présent, titre ASIE | Réussi |
 | PC-23 | Vus films | `/vus?type=film` : titre, compteur, filtres, cartes | 27 cartes, « Non noté (1) » présent | Réussi |
 | PC-24 | Tris des vus | Trier par Année, Titre, ordre inverse | URL et ordre des cartes conformes | Réussi |
 | PC-25 | Filtre « Non notés » | Cliquer « Non noté (1) » puis Tous | 1 carte puis 27 cartes | Réussi |

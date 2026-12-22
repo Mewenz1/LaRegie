@@ -848,7 +848,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       return `${count} titre(s) sur la page Drame`;
     });
 
-    await testCase("PC-22", "Filtres pays et continent : liens présents, page /films/continent/asie", async () => {
+    await testCase("PC-22", "Filtres pays et continent : pays sans continent dans le menu, page /films/continent/asie", async () => {
       await cdp.goto("/films", `document.querySelector("main h1")`, 60000);
       const links = await cdp.eval<any>(`(() => {
         const pays = [...document.querySelectorAll("details.collapsible")].find((d) => (d.querySelector("summary")?.textContent ?? "").trim() === "Pays");
@@ -857,7 +857,8 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
         return { pays: hrefs(pays), continents: hrefs(continent) };
       })()`);
       assert(links.pays.includes("/films/pays/coree-du-sud"), "Lien pays Corée du Sud absent.");
-      assert(links.pays.filter((h: string) => h?.includes("/films/continent/europe")).length >= 1, "Lien continent Europe absent du menu pays.");
+      assert(!links.pays.some((h: string) => h?.includes("/continent/")), "Lien continent présent dans le menu pays.");
+      assert(links.pays.filter((h: string) => h?.includes("/films/pays/")).length >= 10, "Trop peu de liens pays dans le menu pays.");
       assert(links.continents.includes("/films/continent/asie"), "Lien continent Asie absent.");
       await cdp.goto("/films/continent/asie", `document.querySelector("main h1")`, 120000);
       const h1 = await cdp.text("main h1");
