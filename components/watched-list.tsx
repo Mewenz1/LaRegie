@@ -82,7 +82,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
           {SYNC_LABEL}
         </p>
       )}
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {entries.filter((entry) => !removedIds.includes(entry.tmdbId)).map((entry) => {
           const rating = ratingOf(entry);
           return (
@@ -134,7 +134,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                     disabled={busyId === entry.tmdbId}
                     onSelect={(n) => void rate(entry, n)}
                     label={`Changer la note de ${entry.title}`}
-                    sizeClass="text-base"
+                    size="sm"
                   />
                 </div>
               </article>

@@ -171,7 +171,7 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
                   disabled={busy}
                   onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
                   label="Note sur 5 étoiles"
-                  sizeClass="text-xl"
+                  size="lg"
                 />
               </div>
             </li>
@@ -254,7 +254,7 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
                     disabled={busy}
                     onSelect={(n) => void send({ tmdbId: r.tmdbId, stars: n })}
                     label="Note sur 5 étoiles"
-                    sizeClass="text-xl"
+                    size="lg"
                   />
                 </div>
               </li>

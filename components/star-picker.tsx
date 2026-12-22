@@ -1,45 +1,101 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 const STAR_PATH =
   "M12 2.5l2.95 5.98 6.6.96-4.78 4.66 1.13 6.57L12 17.57l-5.9 3.1 1.13-6.57L2.45 9.44l6.6-.96L12 2.5z";
 
+type StarSize = "sm" | "md" | "lg" | "xl";
+
+/** Taille des étoiles en pixels, indépendante de la taille du texte autour. */
+const SIZES: Record<StarSize, { star: number; pad: number; gap: number }> = {
+  sm: { star: 18, pad: 2, gap: 2 },
+  md: { star: 22, pad: 2, gap: 2 },
+  lg: { star: 28, pad: 3, gap: 4 },
+  xl: { star: 34, pad: 4, gap: 4 },
+};
+
 /**
  * Cinq étoiles cliquables par demi-étoile (0,5 à 5), sur ordinateur et sur mobile.
  * Clic ou appui sur la moitié gauche d'une étoile = demi-étoile, moitié droite = étoile entière.
- * Au survol, la note qui sera donnée se remplit en doré.
+ * Sur mobile, on peut poser le doigt puis glisser : les étoiles suivent le doigt et la note
+ * est enregistrée au relâchement. Au survol, la note qui sera donnée se remplit en doré.
  */
 export function StarPicker({
   value,
   disabled = false,
   onSelect,
   label = "Ma note sur 5 étoiles",
-  sizeClass = "text-lg",
+  size = "md",
 }: {
   /** Note actuelle, en étoiles (0 à 5, par pas de 0,5). */
   value: number;
   disabled?: boolean;
   onSelect: (stars: number) => void;
   label?: string;
-  sizeClass?: string;
+  /** Taille fixe des étoiles : petite, moyenne, grande ou très grande. */
+  size?: StarSize;
 }) {
   const [hover, setHover] = useState(0);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const activePointer = useRef<number | null>(null);
   const shown = hover > 0 ? hover : value;
   const gradId = `star-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const dims = SIZES[size];
 
-  function halfFromEvent(e: React.MouseEvent<HTMLButtonElement>, star: number): number {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const leftHalf = e.clientX - rect.left < rect.width / 2;
-    return leftHalf ? star - 0.5 : star;
+  /** Note (0,5 à 5) correspondant à la position horizontale du doigt ou de la souris. */
+  function ratingFromX(clientX: number): number {
+    const row = rowRef.current;
+    if (!row) return 0;
+    const buttons = row.querySelectorAll<HTMLButtonElement>("[data-star]");
+    if (!buttons.length) return 0;
+    const first = buttons[0].getBoundingClientRect();
+    if (clientX <= first.left) return 0.5;
+    for (let i = 0; i < buttons.length; i++) {
+      const rect = buttons[i].getBoundingClientRect();
+      if (clientX <= rect.right || i === buttons.length - 1) {
+        const half = (clientX - rect.left) / rect.width < 0.5;
+        return i + (half ? 0.5 : 1);
+      }
+    }
+    return buttons.length;
+  }
+
+  function endDrag(e: React.PointerEvent<HTMLDivElement>, save: boolean) {
+    if (activePointer.current !== e.pointerId) return;
+    activePointer.current = null;
+    const next = ratingFromX(e.clientX);
+    setHover(0);
+    if (save && next > 0 && !disabled) onSelect(next);
   }
 
   return (
     <div
-      className="star-picker inline-flex max-w-full flex-nowrap items-center gap-0.5"
+      ref={rowRef}
+      className="star-picker inline-flex max-w-full flex-nowrap touch-pan-y select-none items-center"
+      style={{ gap: `${dims.gap}px` }}
       role="group"
       aria-label={label}
-      onMouseLeave={() => setHover(0)}
+      onPointerDown={(e) => {
+        if (disabled || activePointer.current !== null) return;
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        activePointer.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setHover(ratingFromX(e.clientX));
+      }}
+      onPointerMove={(e) => {
+        if (activePointer.current === e.pointerId) {
+          setHover(ratingFromX(e.clientX));
+        } else if (activePointer.current === null && e.pointerType === "mouse" && !disabled) {
+          // Sur ordinateur, l'aperçu suit la souris sans clic.
+          setHover(ratingFromX(e.clientX));
+        }
+      }}
+      onPointerUp={(e) => endDrag(e, true)}
+      onPointerCancel={(e) => endDrag(e, false)}
+      onPointerLeave={(e) => {
+        if (activePointer.current === null && e.pointerType === "mouse") setHover(0);
+      }}
     >
       <svg width="0" height="0" className="pointer-events-none absolute" aria-hidden="true" focusable="false">
         <defs>
@@ -56,22 +112,21 @@ export function StarPicker({
           <button
             key={n}
             type="button"
+            data-star={n}
             disabled={disabled}
-            onMouseEnter={(e) => setHover(halfFromEvent(e, n))}
-            onMouseMove={(e) => setHover(halfFromEvent(e, n))}
             onFocus={() => setHover(n)}
             onBlur={() => setHover(0)}
             onClick={(e) => {
-              const next = e.detail === 0 ? n : halfFromEvent(e, n);
-              setHover(0);
-              onSelect(next);
+              // Clavier uniquement : le clic souris et le toucher passent par le glisser.
+              if (e.detail === 0 && !disabled) onSelect(n);
             }}
             aria-label={`Donner ${n - 0.5} ou ${n} étoile${n > 1 ? "s" : ""} sur 5`}
             title={`${n - 0.5} ou ${n} étoiles`}
             aria-pressed={value >= n}
-            className={`group relative inline-flex shrink-0 touch-manipulation items-center justify-center rounded-full p-0.5 leading-none transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100 ${sizeClass}`}
+            className="group relative inline-flex shrink-0 touch-manipulation items-center justify-center rounded-full leading-none transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
+            style={{ padding: `${dims.pad}px` }}
           >
-            <span className="relative block h-[1.08em] w-[1.08em]">
+            <span className="relative block shrink-0" style={{ width: `${dims.star}px`, height: `${dims.star}px` }}>
               <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full" aria-hidden="true">
                 <path
                   d={STAR_PATH}
@@ -86,7 +141,7 @@ export function StarPicker({
                 className="star-fill pointer-events-none absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-100 ease-out"
                 style={{ width: `${fill * 100}%` }}
               >
-                <svg viewBox="0 0 24 24" className="block h-full" style={{ width: "1.08em", maxWidth: "none" }}>
+                <svg viewBox="0 0 24 24" className="block h-full w-full" style={{ maxWidth: "none" }}>
                   <path
                     d={STAR_PATH}
                     fill={`url(#${gradId})`}

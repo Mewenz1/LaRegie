@@ -177,7 +177,7 @@ function Card({
             }`}
           >
             <span className="label text-faint">Ma note</span>
-            <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass={compact ? "text-sm" : "text-base"} />
+            <StarPicker value={stars} disabled={busy} onSelect={onRate} size={compact ? "sm" : "md"} />
           </div>
         )}
       </div>
@@ -330,7 +330,7 @@ function DetailPanel({
                     <span aria-hidden="true">→</span>
                   </Link>
                 )}
-                <StarPicker value={stars} disabled={busy} onSelect={onRate} sizeClass="text-2xl" />
+                <StarPicker value={stars} disabled={busy} onSelect={onRate} size="xl" />
               </div>
               {!isDemo && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">
@@ -716,8 +716,8 @@ export function SuggestionExplorer({
         <div
           className={
             compact
-              ? "list-in grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4"
-              : "list-in grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3"
+              ? "list-in grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4"
+              : "list-in grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3"
           }
         >
           {visible.map((item) => (

@@ -147,14 +147,14 @@ export function ExcludedBoard({
                     {[item.year, kind === "film" ? "Film" : "Série"].filter(Boolean).join(" — ")}
                   </p>
                   <p className="mt-1 text-[11px] text-faint sm:hidden">Ouvrir la fiche pour noter</p>
-                  <div className="mt-2 hidden sm:flex sm:items-center sm:gap-2">
+                  <div className="mt-2 hidden sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                     <span className="label text-faint">Ma note</span>
                     <StarPicker
                       value={ratings[item.tmdbId] ?? 0}
                       disabled={busyId != null}
                       onSelect={(n) => void rate(item, n)}
                       label={`Noter ${item.title} sur 5 étoiles`}
-                      sizeClass="text-lg"
+                      size="md"
                     />
                   </div>
                 </div>

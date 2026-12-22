@@ -103,7 +103,7 @@ export function TitleRating({
         disabled={busy}
         onSelect={(n) => void rate(n)}
         label="Changer ma note sur 5 étoiles"
-        sizeClass="text-xl"
+        size="lg"
       />
       <span className="text-xs tabular-nums text-muted">{status}</span>
       <SeenToggle
