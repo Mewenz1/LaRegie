@@ -140,7 +140,11 @@ export function StarPicker({
                 className="star-fill pointer-events-none absolute inset-y-0 left-0 overflow-hidden transition-[width] duration-100 ease-out"
                 style={{ width: `${fill * 100}%` }}
               >
-                <svg viewBox="0 0 24 24" className="block h-full w-full" style={{ maxWidth: "none" }}>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="block h-full"
+                  style={{ width: "var(--star-size)", maxWidth: "none" }}
+                >
                   <path
                     d={STAR_PATH}
                     fill={`url(#${gradId})`}
