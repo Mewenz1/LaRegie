@@ -317,9 +317,6 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               <h2 id="similaires" className="label text-faint">
                 Films similaires
               </h2>
-              <p className="mt-1 text-[11px] text-faint">
-                Proposés par TMDB, sans les films que tu as déjà vus ou exclus.
-              </p>
               <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
                 {similar.map((film) => (
                   <li key={film.tmdbId}>
