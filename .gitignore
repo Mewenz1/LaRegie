@@ -1,5 +1,7 @@
 node_modules
 .next
+.next-e2e
+tests/e2e/resultats-pc.json
 .env
 .env.local
 .env.relay
