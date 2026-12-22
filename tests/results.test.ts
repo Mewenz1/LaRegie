@@ -185,9 +185,11 @@ describe("libellés et explication des poids", () => {
   });
 
   test("séries : note TMDB seule ou avec Series Graph", () => {
-    expect(weightsDescription("tv", false, false)).toBe("goût 35 % · genres 25 % · pays 10 % · note TMDB 30 %");
+    expect(weightsDescription("tv", false, false)).toBe(
+      "goût 30 % · genres 22 % · pays 9 % · note TMDB 27 % · popularité TMDB 12 %",
+    );
     expect(weightsDescription("tv", false, true)).toBe(
-      "goût 35 % · genres 25 % · pays 10 % · note TMDB + Series Graph 30 %",
+      "goût 30 % · genres 22 % · pays 9 % · note TMDB + Series Graph 27 % · popularité TMDB 12 %",
     );
   });
 

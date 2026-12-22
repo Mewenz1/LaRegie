@@ -470,7 +470,7 @@ export function weightsDescription(kind: MediaKind, withDirector: boolean, withS
         ? "note TMDB + Series Graph"
         : "note TMDB";
   return kind === "tv"
-    ? `goût 35 % · genres 25 % · pays 10 % · ${qualityLabel} 30 %`
+    ? `goût 30 % · genres 22 % · pays 9 % · ${qualityLabel} 27 % · popularité TMDB 12 %`
     : withDirector
       ? `goût 25 % · genres 20 % · pays 20 % · réalisateur 15 % · ${qualityLabel} 20 %`
       : `goût 30 % · genres 25 % · pays 25 % · ${qualityLabel} 20 %`;

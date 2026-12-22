@@ -224,8 +224,12 @@ describe("filtres et tri des listes", () => {
     expect(weightsDescription("film", true, false)).toBe(
       "goût 25 % · genres 20 % · pays 20 % · réalisateur 15 % · qualité TMDB + Letterboxd 20 %",
     );
-    expect(weightsDescription("tv", false, true)).toBe("goût 35 % · genres 25 % · pays 10 % · note TMDB + Series Graph 30 %");
-    expect(weightsDescription("tv", false, false)).toBe("goût 35 % · genres 25 % · pays 10 % · note TMDB 30 %");
+    expect(weightsDescription("tv", false, true)).toBe(
+      "goût 30 % · genres 22 % · pays 9 % · note TMDB + Series Graph 27 % · popularité TMDB 12 %",
+    );
+    expect(weightsDescription("tv", false, false)).toBe(
+      "goût 30 % · genres 22 % · pays 9 % · note TMDB 27 % · popularité TMDB 12 %",
+    );
   });
 });
 
