@@ -330,7 +330,13 @@ function DetailPanel({
                     <span aria-hidden="true">→</span>
                   </Link>
                 )}
-                <StarPicker value={stars} disabled={busy} onSelect={onRate} size="xl" />
+                <StarPicker
+                  value={stars}
+                  disabled={busy}
+                  onSelect={onRate}
+                  size="xl"
+                  className="max-sm:w-full max-sm:justify-center"
+                />
               </div>
               {!isDemo && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">

@@ -7,19 +7,13 @@ const STAR_PATH =
 
 type StarSize = "sm" | "md" | "lg" | "xl";
 
-/** Taille des étoiles en pixels, indépendante de la taille du texte autour. */
-const SIZES: Record<StarSize, { star: number; pad: number; gap: number }> = {
-  sm: { star: 18, pad: 2, gap: 2 },
-  md: { star: 22, pad: 2, gap: 2 },
-  lg: { star: 28, pad: 3, gap: 4 },
-  xl: { star: 34, pad: 4, gap: 4 },
-};
-
 /**
  * Cinq étoiles cliquables par demi-étoile (0,5 à 5), sur ordinateur et sur mobile.
  * Clic ou appui sur la moitié gauche d'une étoile = demi-étoile, moitié droite = étoile entière.
  * Sur mobile, on peut poser le doigt puis glisser : les étoiles suivent le doigt et la note
  * est enregistrée au relâchement. Au survol, la note qui sera donnée se remplit en doré.
+ * Les tailles (en pixels, indépendantes du texte) sont dans globals.css : les mêmes sur
+ * ordinateur, plus grandes sur mobile pour viser facilement une demi-étoile.
  */
 export function StarPicker({
   value,
@@ -27,6 +21,7 @@ export function StarPicker({
   onSelect,
   label = "Ma note sur 5 étoiles",
   size = "md",
+  className = "",
 }: {
   /** Note actuelle, en étoiles (0 à 5, par pas de 0,5). */
   value: number;
@@ -35,30 +30,30 @@ export function StarPicker({
   label?: string;
   /** Taille fixe des étoiles : petite, moyenne, grande ou très grande. */
   size?: StarSize;
+  className?: string;
 }) {
   const [hover, setHover] = useState(0);
   const rowRef = useRef<HTMLDivElement>(null);
   const activePointer = useRef<number | null>(null);
   const shown = hover > 0 ? hover : value;
   const gradId = `star-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const dims = SIZES[size];
 
   /** Note (0,5 à 5) correspondant à la position horizontale du doigt ou de la souris. */
   function ratingFromX(clientX: number): number {
     const row = rowRef.current;
     if (!row) return 0;
-    const buttons = row.querySelectorAll<HTMLButtonElement>("[data-star]");
-    if (!buttons.length) return 0;
-    const first = buttons[0].getBoundingClientRect();
+    const boxes = row.querySelectorAll<HTMLElement>("[data-star-box]");
+    if (!boxes.length) return 0;
+    const first = boxes[0].getBoundingClientRect();
     if (clientX <= first.left) return 0.5;
-    for (let i = 0; i < buttons.length; i++) {
-      const rect = buttons[i].getBoundingClientRect();
-      if (clientX <= rect.right || i === buttons.length - 1) {
+    for (let i = 0; i < boxes.length; i++) {
+      const rect = boxes[i].getBoundingClientRect();
+      if (clientX <= rect.right || i === boxes.length - 1) {
         const half = (clientX - rect.left) / rect.width < 0.5;
         return i + (half ? 0.5 : 1);
       }
     }
-    return buttons.length;
+    return boxes.length;
   }
 
   function endDrag(e: React.PointerEvent<HTMLDivElement>, save: boolean) {
@@ -72,13 +67,15 @@ export function StarPicker({
   return (
     <div
       ref={rowRef}
-      className="star-picker inline-flex max-w-full flex-nowrap touch-pan-y select-none items-center"
-      style={{ gap: `${dims.gap}px` }}
+      data-size={size}
+      className={`star-picker inline-flex max-w-full flex-nowrap touch-pan-y select-none items-center ${className}`}
       role="group"
       aria-label={label}
       onPointerDown={(e) => {
         if (disabled || activePointer.current !== null) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
+        // Évite que le navigateur donne le focus au bouton pendant un appui au doigt.
+        e.preventDefault();
         activePointer.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
         setHover(ratingFromX(e.clientX));
@@ -114,7 +111,10 @@ export function StarPicker({
             type="button"
             data-star={n}
             disabled={disabled}
-            onFocus={() => setHover(n)}
+            onFocus={(e) => {
+              // Aperçu au clavier seulement : au doigt, le focus ne doit pas changer la note visée.
+              if (e.currentTarget.matches(":focus-visible")) setHover(n);
+            }}
             onBlur={() => setHover(0)}
             onClick={(e) => {
               // Clavier uniquement : le clic souris et le toucher passent par le glisser.
@@ -123,10 +123,9 @@ export function StarPicker({
             aria-label={`Donner ${n - 0.5} ou ${n} étoile${n > 1 ? "s" : ""} sur 5`}
             title={`${n - 0.5} ou ${n} étoiles`}
             aria-pressed={value >= n}
-            className="group relative inline-flex shrink-0 touch-manipulation items-center justify-center rounded-full leading-none transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
-            style={{ padding: `${dims.pad}px` }}
+            className="group star-btn relative inline-flex shrink-0 touch-manipulation items-center justify-center rounded-full leading-none transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:scale-110 active:scale-95 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:scale-100"
           >
-            <span className="relative block shrink-0" style={{ width: `${dims.star}px`, height: `${dims.star}px` }}>
+            <span data-star-box className="star-box relative block shrink-0">
               <svg viewBox="0 0 24 24" className="absolute inset-0 h-full w-full" aria-hidden="true">
                 <path
                   d={STAR_PATH}

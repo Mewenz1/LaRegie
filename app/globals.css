@@ -476,6 +476,69 @@
     filter: drop-shadow(0 0 6px rgba(255, 194, 71, 0.45));
   }
 
+  /* Étoiles de notation : tailles fixes en pixels, identiques quel que soit le texte autour.
+     La version ordinateur ne change pas. Sur mobile, les étoiles sont plus grandes
+     pour viser facilement une demi-étoile au doigt. */
+  .star-picker {
+    --star-size: 22px;
+    --star-pad: 2px;
+    --star-gap: 2px;
+    gap: var(--star-gap);
+  }
+
+  .star-picker[data-size="sm"] {
+    --star-size: 18px;
+    --star-pad: 2px;
+    --star-gap: 2px;
+  }
+
+  .star-picker[data-size="lg"] {
+    --star-size: 28px;
+    --star-pad: 3px;
+    --star-gap: 4px;
+  }
+
+  .star-picker[data-size="xl"] {
+    --star-size: 34px;
+    --star-pad: 4px;
+    --star-gap: 4px;
+  }
+
+  @media (max-width: 639px) {
+    .star-picker[data-size="sm"] {
+      --star-size: 26px;
+      --star-pad: 3px;
+      --star-gap: 3px;
+    }
+
+    .star-picker[data-size="md"] {
+      --star-size: 30px;
+      --star-pad: 4px;
+      --star-gap: 3px;
+    }
+
+    .star-picker[data-size="lg"] {
+      --star-size: 38px;
+      --star-pad: 4px;
+      --star-gap: 3px;
+    }
+
+    .star-picker[data-size="xl"] {
+      --star-size: 42px;
+      --star-pad: 4px;
+      --star-gap: 3px;
+    }
+  }
+
+  .star-picker .star-box {
+    width: var(--star-size);
+    height: var(--star-size);
+  }
+
+  .star-picker .star-btn {
+    padding: var(--star-pad);
+  }
+
   /* Œil « vu sans note » : ouverture élastique, clignement de temps en temps. */
   .seen-toggle .seen-eye {
     display: inline-flex;
