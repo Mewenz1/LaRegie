@@ -69,15 +69,12 @@ export function SpaceSwitchPill({
   filmHref,
   tvHref,
   ariaLabel,
-  sameColor = false,
   onSelect,
 }: {
   active: SpaceKey;
   filmHref: string;
   tvHref: string;
   ariaLabel: string;
-  /** Même couleur pour les deux côtés (au lieu d'une couleur par espace). */
-  sameColor?: boolean;
   onSelect?: (key: SpaceKey, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const isTv = active === "tv";
@@ -94,16 +91,10 @@ export function SpaceSwitchPill({
           style={{
             opacity: 1,
             transform: isTv ? "translateX(calc(100% + 0.25rem))" : "translateX(0)",
-            backgroundImage: sameColor
-              ? "linear-gradient(90deg, #4c7dff 0%, #ff3d9a 100%)"
-              : isTv
-                ? "linear-gradient(90deg, #ff4fae 0%, #a56bff 100%)"
-                : "linear-gradient(90deg, #3462f0 0%, #4fc9c4 100%)",
-            boxShadow: sameColor
-              ? "0 0 24px rgba(76, 125, 255, 0.4)"
-              : isTv
-                ? "0 0 24px rgba(255, 79, 174, 0.45)"
-                : "0 0 24px rgba(79, 201, 196, 0.42)",
+            backgroundImage: isTv
+              ? "linear-gradient(90deg, #ff4fae 0%, #a56bff 100%)"
+              : "linear-gradient(90deg, #3462f0 0%, #4fc9c4 100%)",
+            boxShadow: isTv ? "0 0 24px rgba(255, 79, 174, 0.45)" : "0 0 24px rgba(79, 201, 196, 0.42)",
           }}
         />
         {(

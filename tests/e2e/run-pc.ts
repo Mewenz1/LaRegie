@@ -1160,9 +1160,11 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       const filmList = await cdp.text("main");
       assert(filmList.includes("1 film à voir plus tard.") && filmList.includes("Parasite"), `Onglet Films : ${filmList.replace(/\n+/g, " | ").slice(0, 200)}`);
       assert(!filmList.includes("Série watchlist test"), "Une série apparaît dans l'onglet Films.");
-      // Le choix Films/Séries est la pastille fixée en bas de l'écran.
+      // Le choix Films/Séries est la pastille fixée en bas de l'écran, et la watchlist films a les couleurs de l'espace films.
+      assert(await cdp.waitFor(`document.documentElement.dataset.space === "film"`, 4000), "Thème films absent sur la watchlist films.");
       const filmTheme = await cdp.eval<any>(`(() => { const r = document.querySelector('nav[aria-label="Choisir le type de la watchlist"]')?.getBoundingClientRect(); return { bottom: r ? Math.round(window.innerHeight - r.bottom) : -1, bg: getComputedStyle(document.body).backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() }; })()`);
       assert(filmTheme.bottom >= 0 && filmTheme.bottom <= 40, `Choix Films/Séries pas en bas : ${filmTheme.bottom}px du bas.`);
+      assert(filmTheme.accent === "#4fc9c4", `Couleur accent films : ${filmTheme.accent}`);
       // Attend l'hydratation de l'onglet avant de ralentir le réseau (sinon le clic fait un rechargement complet).
       assert(await cdp.waitFor(`(() => { const a = [...document.querySelectorAll('nav[aria-label="Choisir le type de la watchlist"] a')].find((e) => (e.textContent ?? "").trim() === "Séries"); return !!a && Object.keys(a).some((k) => k.startsWith("__reactProps$")); })()`, 60000), "Onglet Séries non hydraté.");
       await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 5000, downloadThroughput: -1, uploadThroughput: -1 });
@@ -1186,9 +1188,10 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       const tvList = await cdp.text("main");
       assert(tvList.includes("Série watchlist test"), "Série absente de l'onglet Séries.");
       assert(!tvList.includes("Parasite"), "Un film apparaît dans l'onglet Séries.");
-      // Mêmes couleurs et même choix en bas pour le côté séries que pour le côté films.
+      // La watchlist séries a les couleurs de l'espace séries, avec le choix toujours en bas.
+      assert(await cdp.waitFor(`document.documentElement.dataset.space === "tv"`, 4000), "Thème séries absent sur la watchlist séries.");
       const tvTheme = await cdp.eval<any>(`(() => { const r = document.querySelector('nav[aria-label="Choisir le type de la watchlist"]')?.getBoundingClientRect(); return { bottom: r ? Math.round(window.innerHeight - r.bottom) : -1, bg: getComputedStyle(document.body).backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim() }; })()`);
-      assert(tvTheme.bg === filmTheme.bg && tvTheme.accent === filmTheme.accent, `Couleurs différentes films/séries : ${filmTheme.bg}/${filmTheme.accent} vs ${tvTheme.bg}/${tvTheme.accent}`);
+      assert(tvTheme.accent === "#ff4fae" && tvTheme.bg !== filmTheme.bg, `Couleurs séries attendues : ${tvTheme.bg}/${tvTheme.accent} (films : ${filmTheme.bg}/${filmTheme.accent}).`);
       assert(tvTheme.bottom >= 0 && tvTheme.bottom <= 40, `Choix Films/Séries pas en bas côté séries : ${tvTheme.bottom}px du bas.`);
       // En espace séries, l'entrée Watchlist du menu du profil mène à la page des séries.
       await cdp.eval(`document.querySelector('header button[aria-haspopup="menu"]').click()`);

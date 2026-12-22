@@ -15,7 +15,7 @@ export type WatchlistRow = {
   poster: string | null;
 };
 
-/** Page watchlist : Films et Séries séparés, choix en bas, mêmes couleurs et chargement au clic. */
+/** Page watchlist : Films et Séries séparés, choix en bas, couleurs de l'espace et chargement au clic. */
 export function WatchlistView({ kind, items }: { kind: MediaKind; items: WatchlistRow[] }) {
   const [pendingKind, setPendingKind] = useState<MediaKind | null>(null);
 
@@ -29,7 +29,7 @@ export function WatchlistView({ kind, items }: { kind: MediaKind; items: Watchli
     return (
       <PageLoading
         label={pendingFilm ? "Chargement des films de ta watchlist…" : "Chargement des séries de ta watchlist…"}
-        tone="film"
+        tone={pendingFilm ? "film" : "tv"}
       />
     );
   }
@@ -65,7 +65,6 @@ export function WatchlistView({ kind, items }: { kind: MediaKind; items: Watchli
         filmHref="/watchlist"
         tvHref="/watchlist/series"
         ariaLabel="Choisir le type de la watchlist"
-        sameColor
         onSelect={(key, e) => {
           if (key === kind) e.preventDefault();
           else setPendingKind(key);
