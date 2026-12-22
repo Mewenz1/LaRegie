@@ -603,12 +603,14 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(ok, `Redirection absente (${await cdp.eval<string>("location.pathname")}).`);
     });
 
-    await testCase("PC-11", "Menu du profil : ouverture, quatre actions, fermeture par Échap", async () => {
+    await testCase("PC-11", "Menu du profil : ouverture, cinq actions dont Watchlist, fermeture par Échap", async () => {
       assert(await cdp.waitFor(`!!document.querySelector('header button[aria-haspopup="menu"]')`, 6000), "Bouton « Mon profil » absent dans l'en-tête.");
       await cdp.eval(`document.querySelector('header button[aria-haspopup="menu"]').click()`);
       assert(await cdp.waitFor(`!!document.querySelector('[role="menu"]')`, 3000), "Menu non ouvert.");
       const items = await cdp.eval<string[]>(`[...document.querySelectorAll('[role="menuitem"]')].map((e) => (e.textContent ?? "").trim())`);
-      assert(JSON.stringify(items) === JSON.stringify(["Mon profil", "Recommandations", "Modifier mon profil", "Se déconnecter"]), `Actions du menu : ${items.join(", ")}`);
+      assert(JSON.stringify(items) === JSON.stringify(["Mon profil", "Watchlist", "Recommandations", "Modifier mon profil", "Se déconnecter"]), `Actions du menu : ${items.join(", ")}`);
+      const watchlistHref = await cdp.eval<string | null>(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => (e.textContent ?? "").trim() === "Watchlist")?.getAttribute("href") ?? null`);
+      assert(watchlistHref === "/watchlist", `Lien Watchlist : ${watchlistHref}`);
       await cdp.key("Escape");
       assert(await cdp.waitFor(`!document.querySelector('[role="menu"]')`, 3000), "Échap ne ferme pas le menu.");
     });
@@ -698,7 +700,17 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(info.details.every((d: any) => !d.open), "Un filtre devrait être replié par défaut.");
       assert(info.exclLink, "Lien « Titres exclus » absent.");
       assert(!info.overflow, "Débordement horizontal.");
-      return `${info.cards} suggestions, filtres ${info.details.map((d: any) => d.label).join(" / ")}`;
+      const wlBtn = `[...document.querySelectorAll("button")].find((b) => (b.textContent ?? "").includes("Watchlist incluse"))`;
+      assert(await cdp.eval<boolean>(`!!${wlBtn}`), "Bouton « Watchlist incluse » absent de la zone Trier par.");
+      assert(await cdp.eval<boolean>(`!!${wlBtn}?.closest("div")?.querySelector('nav[aria-label="Trier les recommandations"]')`), "Bouton « Watchlist incluse » hors de la zone Trier par.");
+      assert(await cdp.eval<boolean>(`${wlBtn}?.getAttribute("aria-pressed") === "false"`), "Bouton « Watchlist incluse » déjà actif.");
+      assert(await cdp.eval<boolean>(`!document.querySelector('details[aria-label="Plateformes et filtres"]')?.innerText.includes("Inclure ma watchlist")`), "Case watchlist encore dans Plateformes.");
+      assert(await cdp.eval<boolean>(`(() => { const b = ${wlBtn}; if (!b) return false; b.click(); return true; })()`), "Clic « Watchlist incluse » impossible.");
+      await waitDb(() => prisma.prefs.findUnique({ where: { id: "u_acc_e2e" }, select: { includeWatchlist: true } }), (p: any) => p?.includeWatchlist === true, "watchlist incluse enregistrée");
+      assert(await cdp.waitFor(`${wlBtn}?.getAttribute("aria-pressed") === "true"`, 4000), "Bouton « Watchlist incluse » non activé.");
+      assert(await cdp.eval<boolean>(`(() => { const b = ${wlBtn}; if (!b) return false; b.click(); return true; })()`), "Second clic « Watchlist incluse » impossible.");
+      await waitDb(() => prisma.prefs.findUnique({ where: { id: "u_acc_e2e" }, select: { includeWatchlist: true } }), (p: any) => p?.includeWatchlist === false, "watchlist masquée à nouveau");
+      return `${info.cards} suggestions, filtres ${info.details.map((d: any) => d.label).join(" / ")}, bouton Watchlist incluse dans Trier par`;
     });
 
     await testCase("PC-17", "Recommandations films : tris Note TMDB, Année, Popularité, Recommandation", async () => {
@@ -746,7 +758,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       };
       await openDetails();
       const boxes = await cdp.eval<number>(`${detailsExpr}.querySelectorAll('input[type="checkbox"]').length`);
-      assert(boxes >= 11, `Cases plateformes trop nombreuses ? ${boxes} cases dont la watchlist.`);
+      assert(boxes >= 10, `Cases plateformes trop nombreuses ? ${boxes} cases.`);
       const netflixExpr = `[...${detailsExpr}.querySelectorAll("label")].find((l) => (l.textContent ?? "").includes("Netflix"))?.querySelector('input[type="checkbox"]')`;
       assert(await cdp.eval<boolean>(`(() => { const b = ${netflixExpr}; if (!b) return false; b.click(); return true; })()`), "Case Netflix absente.");
       await waitDb(() => prisma.prefs.findUnique({ where: { id: "u_acc_e2e" }, select: { platforms: true } }), (p: any) => JSON.parse(p?.platforms ?? "[]").includes("netflix"), "Netflix coché");
@@ -792,6 +804,14 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       }
       assert(info.picker === 5, `5 étoiles XL attendues, vu ${info.picker}`);
       assert(info.overflowBody === "hidden", "Défilement de la page non bloqué.");
+      const wlTmdbId = dbFilmSuggestions.find((s) => s.title === firstTitle)?.tmdbId;
+      assert(info.text.includes("Ajouter à ma watchlist"), "Bouton « Ajouter à ma watchlist » absent du panneau.");
+      assert(await cdp.clickText('[role="dialog"] button', "Ajouter à ma watchlist"), "Clic watchlist impossible dans le panneau.");
+      await waitDb(() => prisma.watchlistItem.count({ where: { ownerId: "u_acc_e2e", tmdbId: wlTmdbId } }), (n: number) => n === 1, "titre ajouté à la watchlist depuis le panneau");
+      assert(await cdp.waitFor(`document.querySelector('[role="dialog"]')?.innerText.includes("Retirer de ma watchlist") ?? false`, 4000), "Bouton watchlist non mis à jour dans le panneau.");
+      assert(await cdp.clickText('[role="dialog"] button', "Retirer de ma watchlist"), "Clic retrait watchlist impossible dans le panneau.");
+      await waitDb(() => prisma.watchlistItem.count({ where: { ownerId: "u_acc_e2e", tmdbId: wlTmdbId } }), (n: number) => n === 0, "titre retiré de la watchlist depuis le panneau");
+      assert(await cdp.waitFor(`document.querySelector('[role="dialog"]')?.innerText.includes("Ajouter à ma watchlist") ?? false`, 4000), "Bouton watchlist non revenu à « Ajouter ».");
       await cdp.key("Escape");
       assert(await cdp.waitFor(`!document.querySelector('[role="dialog"]')`, 3000), "Échap ne ferme pas le panneau.");
       assert(await cdp.waitFor(`document.body.style.overflow !== "hidden"`, 2000), "Défilement non rétabli.");
@@ -992,7 +1012,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
 
     await testCase("PC-29", "Changement d'onglet : écran de chargement « Chargement des films vus… »", async () => {
       // Réseau ralenti avant l'ouverture de /notes : le lien Vus ne peut pas être préchargé à temps.
-      await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 1500, downloadThroughput: -1, uploadThroughput: -1 });
+      await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 5000, downloadThroughput: -1, uploadThroughput: -1 });
       let seen: string | null = null;
       let skeleton = false;
       try {
@@ -1084,7 +1104,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
         };
       })()`);
       assert(info.h1 === "Parasite", `Titre : ${info.h1} (page ${await cdp.eval<string>("location.pathname")} : ${(await cdp.text("main")).replace(/\n+/g, " | ").slice(0, 160)}).`);
-      assert(info.headerText.includes("Film vu · Testeur PC"), "Libellé « Film vu · Testeur PC » absent.");
+      assert(info.headerText.includes("Ma note"), "Libellé « Ma note » absent de l'en-tête.");
       assert(info.headerText.includes("2019") && info.headerText.includes("Corée du Sud") && info.headerText.includes("Thriller"), "Ligne d'informations incomplète.");
       assert(info.headerText.includes("Bong Joon-ho"), "Réalisateur absent.");
       assert(info.status.includes("10/10"), `Note affichée : ${info.status}`);
@@ -1104,7 +1124,19 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(!info.seriesGraph, "Lien Series Graph présent sur un film.");
       assert(info.back, "Bouton Retour absent.");
       assert(!info.overflow, "Débordement horizontal.");
-      return `verdict analysé, ${info.facts.length} repères`;
+      assert(await cdp.clickText("header button", "Ajouter à ma watchlist"), "Bouton watchlist absent de la fiche.");
+      await waitDb(() => prisma.watchlistItem.count({ where: { ownerId: "u_acc_e2e", tmdbId: 900001 } }), (n: number) => n === 1, "titre ajouté à la watchlist depuis la fiche");
+      assert(await cdp.waitFor(`[...document.querySelectorAll("header button")].some((b) => (b.textContent ?? "").trim() === "Retirer de ma watchlist")`, 4000), "Bouton watchlist non mis à jour sur la fiche.");
+      await cdp.goto("/watchlist", `document.querySelector("main h1")`, 30000);
+      const wlText = await cdp.text("main");
+      assert(wlText.includes("Ma watchlist."), "Titre watchlist absent.");
+      assert(wlText.includes("1 film à voir plus tard."), `Compteur watchlist : ${wlText.replace(/\n+/g, " | ").slice(0, 200)}`);
+      assert(wlText.includes("Parasite"), "Film absent de la watchlist.");
+      assert(await cdp.clickText("button", "Retirer de ma watchlist"), "Bouton retrait watchlist absent.");
+      await waitDb(() => prisma.watchlistItem.count({ where: { ownerId: "u_acc_e2e", tmdbId: 900001 } }), (n: number) => n === 0, "titre retiré depuis la watchlist");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Aucun film dans ta watchlist pour l'instant.")`, 4000), "État vide watchlist absent.");
+      await cdp.goto("/films/900001", `document.querySelector("main h1")`, 30000);
+      return `verdict analysé, ${info.facts.length} repères, watchlist ajoutée puis retirée`;
     });
 
     await testCase("PC-33", "Fiche film : note 4★ → 3,5★ → 5★ puis retrait des vus", async () => {

@@ -10,6 +10,7 @@ import { Poster } from "./poster";
 import { SeenToggle } from "./seen-toggle";
 import { ScoreRing } from "./score-ring";
 import { StarPicker } from "./star-picker";
+import { WatchlistButton } from "./watchlist-button";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { Provider, SuggestionView } from "@/lib/types";
 
@@ -196,6 +197,7 @@ function DetailPanel({
   onRate,
   seen,
   onToggleSeen,
+  onWatchlistChange,
 }: {
   item: SuggestionView;
   onClose: () => void;
@@ -205,6 +207,8 @@ function DetailPanel({
   onRate: (stars: number) => void;
   seen: boolean;
   onToggleSeen: () => void;
+  /** Garde la carte à l'écran quand le titre est ajouté à la watchlist. */
+  onWatchlistChange?: (inWatchlist: boolean) => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [lengthLabel, setLengthLabel] = useState<string | null>(null);
@@ -375,6 +379,18 @@ function DetailPanel({
                   />
                 </div>
               )}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">
+                <span className="text-xs text-muted">À voir plus tard</span>
+                <WatchlistButton
+                  kind={item.mediaKind}
+                  tmdbId={item.tmdbId}
+                  title={item.title}
+                  year={item.year}
+                  poster={item.poster}
+                  initial={Boolean(item.inWatchlist)}
+                  onChange={onWatchlistChange}
+                />
+              </div>
             </div>
             </>
           )}
@@ -814,6 +830,9 @@ export function SuggestionExplorer({
           onRate={(stars) => void rate(selected, stars)}
           seen={seenOf(selected)}
           onToggleSeen={() => void toggleSeen(selected)}
+          onWatchlistChange={(inWatchlist) => {
+            if (inWatchlist) keepItem(selected);
+          }}
         />
       )}
     </>

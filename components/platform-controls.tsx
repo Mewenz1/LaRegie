@@ -12,21 +12,12 @@ const MODES: { value: PlatformMode; label: string; hint: string }[] = [
   { value: "hide", label: "Masquer", hint: "Masquer mes plateformes" },
 ];
 
-export function PlatformControls({
-  options,
-  prefs,
-  watchlistCount,
-}: {
-  options: Option[];
-  prefs: PrefsView;
-  watchlistCount: number;
-}) {
+export function PlatformControls({ options, prefs }: { options: Option[]; prefs: PrefsView }) {
   const router = useRouter();
   const [platforms, setPlatforms] = useState<string[]>(prefs.platforms);
   const platformsRef = useRef(platforms);
   platformsRef.current = platforms;
   const [mode, setMode] = useState<PlatformMode>(prefs.mode);
-  const [includeWatchlist, setIncludeWatchlist] = useState(prefs.includeWatchlist);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -95,19 +86,6 @@ export function PlatformControls({
             ))}
           </div>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
-          <input
-            type="checkbox"
-            checked={includeWatchlist}
-            onChange={(e) => {
-              setIncludeWatchlist(e.target.checked);
-              void save({ includeWatchlist: e.target.checked });
-            }}
-            className="h-3.5 w-3.5 rounded border-line bg-night"
-          />
-          Inclure ma watchlist
-          {watchlistCount > 0 && <span className="text-faint">({watchlistCount})</span>}
-        </label>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2">

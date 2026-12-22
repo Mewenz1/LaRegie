@@ -54,15 +54,15 @@ Note sur PC-17 et PC-18 : sur le serveur local, la transition React (navigation 
 | PC-08 | Création de compte | E-mail déjà pris, puis mauvais mot de passe | Messages d'erreur attendus | Réussi |
 | PC-09 | Connexion | Se connecter avec le compte de test | Redirection vers `/profil`, en-tête « Mon profil » | Réussi |
 | PC-10 | Page `/compte` connecté | Ouvrir `/compte` connecté | Redirection serveur vers `/profil` | Réussi |
-| PC-11 | Menu du profil | Ouvrir le menu, lire les 4 actions, fermer par Échap | 4 actions, fermeture OK | Réussi |
+| PC-11 | Menu du profil | Ouvrir le menu, lire les 5 actions, fermer par Échap | Mon profil, Watchlist (/watchlist), Recommandations, Modifier mon profil, Se déconnecter ; fermeture OK | Réussi |
 | PC-12 | Mon profil | Pseudo, liste de recommandations vide | 10 emplacements vides | Réussi |
 | PC-13 | Modifier le pseudo | Changer le pseudo, enregistrer, recharger, remettre | Message « Profil mis à jour », valeur conservée puis restaurée | Réussi |
 | PC-14 | Favori du profil | Ajouter un favori, recharger, retirer | Favori conservé puis retiré (base vérifiée) | Réussi |
 | PC-15 | Profil espace séries | `/profil/modifier?type=tv` | Sections séries, favoris et fond présents, onglet actif | Réussi |
-| PC-16 | Recommandations films | `/films` : profil, compteur, filtres, cartes, débordement | 32 suggestions, 4 filtres repliés, pas de débordement | Réussi |
+| PC-16 | Recommandations films | `/films` : profil, compteur, filtres, cartes, bouton « Watchlist incluse » dans Trier par | 32 suggestions, 4 filtres repliés, bouton présent dans Trier par (absent de Plateformes), bascule enregistrée, pas de débordement | Réussi |
 | PC-17 | Tris des recommandations | Cliquer Note TMDB, Année, Popularité, Recommandation | URL `?tri=…`, 1er titre et onglet actif conformes | Réussi |
 | PC-18 | Filtres plateformes | Cocher Netflix, Mes plateformes, Masquer, Toutes, décocher | 8 titres Netflix sur 32, puis 24, puis 32 ; base et affichage conformes | Réussi |
-| PC-19 | Panneau détail | Ouvrir le panneau d'une suggestion, lire le contenu, fermer par Échap | Fiche complète, 5 étoiles XL, défilement bloqué, Échap ferme | Réussi |
+| PC-19 | Panneau détail | Ouvrir le panneau d'une suggestion, lire le contenu, ajouter puis retirer de la watchlist, fermer par Échap | Fiche complète, 5 étoiles XL, bouton watchlist fonctionnel, défilement bloqué, Échap ferme | Réussi |
 | PC-20 | Exclure un titre | Exclure, annuler, confirmer, retrouver dans Exclus, enlever | Confirmation, titre dans Exclus, puis retiré | Réussi |
 | PC-21 | Filtre genre | Déplier Genre, cliquer Drame | Page `/films/genre/drame`, 30 titres | Réussi |
 | PC-22 | Filtres pays et continent | Vérifier le menu Pays (sans continent), ouvrir `/films/continent/asie` | Menu Pays sans lien continent, bloc Continent présent, titre ASIE | Réussi |
@@ -75,7 +75,7 @@ Note sur PC-17 et PC-18 : sur le serveur local, la transition React (navigation 
 | PC-29 | Écran de chargement | Réseau ralenti, changer d'onglet vers Vus | « Chargement des films vus… » et squelette visibles | Réussi |
 | PC-30 | Par genre films | Choisir deux genres, tous, enregistrer un genre évité, réduire/modifier | 19 genres, message de confirmation, base `drame = 2` | Réussi |
 | PC-31 | Exclus films | `/exclues?type=film` sans exclusion | État vide affiché | Réussi |
-| PC-32 | Fiche film | `/films/900001` : en-tête, note, analyse, repères, liens | Verdict, 7 repères, liens TMDB et Letterboxd | Réussi |
+| PC-32 | Fiche film | `/films/900001` : en-tête, note, analyse, repères, liens ; ajout à la watchlist puis page `/watchlist` et retrait | Verdict, 7 repères, liens TMDB et Letterboxd ; film dans la watchlist puis retiré | Réussi |
 | PC-33 | Noter une fiche | 4★ → 3,5★ → 5★ puis retirer des vus | 8/10 → 7/10 → 10/10 puis non vu | Réussi |
 | PC-34 | Espace séries | `/series` : suggestions, thème rose, sélecteur d'espace | 22 suggestions, thème rose, retour vers Films | Réussi |
 | PC-35 | Vus séries | `/vus?type=tv` | Compteur et 16 cartes | Réussi |

@@ -7,6 +7,8 @@ import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
 import { PosterPicker } from "@/components/poster-picker";
 import { TitleRating } from "@/components/title-rating";
+import { WatchlistButton } from "@/components/watchlist-button";
+import { isInWatchlist } from "@/lib/watchlist";
 import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { getViewer } from "@/lib/owner";
@@ -93,6 +95,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
 
   const isFilm = kind === "film";
   const viewer = await getViewer();
+  const inWatchlist = await isInWatchlist(viewer?.ownerId ?? null, kind, tmdbId);
 
   // Fiche et images TMDB : facultatives, la page se rabat sur l'import local.
   let detail: TmdbTitle | null = null;
@@ -231,6 +234,14 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
             )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <TitleRating kind={kind} tmdbId={tmdbId} initialRating={view.rating} seen={Boolean(entry)} />
+              <WatchlistButton
+                kind={kind}
+                tmdbId={tmdbId}
+                title={view.title}
+                year={view.year}
+                poster={view.poster}
+                initial={inWatchlist}
+              />
               {detail && detail.voteCount > 0 && (
                 <span className="chip px-3 py-1 text-xs">
                   TMDB {formatNote10(detail.voteAverage)} · {detail.voteCount.toLocaleString("fr-FR")} votes

@@ -81,6 +81,7 @@ export function SiteHeader() {
   }
 
   const profileHref = currentSpaceType() === "tv" ? "/profil?type=tv" : "/profil";
+  const watchlistHref = currentSpaceType() === "tv" ? "/watchlist?type=tv" : "/watchlist";
 
   function goEdit() {
     const suffix = currentSpaceType() === "tv" ? "?type=tv" : "";
@@ -149,6 +150,13 @@ export function SiteHeader() {
                   className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
                 >
                   Mon profil
+                </Link>
+                <Link
+                  href={watchlistHref}
+                  role="menuitem"
+                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                >
+                  Watchlist
                 </Link>
                 <button
                   type="button"

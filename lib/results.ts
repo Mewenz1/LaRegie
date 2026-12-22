@@ -1,6 +1,8 @@
 import { COLLECTION_LIMIT, excludeGenres, isInContinent, mergeCollection } from "./collections";
 import { continentCodes, continentFromSlug, countryCodeFromSlug, countryName } from "./countries";
 import { db } from "./db";
+import { getViewer } from "./owner";
+import { watchlistIdsFor } from "./watchlist";
 import { buildExclusions, filterWatched, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { getPrefs, type PrefsView } from "./prefs";
 import { parseFrProviders } from "./providers";
@@ -127,6 +129,7 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
       voteAverage: r.voteAverage,
       popularity: r.popularity,
       tmdbLink: r.tmdbLink,
+      inWatchlist: r.inWatchlist,
     }));
 
   const { items, removed: removedAtDisplay } = filterWatched(mapped, exclusions);
@@ -232,7 +235,9 @@ export async function loadCollection(
   });
   const keys = parseJson<WatchedKey[]>(row?.watchedKeys ?? "[]", []);
   const exclusions = buildExclusions(keys.length ? keys : row?.entries ?? []);
-  const watchlistIds = new Set(prefs.includeWatchlist ? [] : profile.watchlist.map((w) => w.tmdbId));
+  const viewer = await getViewer();
+  const ownerWatchlist = prefs.includeWatchlist ? [] : [...(await watchlistIdsFor(viewer?.ownerId ?? null, kind))];
+  const watchlistIds = new Set(prefs.includeWatchlist ? [] : [...profile.watchlist.map((w) => w.tmdbId), ...ownerWatchlist]);
 
   const affinities = buildAffinities(profile.entries);
   const genreNames = new Map(catalog.map((g) => [g.id, g.name]));
@@ -345,6 +350,7 @@ export async function loadCollection(
       voteAverage: item.voteAverage,
       popularity: src.popularity,
       tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${item.tmdbId}`,
+      inWatchlist: watchlistIds.has(item.tmdbId),
     };
   });
 

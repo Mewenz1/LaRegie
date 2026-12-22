@@ -60,6 +60,8 @@ export type SuggestionView = {
   voteAverage: number;
   popularity: number;
   tmdbLink: string | null;
+  /** Le titre est dans la watchlist du propriétaire. */
+  inWatchlist?: boolean;
 };
 
 export type ProfileView = {

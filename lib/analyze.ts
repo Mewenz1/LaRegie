@@ -23,6 +23,7 @@ import { seriesGraphRatings } from "./seriesgraph";
 import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { requireOwner } from "./owner";
 import { getPrefs, savePrefs } from "./prefs";
+import { watchlistIdsFor } from "./watchlist";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
 
 export class AnalyzeError extends Error {}
@@ -859,7 +860,9 @@ export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId
   }));
 
   const watchedKeys = parseWatchedKeys(profile.watchedKeys);
-  const watchlistIds = new Set((await db.watchItem.findMany({ where: { profileId } })).map((w) => w.tmdbId));
+  const legacyWatchlist = (await db.watchItem.findMany({ where: { profileId } })).map((w) => w.tmdbId);
+  const ownerWatchlist = ownerId ? [...(await watchlistIdsFor(ownerId, kind))] : [];
+  const watchlistIds = new Set([...legacyWatchlist, ...ownerWatchlist]);
   // Calcul d'abord, remplacement ensuite : l'ancienne liste reste affichée pendant
   // le recalcul (qui peut durer une minute) et si le calcul échoue.
   const result = await buildSuggestions(kind, profileId, entries, watchlistIds, watchedKeys, {

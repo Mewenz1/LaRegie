@@ -45,6 +45,14 @@ export async function adoptGuestData(guestOwnerId: string, accountOwnerId: strin
     })
     .catch(() => undefined);
 
+  // La watchlist suit aussi le compte.
+  await db.watchlistItem
+    .updateMany({
+      where: { ownerId: guestOwnerId },
+      data: { ownerId: accountOwnerId },
+    })
+    .catch(() => undefined);
+
   // Les affiches personnalisées aussi.
   await db.posterOverride
     .updateMany({

@@ -168,3 +168,17 @@ model ExcludedTitle {
   @@unique([ownerId, kind, tmdbId])
   @@index([ownerId])
 }
+
+model WatchlistItem {
+  id        String   @id @default(cuid())
+  ownerId   String
+  kind      String // "film" | "tv"
+  tmdbId    Int
+  title     String
+  year      Int?
+  poster    String?
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, kind, tmdbId])
+  @@index([ownerId])
+}

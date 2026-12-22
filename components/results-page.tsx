@@ -8,6 +8,8 @@ import { ProfilePanel } from "./profile-panel";
 import { RefreshButton } from "./refresh-button";
 import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
+import { WatchlistToggle } from "./watchlist-toggle";
+import { loadWatchlist } from "@/lib/watchlist";
 import { db } from "@/lib/db";
 import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
@@ -69,6 +71,7 @@ export async function ResultsPage({
     platformOptions(kind),
   ]);
   const current = exclude[0] ?? null;
+  const watchlistCount = (await loadWatchlist(viewer?.ownerId ?? null, kind)).length;
   const visible = withoutExcluded(excludeGenres(applyPlatformFilter(all, prefs), exclude), excludedIds);
   const sorted = sortSuggestions(visible, sort);
   const stats = computeStats(profile.entries);
@@ -159,7 +162,7 @@ export async function ResultsPage({
             compactExtras
             accountName={viewer?.kind === "account" ? viewer.displayName ?? null : null}
           />
-          <PlatformControls options={options} prefs={prefs} watchlistCount={profile.watchlist.length} />
+          <PlatformControls options={options} prefs={prefs} />
         </div>
 
         <div className="min-w-0 space-y-6">
@@ -210,20 +213,23 @@ export async function ResultsPage({
 
           <div className="flex flex-col gap-1.5">
             <p className="text-[11px] text-muted">Trier par :</p>
-            <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier les recommandations">
-              {SORTS.map((s) => (
-                <Link
-                  key={s.key}
-                  href={hrefWith(base, { sort: s.key, exclude: current })}
-                  aria-current={sort === s.key ? "true" : undefined}
-                  className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
-                    sort === s.key ? "chip chip-active" : "chip"
-                  }`}
-                >
-                  {s.label}
-                </Link>
-              ))}
-            </nav>
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier les recommandations">
+                {SORTS.map((s) => (
+                  <Link
+                    key={s.key}
+                    href={hrefWith(base, { sort: s.key, exclude: current })}
+                    aria-current={sort === s.key ? "true" : undefined}
+                    className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
+                      sort === s.key ? "chip chip-active" : "chip"
+                    }`}
+                  >
+                    {s.label}
+                  </Link>
+                ))}
+              </nav>
+              <WatchlistToggle key={kind} initial={prefs.includeWatchlist} count={watchlistCount} />
+            </div>
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-3">
