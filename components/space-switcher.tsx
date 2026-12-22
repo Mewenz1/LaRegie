@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { MouseEvent } from "react";
+
+export type SpaceKey = "film" | "tv";
 
 const SPACE_PAGES = ["/vus", "/notes", "/sans-compte", "/exclues", "/profil"];
 
-function activeSpace(pathname: string, type: string | null): "film" | "tv" | null {
+function activeSpace(pathname: string, type: string | null): SpaceKey | null {
   if (pathname.startsWith("/series")) return "tv";
   if (pathname.startsWith("/films")) return "film";
   if (SPACE_PAGES.some((p) => pathname.startsWith(p))) {
@@ -15,7 +18,7 @@ function activeSpace(pathname: string, type: string | null): "film" | "tv" | nul
 }
 
 /** Même page, mais dans l'autre espace (films ↔ séries). */
-function targetHref(space: "film" | "tv", pathname: string, params: URLSearchParams): string {
+function targetHref(space: SpaceKey, pathname: string, params: URLSearchParams): string {
   const type = space === "tv" ? "tv" : "film";
   const base = space === "film" ? "/films" : "/series";
 
@@ -43,7 +46,7 @@ function targetHref(space: "film" | "tv", pathname: string, params: URLSearchPar
   return base;
 }
 
-function Icon({ kind }: { kind: "film" | "tv" }) {
+function Icon({ kind }: { kind: SpaceKey }) {
   if (kind === "film") {
     return (
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -60,51 +63,62 @@ function Icon({ kind }: { kind: "film" | "tv" }) {
   );
 }
 
-/** Sélecteur flottant animé pour passer de l'espace films à l'espace séries. */
-export function SpaceSwitcher() {
-  const pathname = usePathname() ?? "";
-  const params = useSearchParams();
-  const router = useRouter();
-  const active = activeSpace(pathname, params.get("type"));
-  if (!active) return null;
-
-  const search = new URLSearchParams(params.toString());
+/** Pastille de choix Films / Séries, fixée en bas de l'écran. */
+export function SpaceSwitchPill({
+  active,
+  filmHref,
+  tvHref,
+  ariaLabel,
+  sameColor = false,
+  onSelect,
+}: {
+  active: SpaceKey;
+  filmHref: string;
+  tvHref: string;
+  ariaLabel: string;
+  /** Même couleur pour les deux côtés (au lieu d'une couleur par espace). */
+  sameColor?: boolean;
+  onSelect?: (key: SpaceKey, event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const isTv = active === "tv";
-  const showThumb = active !== null;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
       <nav
-        aria-label="Passer de l'espace films à l'espace séries"
+        aria-label={ariaLabel}
         className="pointer-events-auto relative flex items-center gap-1 rounded-full border border-line bg-nav p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl"
       >
         <span
           aria-hidden="true"
           className="absolute bottom-1.5 left-1.5 top-1.5 w-[calc(50%-0.5rem)] rounded-full transition-transform duration-300 ease-out"
           style={{
-            opacity: showThumb ? 1 : 0,
+            opacity: 1,
             transform: isTv ? "translateX(calc(100% + 0.25rem))" : "translateX(0)",
-            backgroundImage: isTv
-              ? "linear-gradient(90deg, #ff4fae 0%, #a56bff 100%)"
-              : "linear-gradient(90deg, #3462f0 0%, #4fc9c4 100%)",
-            boxShadow: isTv ? "0 0 24px rgba(255, 79, 174, 0.45)" : "0 0 24px rgba(79, 201, 196, 0.42)",
+            backgroundImage: sameColor
+              ? "linear-gradient(90deg, #4c7dff 0%, #ff3d9a 100%)"
+              : isTv
+                ? "linear-gradient(90deg, #ff4fae 0%, #a56bff 100%)"
+                : "linear-gradient(90deg, #3462f0 0%, #4fc9c4 100%)",
+            boxShadow: sameColor
+              ? "0 0 24px rgba(76, 125, 255, 0.4)"
+              : isTv
+                ? "0 0 24px rgba(255, 79, 174, 0.45)"
+                : "0 0 24px rgba(79, 201, 196, 0.42)",
           }}
         />
         {(
           [
-            ["film", "Films"],
-            ["tv", "Séries"],
+            ["film", "Films", filmHref],
+            ["tv", "Séries", tvHref],
           ] as const
-        ).map(([key, label]) => {
+        ).map(([key, label, href]) => {
           const isActive = active === key;
           return (
             <Link
               key={key}
-              href={targetHref(key, pathname, search)}
+              href={href}
               aria-current={isActive ? "page" : undefined}
-              onClick={() => {
-                if (isActive) router.refresh();
-              }}
+              onClick={(e) => onSelect?.(key, e)}
               className={`relative z-10 inline-flex min-w-[6.5rem] items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-300 ${
                 isActive ? "text-ink" : "text-muted hover:text-fg"
               }`}
@@ -116,5 +130,28 @@ export function SpaceSwitcher() {
         })}
       </nav>
     </div>
+  );
+}
+
+/** Sélecteur flottant animé pour passer de l'espace films à l'espace séries. */
+export function SpaceSwitcher() {
+  const pathname = usePathname() ?? "";
+  const params = useSearchParams();
+  const router = useRouter();
+  const active = activeSpace(pathname, params.get("type"));
+  if (!active) return null;
+
+  const search = new URLSearchParams(params.toString());
+
+  return (
+    <SpaceSwitchPill
+      active={active}
+      filmHref={targetHref("film", pathname, search)}
+      tvHref={targetHref("tv", pathname, search)}
+      ariaLabel="Passer de l'espace films à l'espace séries"
+      onSelect={(key) => {
+        if (key === active) router.refresh();
+      }}
+    />
   );
 }
