@@ -3,7 +3,7 @@ import { db } from "./db";
 import { buildExclusions, isWatched, parseWatchedKeys, type Exclusions } from "./exclusion";
 import { getPrefs } from "./prefs";
 import { parseFrProviders } from "./providers";
-import { buildAffinities, COMMON_PHRASES, scoreCandidate, type Affinities, type Candidate } from "./recommend";
+import { buildAffinities, COMMON_PHRASES, TV_MIN_POPULARITY, TV_MIN_VOTES, scoreCandidate, type Affinities, type Candidate } from "./recommend";
 import { discoverByGenre, genreCatalog, getTitle, hasTmdbKey, watchProvidersFr } from "./tmdb";
 import type { EnrichedTitle, MediaKind, Provider, SuggestionView } from "./types";
 
@@ -281,7 +281,9 @@ export async function loadGenrePicks(
     .filter((c) => !notes?.ratedIds?.has(c.tmdbId) && !notes?.excludedIds?.has(c.tmdbId))
     .filter((c) => !isWatched(c, exclusions))
     // Mêmes critères que le reste du site : affiche, synopsis, votes suffisants.
-    .filter((c) => c.poster && c.overview && c.voteCount >= MIN_VOTES)
+    .filter((c) => c.poster && c.overview && c.voteCount >= (kind === "tv" ? TV_MIN_VOTES : MIN_VOTES))
+    // Séries : on écarte les séries trop peu connues sur TMDB.
+    .filter((c) => kind !== "tv" || c.popularity >= TV_MIN_POPULARITY)
     .map((candidate) => ({ candidate, match: genrePart(candidate.genreIds, likedIds) }))
     .filter((entry) => entry.match.matched.length > 0)
     .map((entry) => {
@@ -301,6 +303,7 @@ export async function loadGenrePicks(
           kind,
           voteAverage: entry.candidate.voteAverage,
           voteCount: entry.candidate.voteCount,
+          popularity: entry.candidate.popularity,
           seeds: [],
         };
         const affinityScore = scoreCandidate(candidate, affinities).score;

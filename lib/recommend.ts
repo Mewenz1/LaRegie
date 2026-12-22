@@ -18,9 +18,11 @@ import type { EnrichedTitle, MediaKind } from "./types";
  *   25 % goût · 20 % genre · 20 % pays · 15 % réalisateur · 20 % qualité
  *   (affinité de réalisateur en racine carrée : un seul film aimé compte déjà)
  *
- * Séries : le réalisateur (créateur) ne compte pas. Le goût, les genres et la
- * qualité pèsent plus lourd : 35 % goût · 25 % genres · 10 % pays · 30 % qualité
- * (note TMDB + note communautaire Series Graph).
+ * Séries : le réalisateur (créateur) ne compte pas. Le goût, les genres, la
+ * qualité et la popularité comptent : 30 % goût · 22 % genres · 9 % pays ·
+ * 27 % qualité (note TMDB + note communautaire Series Graph) · 12 % popularité
+ * TMDB. La popularité (échelle logarithmique, 100 = 1) fait remonter les séries
+ * connues et écarte les séries confidentielles.
  *
  * 2. Conversion en pourcentage : courbe logistique centrée sur 0,52, donc un
  *    candidat moyen affiche 50 % et le haut de la liste se détache. La courbe
@@ -130,9 +132,16 @@ export type Candidate = {
   letterboxd?: { rating: number; count: number } | null;
   /** Note communautaire Series Graph sur 10, quand elle existe (séries). */
   seriesGraph?: { rating: number; count: number } | null;
+  /** Popularité TMDB (séries) : les séries connues passent devant les inconnues. */
+  popularity?: number;
   seeds: SeedLink[];
   kind?: MediaKind;
 };
+
+/** En dessous, une série n'a pas assez de votes pour être conseillée. */
+export const TV_MIN_VOTES = 100;
+/** En dessous, une série est trop peu connue sur TMDB pour être conseillée. */
+export const TV_MIN_POPULARITY = 8;
 
 export type Scored = Candidate & {
   score: number;
@@ -225,6 +234,15 @@ function quality(
   return Math.min(1, Math.max(0, (tmdb * 0.5 + lb * 0.5) / 10));
 }
 
+/**
+ * Popularité TMDB sur 0–1 : 100 de popularité = 1, 10 = 0,7 environ, 1 = 0,3.
+ * Sans valeur, on reste neutre (0,5).
+ */
+function popularityFactor(popularity?: number): number {
+  if (popularity == null) return 0.5;
+  return Math.min(1, Math.max(0, Math.log10(1 + Math.max(0, popularity)) / Math.log10(101)));
+}
+
 /** Score minimum affiché : sous 50 %, un titre n'est pas une recommandation. */
 export const MIN_SCORE = 50;
 
@@ -262,10 +280,10 @@ export function scoreCandidate(candidate: Candidate, affinities: Affinities): Sc
   const c = countryAffinity(candidate.countryName, affinities);
   const kind = candidate.kind ?? "film";
   const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd, candidate.seriesGraph);
-  // Séries : pas de réalisateur ; goût et notes pèsent plus lourd.
+  // Séries : pas de réalisateur ; goût, notes et popularité pèsent plus lourd.
   const raw =
     kind === "tv"
-      ? 0.35 * t + 0.25 * g + 0.1 * c + 0.3 * q
+      ? 0.3 * t + 0.22 * g + 0.09 * c + 0.27 * q + 0.12 * popularityFactor(candidate.popularity)
       : affinities.directorCount >= 5
         ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * directorAffinity(candidate.director, affinities) + 0.2 * q
         : 0.3 * t + 0.25 * g + 0.25 * c + 0.2 * q;
@@ -334,7 +352,8 @@ export function rankCandidates(
   return candidates
     .filter((c) => !opts.watched.has(c.tmdbId))
     .filter((c) => opts.includeWatchlist || !opts.watchlist.has(c.tmdbId))
-    .filter((c) => c.voteCount >= minVotes)
+    .filter((c) => c.voteCount >= (c.kind === "tv" ? Math.max(minVotes, TV_MIN_VOTES) : minVotes))
+    .filter((c) => c.kind !== "tv" || (c.popularity ?? 0) >= TV_MIN_POPULARITY)
     .map((c) => scoreCandidate(c, affinities))
     // Le consensus ne classe plus, mais départage deux scores égaux.
     .sort((a, b) => b.score - a.score || consensus(b.seeds) - consensus(a.seeds));

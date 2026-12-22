@@ -734,6 +734,7 @@ async function buildSuggestions(
         kind,
         voteAverage: c.voteAverage,
         voteCount: c.voteCount,
+        popularity: c.popularity,
         letterboxd: letterboxd.get(c.tmdbId) ?? null,
         seriesGraph: seriesGraph?.get(c.tmdbId) ?? null,
         seeds: c.seeds,

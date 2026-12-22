@@ -2,7 +2,7 @@ import { cacheGet, cacheSet } from "./cache";
 import { countryCodeFromName, countryName } from "./countries";
 import { buildExclusions, isWatched, type WatchedKey } from "./exclusion";
 import { parseFrProviders } from "./providers";
-import { MIN_SCORE, buildAffinities, scoreCandidate, type Candidate, type SeedLink } from "./recommend";
+import { MIN_SCORE, TV_MIN_POPULARITY, TV_MIN_VOTES, buildAffinities, scoreCandidate, type Candidate, type SeedLink } from "./recommend";
 import {
   discoverByCountry,
   discoverByDirector,
@@ -64,7 +64,7 @@ export async function loadRecentPicks(
   const seeds = recentEntries.slice(0, RECENT_SEED_LIMIT);
   if (seeds.length === 0 || !hasTmdbKey()) return [];
 
-  const cacheKey = `recent-picks:v6:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
+  const cacheKey = `recent-picks:v7:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
     .map((e) => `${e.tmdbId}:${e.rating ?? "x"}`)
     .join(",")}`;
   const cached = await cacheGet<SuggestionView[]>(cacheKey, CACHE_TTL);
@@ -157,6 +157,8 @@ export async function loadRecentPicks(
       // Un autre film de la saga est gardé même s'il est peu voté ou sans synopsis (suite à venir).
       if (!rec.poster) return;
       if (!rec.inCollection && (!rec.overview || rec.voteCount < MIN_VOTES)) return;
+      // Séries : une série trop peu votée ou trop peu connue sur TMDB est écartée.
+      if (!rec.inCollection && kind === "tv" && (rec.voteCount < TV_MIN_VOTES || rec.popularity < TV_MIN_POPULARITY)) return;
       let item = pool.get(rec.tmdbId);
       if (!item) {
         item = {
@@ -299,6 +301,7 @@ export async function loadRecentPicks(
             countryName: c.countryName,
             voteAverage: c.voteAverage,
             voteCount: c.voteCount,
+            popularity: c.popularity,
             seeds: c.seeds,
             kind,
           },
