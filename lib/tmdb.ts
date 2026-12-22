@@ -181,6 +181,20 @@ type DetailResponse = {
   runtime?: number | null;
   number_of_seasons?: number | null;
   number_of_episodes?: number | null;
+  next_episode_to_air?: {
+    air_date?: string | null;
+    season_number?: number | null;
+    episode_number?: number | null;
+    name?: string | null;
+  } | null;
+};
+
+export type NextEpisode = {
+  /** Date de diffusion au format AAAA-MM-JJ. */
+  airDate: string;
+  season: number | null;
+  episode: number | null;
+  name: string | null;
 };
 
 export type TmdbTitle = {
@@ -206,6 +220,8 @@ export type TmdbTitle = {
   seasons: number | null;
   /** Nombre d'épisodes d'une série (null pour un film). */
   episodes: number | null;
+  /** Prochain épisode d'une série (null si aucun, ou pour un film). */
+  nextEpisode: NextEpisode | null;
 };
 
 function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
@@ -240,6 +256,15 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
     runtime: kind === "film" && (d.runtime ?? 0) > 0 ? (d.runtime as number) : null,
     seasons: kind === "tv" && (d.number_of_seasons ?? 0) > 0 ? (d.number_of_seasons as number) : null,
     episodes: kind === "tv" && (d.number_of_episodes ?? 0) > 0 ? (d.number_of_episodes as number) : null,
+    nextEpisode:
+      kind === "tv" && d.next_episode_to_air?.air_date
+        ? {
+            airDate: d.next_episode_to_air.air_date,
+            season: d.next_episode_to_air.season_number ?? null,
+            episode: d.next_episode_to_air.episode_number ?? null,
+            name: d.next_episode_to_air.name?.trim() || null,
+          }
+        : null,
   };
 }
 
@@ -247,7 +272,9 @@ export async function getTitle(kind: MediaKind, id: number): Promise<TmdbTitle> 
   const path = kind === "film" ? `/movie/${id}` : `/tv/${id}`;
   // Les films ont besoin de credits (job « Director ») ; les séries donnent created_by.
   const params = kind === "film" ? { append_to_response: "credits" } : {};
-  const data = await tmdbGet<DetailResponse>(path, params, 1000 * 60 * 60 * 24 * 7);
+  // Série : cache d'un jour, pour que la date du prochain épisode reste fraîche.
+  const ttl = kind === "tv" ? 1000 * 60 * 60 * 24 : 1000 * 60 * 60 * 24 * 7;
+  const data = await tmdbGet<DetailResponse>(path, params, ttl);
   return normalizeDetail(data, kind);
 }
 
@@ -454,27 +481,87 @@ export type TitleSearchResult = {
   voteCount: number;
 };
 
-/** Recherche libre de titres (champ « ajouter un film / une série vu »). */
+export type SimilarTitle = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  poster: string | null;
+};
+
+/**
+ * Films similaires d'un film : TMDB similar puis recommendations, sans doublon,
+ * sans le film lui-même, et sans les identifiants à retirer (déjà vus ou exclus).
+ * Seuls les films avec affiche sont gardés, 8 au maximum.
+ */
+export async function similarFilms(tmdbId: number, excludeIds: Set<number>): Promise<SimilarTitle[]> {
+  const endpoints = [`/movie/${tmdbId}/similar`, `/movie/${tmdbId}/recommendations`];
+  const lists = await Promise.all(
+    endpoints.map((path) =>
+      tmdbGet<RecsResponse>(path, {}, 1000 * 60 * 60 * 24 * 3)
+        .then((data) => data.results ?? [])
+        .catch(() => [] as SearchResult[]),
+    ),
+  );
+  const seen = new Set<number>([tmdbId, ...excludeIds]);
+  const out: SimilarTitle[] = [];
+  const max = Math.max(...lists.map((l) => l.length));
+  // Alterne similaires et recommandations pour garder les plus proches en tête.
+  for (let i = 0; i < max && out.length < 8; i++) {
+    for (const list of lists) {
+      const r = list[i];
+      if (!r || !r.poster_path || seen.has(r.id)) continue;
+      seen.add(r.id);
+      out.push({
+        tmdbId: r.id,
+        title: r.title ?? r.name ?? "Sans titre",
+        year: resultYear(r),
+        poster: `${IMG}/w342${r.poster_path}`,
+      });
+      if (out.length >= 8) break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Recherche libre de titres (champ « ajouter un film / une série vu »).
+ * Cherche en français, en anglais et en titre original : TMDB compare la requête
+ * au titre localisé et au titre original. Les deux listes sont fusionnées sans
+ * doublon, en gardant le titre français quand le même film apparaît deux fois.
+ */
 export async function searchTitles(kind: MediaKind, query: string): Promise<TitleSearchResult[]> {
   const q = query.trim().slice(0, 120);
   if (q.length < 2) return [];
   const path = kind === "film" ? "/search/movie" : "/search/tv";
-  const data = await tmdbGet<{ results: SearchResult[] }>(
-    path,
-    { query: q, include_adult: "false", page: 1 },
-    1000 * 60 * 60 * 24 * 7,
+  const languages = ["fr-FR", "en-US"];
+  const lists = await Promise.all(
+    languages.map((language) =>
+      tmdbGet<{ results: SearchResult[] }>(path, { query: q, include_adult: "false", page: 1, language }, 1000 * 60 * 60 * 24 * 7)
+        .then((data) => data.results ?? [])
+        .catch(() => [] as SearchResult[]),
+    ),
   );
-  return (data.results ?? [])
-    .filter((r) => Boolean(r.poster_path))
-    .slice(0, 8)
-    .map((r) => ({
-      tmdbId: r.id,
-      title: r.title ?? r.name ?? "Sans titre",
-      year: resultYear(r),
-      poster: `${IMG}/w342${r.poster_path}`,
-      voteAverage: r.vote_average ?? 0,
-      voteCount: r.vote_count ?? 0,
-    }));
+  const seen = new Set<number>();
+  const out: TitleSearchResult[] = [];
+  const max = Math.max(...lists.map((l) => l.length));
+  // Alterne les deux langues pour que les résultats anglais remontent aussi.
+  for (let i = 0; i < max && out.length < 8; i++) {
+    for (const list of lists) {
+      const r = list[i];
+      if (!r || !r.poster_path || seen.has(r.id)) continue;
+      seen.add(r.id);
+      out.push({
+        tmdbId: r.id,
+        title: r.title ?? r.name ?? "Sans titre",
+        year: resultYear(r),
+        poster: `${IMG}/w342${r.poster_path}`,
+        voteAverage: r.vote_average ?? 0,
+        voteCount: r.vote_count ?? 0,
+      });
+      if (out.length >= 8) break;
+    }
+  }
+  return out;
 }
 
 /**

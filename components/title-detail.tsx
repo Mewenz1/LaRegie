@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackButton } from "@/components/back-button";
 import { NoProfile } from "@/components/empty-state";
 import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
 import { TitleRating } from "@/components/title-rating";
+import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { profileOwnerName } from "@/lib/profile";
 import { getViewer } from "@/lib/owner";
@@ -14,8 +16,10 @@ import {
   filmPhysicalRelease,
   getTitle,
   hasTmdbKey,
+  similarFilms,
   titleImages,
   watchProvidersFr,
+  type SimilarTitle,
   type TitleImages,
   type TmdbTitle,
 } from "@/lib/tmdb";
@@ -27,6 +31,29 @@ function formatPhysicalDate(isoDate: string): string {
   const date = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return isoDate;
   return date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** Date du jour au format AAAA-MM-JJ (heure locale), pour comparer avec une date TMDB. */
+function todayIso(): string {
+  const now = new Date();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${m}-${d}`;
+}
+
+/** « Prochain épisode » : S3 E4 · 12 janvier 2027. Null si la date est vide ou déjà passée. */
+function nextEpisodeFact(detail: TmdbTitle): { label: string; value: string } | null {
+  const next = detail.nextEpisode;
+  if (!next) return null;
+  if (next.airDate < todayIso()) return null;
+  const date = formatPhysicalDate(next.airDate);
+  const code = [
+    next.season != null ? `S${next.season}` : null,
+    next.episode != null ? `E${next.episode}` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return { label: "Prochain épisode", value: code ? `${code} · ${date}` : date };
 }
 
 function providerInitials(name: string) {
@@ -65,6 +92,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   if (!Number.isInteger(tmdbId) || tmdbId <= 0) notFound();
 
   const isFilm = kind === "film";
+  const viewer = await getViewer();
 
   // Fiche et images TMDB : facultatives, la page se rabat sur l'import local.
   let detail: TmdbTitle | null = null;
@@ -73,12 +101,20 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   let watchLink: string | null = null;
   let providersError = false;
   let physicalDate: string | null = null;
+  let similar: SimilarTitle[] = [];
   if (hasTmdbKey()) {
-    const [detailRes, imagesRes, rawProviders, physicalRes] = await Promise.all([
+    // Films similaires : on retire les films déjà vus et les films exclus.
+    const seenIds = new Set((profile?.entries ?? []).map((e) => e.tmdbId));
+    const excludedIds = isFilm && viewer ? await excludedIdsFor(viewer.ownerId, "film") : new Set<number>();
+    const excludeFromSimilar = new Set<number>([...seenIds, ...excludedIds]);
+    const [detailRes, imagesRes, rawProviders, physicalRes, similarRes] = await Promise.all([
       getTitle(kind, tmdbId).catch(() => null),
       titleImages(kind, tmdbId).catch(() => EMPTY_IMAGES),
       watchProvidersFr(kind, tmdbId).catch(() => null),
       isFilm ? filmPhysicalRelease(tmdbId).catch(() => null) : Promise.resolve(null),
+      isFilm
+        ? similarFilms(tmdbId, excludeFromSimilar).catch(() => [] as SimilarTitle[])
+        : Promise.resolve([] as SimilarTitle[]),
     ]);
     detail = detailRes;
     images = imagesRes;
@@ -86,6 +122,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
     watchLink = frWatchLink(rawProviders);
     providersError = rawProviders == null;
     physicalDate = physicalRes;
+    similar = similarRes;
   }
 
   // Un titre pas encore vu (liste de recommandations du profil) reste consultable via TMDB.
@@ -110,7 +147,6 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   }
 
   const profileEntries = profile?.entries ?? [];
-  const viewer = await getViewer();
   const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
   const lengthLabel = detail
@@ -130,9 +166,11 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
           ...(detail.episodes ? [{ label: "Épisodes", value: detail.episodes.toLocaleString("fr-FR") }] : []),
         ]
     : [];
+  const nextEpisode = detail && !isFilm ? nextEpisodeFact(detail) : null;
   const facts = [
     ...analysis.facts.slice(0, 1),
     ...lengthFacts,
+    ...(nextEpisode ? [nextEpisode] : []),
     ...analysis.facts.slice(1),
     ...(physicalDate ? [{ label: "Sortie physique", value: formatPhysicalDate(physicalDate) }] : []),
   ];
@@ -264,6 +302,38 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
             </p>
             <ImageGallery title={view.title} backdrops={images.backdrops} posters={images.posters} />
           </section>
+
+          {isFilm && similar.length > 0 && (
+            <section aria-labelledby="similaires">
+              <h2 id="similaires" className="label text-faint">
+                Films similaires
+              </h2>
+              <p className="mt-1 text-[11px] text-faint">
+                Proposés par TMDB, sans les films que tu as déjà vus ou exclus.
+              </p>
+              <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {similar.map((film) => (
+                  <li key={film.tmdbId}>
+                    <Link
+                      href={`/films/${film.tmdbId}`}
+                      aria-label={`Voir la fiche de ${film.title}`}
+                      className="group block overflow-hidden rounded-card border border-line bg-panel transition-colors duration-200 hover:border-accent"
+                    >
+                      <span className="block aspect-[2/3] overflow-hidden bg-raised">
+                        <Poster title={film.title} poster={film.poster} kindLabel="Film" year={film.year} />
+                      </span>
+                      <span className="block px-3 pb-3 pt-2">
+                        <span className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+                          {film.title}
+                        </span>
+                        <span className="label mt-1.5 block text-faint">{film.year ?? "—"}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         <aside className="space-y-4">
