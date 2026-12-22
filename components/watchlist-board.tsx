@@ -51,7 +51,7 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
     return (
       <div className="card-surface p-6">
         <p className="text-sm text-muted">
-          Aucun {noun} dans ta watchlist pour l&apos;instant. Ajoute un titre depuis une fiche ou une
+          {isFilm ? "Aucun film" : "Aucune série"} dans ta watchlist pour l&apos;instant. Ajoute un titre depuis une fiche ou une
           recommandation avec « Ajouter à ma watchlist ».
         </p>
       </div>

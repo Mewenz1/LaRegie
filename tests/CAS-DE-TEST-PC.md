@@ -72,10 +72,10 @@ Note sur PC-17 et PC-18 : sur le serveur local, la transition React (navigation 
 | PC-26 | Noter à la souris | Noter un film 4 étoiles puis 2,5 étoiles | Note enregistrée et affichée (4★ → 8/10, 2,5★ → 5/10) | Réussi |
 | PC-27 | Retirer un film vu | Confirmer la suppression | Film retiré, compteur 26 | Réussi |
 | PC-28 | Noter films | Recherche trop courte, derniers films vus, état des propositions | Aide, titres récents et état affichés | Réussi |
-| PC-29 | Écran de chargement | Réseau ralenti, changer d'onglet vers Vus | « Chargement des films vus… » et squelette visibles | Réussi |
+| PC-29 | Écran de chargement | Réseau ralenti, changer d'onglet vers Vus, puis ouvrir Watchlist dans le menu du profil | « Chargement des films vus… » et squelette visibles, puis « Chargement des films de ta watchlist… » | Réussi |
 | PC-30 | Par genre films | Choisir deux genres, tous, enregistrer un genre évité, réduire/modifier | 19 genres, message de confirmation, base `drame = 2` | Réussi |
 | PC-31 | Exclus films | `/exclues?type=film` sans exclusion | État vide affiché | Réussi |
-| PC-32 | Fiche film | `/films/900001` : en-tête, note, analyse, repères, liens ; ajout à la watchlist puis page `/watchlist` et retrait | Verdict, 7 repères, liens TMDB et Letterboxd ; film dans la watchlist puis retiré | Réussi |
+| PC-32 | Fiche film | `/films/900001` : en-tête, note, analyse, repères, liens ; ajout à la watchlist puis page `/watchlist` (onglets Films et Séries séparés, clic sur Séries vers `/watchlist/series` avec chargement « Chargement des séries de ta watchlist… ») et retraits | Verdict, 7 repères, liens TMDB et Letterboxd ; film seul dans l'onglet Films, série seule dans l'onglet Séries, lien Watchlist du menu vers `/watchlist/series` en espace séries, ancien lien `?type=tv` redirigé, puis retirés | Réussi |
 | PC-33 | Noter une fiche | 4★ → 3,5★ → 5★ puis retirer des vus | 8/10 → 7/10 → 10/10 puis non vu | Réussi |
 | PC-34 | Espace séries | `/series` : suggestions, thème rose, sélecteur d'espace | 22 suggestions, thème rose, retour vers Films | Réussi |
 | PC-35 | Vus séries | `/vus?type=tv` | Compteur et 16 cartes | Réussi |

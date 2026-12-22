@@ -71,7 +71,7 @@ export function SiteHeader() {
   }, [menuOpen]);
 
   function currentSpaceType(): "tv" | "film" {
-    if (pathname.startsWith("/series")) return "tv";
+    if (pathname.startsWith("/series") || pathname.startsWith("/watchlist/series")) return "tv";
     if (pathname.startsWith("/films")) return "film";
     if (typeof window !== "undefined") {
       const type = new URLSearchParams(window.location.search).get("type");
@@ -81,7 +81,7 @@ export function SiteHeader() {
   }
 
   const profileHref = currentSpaceType() === "tv" ? "/profil?type=tv" : "/profil";
-  const watchlistHref = currentSpaceType() === "tv" ? "/watchlist?type=tv" : "/watchlist";
+  const watchlistHref = currentSpaceType() === "tv" ? "/watchlist/series" : "/watchlist";
 
   function goEdit() {
     const suffix = currentSpaceType() === "tv" ? "?type=tv" : "";

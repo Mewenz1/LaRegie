@@ -1033,7 +1033,28 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       }
       assert(seen, "Écran de chargement non vu pendant la navigation.");
       assert(await cdp.waitFor(`location.pathname === "/vus" && document.querySelector("main h1")?.textContent?.trim() === "Mes films vus"`, 30000), "La page Vus n'est pas arrivée après le chargement.");
-      return `${seen}${skeleton ? " + squelette" : ""}`;
+      // Watchlist : même écran de chargement quand on clique sur Watchlist dans le menu du profil.
+      await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 5000, downloadThroughput: -1, uploadThroughput: -1 });
+      let wlSeen: string | null = null;
+      try {
+        assert(await cdp.eval<boolean>(`(() => { const b = document.querySelector('header button[aria-haspopup="menu"]'); if (!b) return false; b.click(); return true; })()`), "Bouton Mon profil absent.");
+        assert(await cdp.waitFor(`!!document.querySelector('[role="menu"]')`, 4000), "Menu du profil non ouvert.");
+        assert(await cdp.eval<boolean>(`(() => { const a = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((e) => (e.textContent ?? "").trim() === "Watchlist"); if (!a) return false; a.click(); return true; })()`), "Entrée Watchlist absente du menu.");
+        const end = Date.now() + 12000;
+        while (Date.now() < end) {
+          const status = await cdp.eval<string | null>(`document.querySelector('main[aria-busy="true"] [role="status"]')?.textContent?.trim() ?? null`).catch(() => null);
+          if (status?.includes("Chargement des films de ta watchlist")) {
+            wlSeen = status;
+            break;
+          }
+          await Bun.sleep(50);
+        }
+      } finally {
+        await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      }
+      assert(wlSeen, "Écran de chargement de la watchlist non vu pendant la navigation.");
+      assert(await cdp.waitFor(`location.pathname === "/watchlist" && document.querySelector("main h1")?.textContent?.trim() === "Ma watchlist."`, 30000), "La page Watchlist n'est pas arrivée après le chargement.");
+      return `${seen}${skeleton ? " + squelette" : ""} ; watchlist : ${wlSeen}`;
     });
 
     /* =============================== Par genre ============================== */
@@ -1132,9 +1153,55 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(wlText.includes("Ma watchlist."), "Titre watchlist absent.");
       assert(wlText.includes("1 film à voir plus tard."), `Compteur watchlist : ${wlText.replace(/\n+/g, " | ").slice(0, 200)}`);
       assert(wlText.includes("Parasite"), "Film absent de la watchlist.");
+      // Films et séries restent séparés : un titre série n'apparaît que dans l'onglet Séries.
+      const addTv = await cdp.eval<number>(`fetch("/api/watchlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "add", kind: "tv", tmdbId: 900101, title: "Série watchlist test", year: 2022 }) }).then((r) => r.status)`);
+      assert(Number(addTv) === 200, `Ajout série à la watchlist : ${addTv}`);
+      await cdp.goto("/watchlist", `document.querySelector("main h1")`, 30000);
+      const filmList = await cdp.text("main");
+      assert(filmList.includes("1 film à voir plus tard.") && filmList.includes("Parasite"), `Onglet Films : ${filmList.replace(/\n+/g, " | ").slice(0, 200)}`);
+      assert(!filmList.includes("Série watchlist test"), "Une série apparaît dans l'onglet Films.");
+      // Attend l'hydratation de l'onglet avant de ralentir le réseau (sinon le clic fait un rechargement complet).
+      assert(await cdp.waitFor(`(() => { const a = [...document.querySelectorAll('nav[aria-label="Choisir le type de la watchlist"] a')].find((e) => (e.textContent ?? "").trim() === "Séries"); return !!a && Object.keys(a).some((k) => k.startsWith("__reactProps$")); })()`, 60000), "Onglet Séries non hydraté.");
+      await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 5000, downloadThroughput: -1, uploadThroughput: -1 });
+      let tabSeen: string | null = null;
+      try {
+        assert(await cdp.clickText('nav[aria-label="Choisir le type de la watchlist"] a', "Séries"), "Onglet Séries absent.");
+        const end = Date.now() + 12000;
+        while (Date.now() < end) {
+          const status = await cdp.eval<string | null>(`document.querySelector('main[aria-busy="true"] [role="status"]')?.textContent?.trim() ?? null`).catch(() => null);
+          if (status?.includes("Chargement des séries de ta watchlist")) {
+            tabSeen = status;
+            break;
+          }
+          await Bun.sleep(50);
+        }
+      } finally {
+        await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+      }
+      assert(tabSeen, "Écran de chargement non vu au passage à l'onglet Séries.");
+      assert(await cdp.waitFor(`location.pathname === "/watchlist/series" && document.querySelector("main")?.innerText.includes("1 série à voir plus tard.")`, 30000), "Onglet Séries non chargé.");
+      const tvList = await cdp.text("main");
+      assert(tvList.includes("Série watchlist test"), "Série absente de l'onglet Séries.");
+      assert(!tvList.includes("Parasite"), "Un film apparaît dans l'onglet Séries.");
+      // En espace séries, l'entrée Watchlist du menu du profil mène à la page des séries.
+      await cdp.eval(`document.querySelector('header button[aria-haspopup="menu"]').click()`);
+      assert(await cdp.waitFor(`!!document.querySelector('[role="menu"]')`, 4000), "Menu du profil non ouvert en espace séries.");
+      const seriesMenuHref = await cdp.eval<string | null>(`[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((e) => (e.textContent ?? "").trim() === "Watchlist")?.getAttribute("href") ?? null`);
+      assert(seriesMenuHref === "/watchlist/series", `Lien Watchlist en espace séries : ${seriesMenuHref}`);
+      await cdp.key("Escape");
+      assert(await cdp.waitFor(`!document.querySelector('[role="menu"]')`, 3000), "Échap ne ferme pas le menu.");
+      // Un ancien lien /watchlist?type=tv mène aussi à l'onglet Séries.
+      await cdp.send("Page.navigate", { url: BASE + "/watchlist?type=tv" });
+      assert(await cdp.waitFor(`location.pathname === "/watchlist/series" && document.querySelector("main h1")?.textContent?.trim() === "Ma watchlist."`, 30000), `Redirection ?type=tv : ${await cdp.eval<string>("location.pathname")}`);
+      await cdp.waitHydrated(20000);
+      await cdp.goto("/watchlist", `document.querySelector("main h1")`, 30000);
       assert(await cdp.clickText("button", "Retirer de ma watchlist"), "Bouton retrait watchlist absent.");
       await waitDb(() => prisma.watchlistItem.count({ where: { ownerId: "u_acc_e2e", tmdbId: 900001 } }), (n: number) => n === 0, "titre retiré depuis la watchlist");
       assert(await cdp.waitFor(`document.body.innerText.includes("Aucun film dans ta watchlist pour l'instant.")`, 4000), "État vide watchlist absent.");
+      await cdp.goto("/watchlist/series", `document.querySelector("main h1")`, 30000);
+      assert(await cdp.clickText("button", "Retirer de ma watchlist"), "Bouton retrait watchlist absent côté séries.");
+      await waitDb(() => prisma.watchlistItem.count({ where: { ownerId: "u_acc_e2e", tmdbId: 900101 } }), (n: number) => n === 0, "série retirée depuis la watchlist");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Aucune série dans ta watchlist pour l'instant.")`, 4000), "État vide watchlist séries absent.");
       await cdp.goto("/films/900001", `document.querySelector("main h1")`, 30000);
       return `verdict analysé, ${info.facts.length} repères, watchlist ajoutée puis retirée`;
     });
