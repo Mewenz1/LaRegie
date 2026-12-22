@@ -45,6 +45,14 @@ export async function adoptGuestData(guestOwnerId: string, accountOwnerId: strin
     })
     .catch(() => undefined);
 
+  // Les affiches personnalisées aussi.
+  await db.posterOverride
+    .updateMany({
+      where: { ownerId: guestOwnerId },
+      data: { ownerId: accountOwnerId },
+    })
+    .catch(() => undefined);
+
   const guest = await db.prefs.findUnique({ where: { id: guestOwnerId } });
   if (!guest) return;
   const existing = await db.prefs.findUnique({ where: { id: accountOwnerId } });

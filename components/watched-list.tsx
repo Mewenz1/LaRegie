@@ -99,6 +99,8 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                       poster={entry.poster}
                       kindLabel={isFilm ? "Film" : "Série"}
                       year={entry.year}
+                      tmdbId={entry.tmdbId}
+                      kind={kind}
                     />
                   </span>
                   <span className="block px-3 pb-2 pt-3">

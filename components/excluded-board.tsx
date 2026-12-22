@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { usePosterMap } from "./poster-overrides";
+import { effectivePoster } from "@/lib/poster-key";
 import { StarPicker } from "./star-picker";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 
@@ -25,6 +27,7 @@ export function ExcludedBoard({
   ratings?: Record<number, number>;
 }) {
   const router = useRouter();
+  const posterMap = usePosterMap();
   const noun = kind === "film" ? "film" : "série";
   const base = kind === "film" ? "/films" : "/series";
   const [rows, setRows] = useState(items);
@@ -128,10 +131,10 @@ export function ExcludedBoard({
                 className="group flex min-w-0 flex-1 items-center gap-3"
                 aria-label={`Voir la fiche de ${item.title}`}
               >
-                {item.poster ? (
+                {effectivePoster(posterMap, kind, item.tmdbId, item.poster) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={item.poster}
+                    src={effectivePoster(posterMap, kind, item.tmdbId, item.poster) ?? ""}
                     alt=""
                     className="h-24 w-16 shrink-0 rounded object-cover"
                     loading="lazy"

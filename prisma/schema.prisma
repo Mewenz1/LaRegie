@@ -143,6 +143,18 @@ model Prefs {
   includeWatchlist Boolean @default(false)
 }
 
+model PosterOverride {
+  id        String   @id @default(cuid())
+  ownerId   String
+  kind      String // "film" | "tv"
+  tmdbId    Int
+  poster    String // URL de l'affiche choisie (TMDB)
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, kind, tmdbId])
+  @@index([ownerId])
+}
+
 model ExcludedTitle {
   id        String   @id @default(cuid())
   ownerId   String

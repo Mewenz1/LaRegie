@@ -95,6 +95,8 @@ function Card({
               poster={item.poster}
               kindLabel={item.mediaKind === "film" ? "Film" : "Série"}
               year={item.year}
+              tmdbId={item.tmdbId}
+              kind={item.mediaKind}
             />
             <span className="absolute left-2 top-2">
               <ScoreRing score={item.score} />
@@ -280,7 +282,7 @@ function DetailPanel({
         <div className="space-y-7 p-5">
           <div className="flex gap-4">
             <div className="relative w-[112px] shrink-0 overflow-hidden rounded-card border border-line bg-raised" style={{ aspectRatio: "2 / 3" }}>
-              <Poster title={item.title} poster={item.poster} kindLabel={item.mediaKind === "film" ? "Film" : "Série"} year={item.year} />
+              <Poster title={item.title} poster={item.poster} kindLabel={item.mediaKind === "film" ? "Film" : "Série"} year={item.year} tmdbId={item.tmdbId} kind={item.mediaKind} />
             </div>
             <div className="min-w-0">
               <h2 id="detail-titre" className="font-display text-[28px] uppercase leading-[0.98] tracking-[0.01em]">

@@ -2,17 +2,23 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { usePosterMap } from "./poster-overrides";
+import { effectivePoster } from "@/lib/poster-key";
 import type { HomePick } from "@/lib/tmdb";
 
 function HomeCard({
   item,
   base,
   hidden,
+  kind,
 }: {
   item: HomePick;
   base: string;
   hidden: boolean;
+  kind: "film" | "tv";
 }) {
+  const posterMap = usePosterMap();
+  const poster = effectivePoster(posterMap, kind, item.tmdbId, item.poster);
   return (
     <Link
       href={`${base}/${item.tmdbId}`}
@@ -23,7 +29,7 @@ function HomeCard({
       <div className="relative aspect-[2/3] overflow-hidden rounded-card border border-line bg-raised transition-colors duration-200 group-hover/card:border-accent">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={item.poster}
+          src={poster ?? item.poster ?? ""}
           alt={item.title}
           title={item.title}
           loading="lazy"
@@ -162,7 +168,7 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
                 aria-hidden={copy > 0 ? "true" : undefined}
               >
                 {data.map((item) => (
-                  <HomeCard key={`${copy}-${item.tmdbId}`} item={item} base={base} hidden={copy > 0} />
+                  <HomeCard key={`${copy}-${item.tmdbId}`} item={item} base={base} hidden={copy > 0} kind={kind} />
                 ))}
               </div>
             ))}

@@ -5,10 +5,10 @@ import { BackButton } from "@/components/back-button";
 import { NoProfile } from "@/components/empty-state";
 import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
+import { PosterPicker } from "@/components/poster-picker";
 import { TitleRating } from "@/components/title-rating";
 import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
-import { profileOwnerName } from "@/lib/profile";
 import { getViewer } from "@/lib/owner";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { loadProfile } from "@/lib/results";
@@ -147,7 +147,6 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   }
 
   const profileEntries = profile?.entries ?? [];
-  const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
   const lengthLabel = detail
     ? isFilm
@@ -174,12 +173,6 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
     ...analysis.facts.slice(1),
     ...(physicalDate ? [{ label: "Sortie physique", value: formatPhysicalDate(physicalDate) }] : []),
   ];
-  const headerLabel =
-    entry && profile
-      ? `${isFilm ? "Film vu" : "Série vue"} · ${profileOwnerName(profile, kind, accountName)}`
-      : isFilm
-        ? "Fiche film"
-        : "Fiche série";
   const overview = detail?.overview ?? null;
   const hero = images.backdrops[0]?.replace("/w780", "/w1280") ?? null;
   const tmdbUrl = isFilm ? `https://www.themoviedb.org/movie/${tmdbId}` : `https://www.themoviedb.org/tv/${tmdbId}`;
@@ -201,12 +194,29 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
           className="absolute inset-0 bg-gradient-to-r from-night via-night/85 to-night/30"
         />
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:items-end sm:p-7">
-          <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-card border border-line sm:w-36">
-            <Poster title={view.title} poster={view.poster} kindLabel={isFilm ? "Film" : "Série"} year={view.year} />
+          <div className="relative aspect-[2/3] w-28 shrink-0 sm:w-36">
+            <div className="h-full w-full overflow-hidden rounded-card border border-line">
+              <Poster
+                title={view.title}
+                poster={view.poster}
+                kindLabel={isFilm ? "Film" : "Série"}
+                year={view.year}
+                tmdbId={tmdbId}
+                kind={kind}
+              />
+            </div>
+            {hasTmdbKey() && (
+              <PosterPicker
+                kind={kind}
+                tmdbId={tmdbId}
+                title={view.title}
+                poster={view.poster}
+                posters={images.posters}
+              />
+            )}
           </div>
           <div className="min-w-0">
-            <p className="label text-accent">{headerLabel}</p>
-            <h1 className="mt-2 font-display text-[clamp(2.25rem,6vw,3.75rem)] uppercase leading-[0.9] tracking-[-0.01em]">
+            <h1 className="font-display text-[clamp(2.25rem,6vw,3.75rem)] uppercase leading-[0.9] tracking-[-0.01em]">
               {view.title}
             </h1>
             <p className="mt-3 text-sm text-muted">
@@ -297,8 +307,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               Images
             </h2>
             <p className="mt-1 text-[11px] text-faint">
-              Photos {isFilm ? "du film" : "de la série"} et affiches, fournies par TMDB. Clique sur une image pour la
-              voir en grand, ou sur le bouton pour la télécharger.
+              Photos {isFilm ? "du film" : "de la série"} et affiches, fournies par TMDB.
             </p>
             <ImageGallery title={view.title} backdrops={images.backdrops} posters={images.posters} />
           </section>
@@ -311,7 +320,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               <p className="mt-1 text-[11px] text-faint">
                 Proposés par TMDB, sans les films que tu as déjà vus ou exclus.
               </p>
-              <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
                 {similar.map((film) => (
                   <li key={film.tmdbId}>
                     <Link
@@ -320,13 +329,13 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
                       className="group block overflow-hidden rounded-card border border-line bg-panel transition-colors duration-200 hover:border-accent"
                     >
                       <span className="block aspect-[2/3] overflow-hidden bg-raised">
-                        <Poster title={film.title} poster={film.poster} kindLabel="Film" year={film.year} />
+                        <Poster title={film.title} poster={film.poster} kindLabel="Film" year={film.year} tmdbId={film.tmdbId} kind="film" />
                       </span>
-                      <span className="block px-3 pb-3 pt-2">
-                        <span className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+                      <span className="block px-2 pb-2 pt-1.5">
+                        <span className="block truncate font-display text-[12px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
                           {film.title}
                         </span>
-                        <span className="label mt-1.5 block text-faint">{film.year ?? "—"}</span>
+                        <span className="mt-0.5 block text-[10px] text-faint">{film.year ?? "—"}</span>
                       </span>
                     </Link>
                   </li>

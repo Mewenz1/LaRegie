@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { usePosterMap } from "./poster-overrides";
+import { effectivePoster } from "@/lib/poster-key";
 import { StarPicker } from "./star-picker";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 
@@ -26,6 +28,7 @@ type SearchResult = {
 
 export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedItem[]; recent: RatedItem[] }) {
   const router = useRouter();
+  const posterMap = usePosterMap();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -146,9 +149,9 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
                 className="group flex items-center gap-3"
                 aria-label={`Voir la fiche de ${r.title}`}
               >
-                {r.poster ? (
+                {effectivePoster(posterMap, kind, r.tmdbId, r.poster) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+                  <img src={effectivePoster(posterMap, kind, r.tmdbId, r.poster) ?? ""} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
                 ) : (
                   <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
                 )}
@@ -212,9 +215,9 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
                     className="group flex min-w-0 flex-1 items-center gap-3"
                     aria-label={`Voir la fiche de ${r.title}`}
                   >
-                    {r.poster ? (
+                    {effectivePoster(posterMap, kind, r.tmdbId, r.poster) ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={r.poster} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+                      <img src={effectivePoster(posterMap, kind, r.tmdbId, r.poster) ?? ""} alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
                     ) : (
                       <span className="h-16 w-11 shrink-0 rounded bg-raised" aria-hidden="true" />
                     )}

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { ProfileHero } from "@/components/profile-hero";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
+import { effectivePoster } from "@/lib/poster-key";
+import { loadPosterOverrides, posterOverrideMap } from "@/lib/poster-overrides";
 import { parseFavourites, parseList } from "@/lib/profile";
 import type { MediaKind } from "@/lib/types";
 
@@ -36,8 +38,15 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
     },
   });
   const isFilm = kind === "film";
-  const favourites = parseFavourites(isFilm ? account?.filmFavourites : account?.tvFavourites);
-  const recoList = parseList(isFilm ? account?.filmList : account?.tvList);
+  const overrides = posterOverrideMap(await loadPosterOverrides(viewer.ownerId));
+  const favourites = parseFavourites(isFilm ? account?.filmFavourites : account?.tvFavourites).map((f) => ({
+    ...f,
+    poster: effectivePoster(overrides, kind, f.tmdbId, f.poster),
+  }));
+  const recoList = parseList(isFilm ? account?.filmList : account?.tvList).map((f) => ({
+    ...f,
+    poster: effectivePoster(overrides, kind, f.tmdbId, f.poster),
+  }));
   const backdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   const pseudo = account?.displayName?.trim() ?? "";
   const editHref = isFilm ? "/profil/modifier" : "/profil/modifier?type=tv";

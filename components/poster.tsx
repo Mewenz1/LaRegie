@@ -1,18 +1,26 @@
+"use client";
+
+import { usePoster } from "./poster-overrides";
+import type { MediaKind } from "@/lib/types";
+
 type Props = {
   title: string;
   poster: string | null;
   kindLabel?: string;
   year?: number | null;
   className?: string;
+  tmdbId?: number;
+  kind?: MediaKind;
 };
 
 /** Affiche 2:3. Sans affiche TMDB, on dessine une couverture typographique sobre. */
-export function Poster({ title, poster, kindLabel, year, className = "" }: Props) {
-  if (poster) {
+export function Poster({ title, poster, kindLabel, year, className = "", tmdbId, kind }: Props) {
+  const src = usePoster(kind, tmdbId, poster);
+  if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={poster}
+        src={src}
         alt={`Affiche de ${title}`}
         loading="lazy"
         className={`poster-media h-full w-full object-cover ${className}`}

@@ -7,6 +7,9 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SpaceSwitcher } from "@/components/space-switcher";
 import { SpaceTheme } from "@/components/space-theme";
+import { PosterOverridesProvider } from "@/components/poster-overrides";
+import { getOwnerId } from "@/lib/owner";
+import { loadPosterOverrides, posterOverrideMap } from "@/lib/poster-overrides";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -40,10 +43,13 @@ export const viewport: Viewport = {
   themeColor: "#070B1A",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const ownerId = await getOwnerId();
+  const posterOverrides = posterOverrideMap(await loadPosterOverrides(ownerId));
   return (
     <html lang="fr" className={`${inter.variable} ${anton.variable}`}>
       <body className="min-h-dvh text-fg">
+        <PosterOverridesProvider initial={posterOverrides}>
         <a
           href="#contenu"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-ink"
@@ -60,6 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}>
           <SpaceSwitcher />
         </Suspense>
+        </PosterOverridesProvider>
       </body>
     </html>
   );

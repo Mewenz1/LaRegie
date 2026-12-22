@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { usePosterMap } from "./poster-overrides";
+import { effectivePoster } from "@/lib/poster-key";
 import type { FavouriteItem } from "@/lib/profile";
 import type { MediaKind } from "@/lib/types";
 
@@ -293,6 +295,8 @@ export function FavouritesEditor({
     }
   }
 
+  const posterMap = usePosterMap();
+
   function add(raw: FavouriteItem) {
     if (items.some((i) => i.tmdbId === raw.tmdbId)) return;
     if (items.length >= max) {
@@ -357,9 +361,9 @@ export function FavouritesEditor({
             {item ? (
               <div className="suggestion-card group overflow-hidden rounded-card border border-line bg-panel">
                 <div className="relative block aspect-[2/3] overflow-hidden bg-raised">
-                  {item.poster ? (
+                  {effectivePoster(posterMap, kind, item.tmdbId, item.poster) ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.poster} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    <img src={effectivePoster(posterMap, kind, item.tmdbId, item.poster) ?? ""} alt="" className="h-full w-full object-cover" loading="lazy" />
                   ) : (
                     <span className="grid h-full w-full place-items-center px-2 text-center font-display text-sm uppercase text-faint">
                       {item.title}
@@ -429,10 +433,10 @@ export function FavouritesEditor({
           <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
             {results.map((r) => (
               <li key={r.tmdbId} className="flex items-center gap-3 rounded-card border border-line bg-inset p-2">
-                {r.poster ? (
+                {effectivePoster(posterMap, kind, r.tmdbId, r.poster) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={r.poster}
+                    src={effectivePoster(posterMap, kind, r.tmdbId, r.poster) ?? ""}
                     alt=""
                     className={`shrink-0 rounded object-cover ${dense ? "h-12 w-8" : "h-16 w-11"}`}
                     loading="lazy"

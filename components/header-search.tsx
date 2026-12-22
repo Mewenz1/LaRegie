@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { usePosterMap } from "./poster-overrides";
+import { effectivePoster } from "@/lib/poster-key";
 import type { MediaKind } from "@/lib/types";
 
 type ApiHit = {
@@ -26,6 +28,7 @@ async function searchKind(kind: MediaKind, q: string): Promise<ApiHit[]> {
 /** Loupe de la barre du haut : cherche un film ou une série et ouvre sa fiche. */
 export function HeaderSearch() {
   const pathname = usePathname() ?? "";
+  const posterMap = usePosterMap();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -195,9 +198,9 @@ export function HeaderSearch() {
                           onClick={() => setOpen(false)}
                           className="group flex items-center gap-3 rounded-card px-2 py-2 transition-colors duration-200 hover:bg-raised"
                         >
-                          {h.poster ? (
+                          {effectivePoster(posterMap, h.kind, h.tmdbId, h.poster) ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={h.poster} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" />
+                            <img src={effectivePoster(posterMap, h.kind, h.tmdbId, h.poster) ?? ""} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" />
                           ) : (
                             <span className="h-14 w-10 shrink-0 rounded bg-raised" aria-hidden="true" />
                           )}
