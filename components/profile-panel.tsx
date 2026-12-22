@@ -71,20 +71,20 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
             kind === "film" ? "from-accent-2 via-accent" : "from-accent via-accent-2"
           }`}
         />
-        <dl className="grid grid-cols-3 gap-2 text-center">
+        <dl className="grid grid-cols-3 gap-1 text-center sm:gap-2">
           <div>
-            <dt className="label text-faint">Vus</dt>
-            <dd className="mt-1 font-display text-2xl tabular-nums leading-none">
+            <dt className="label text-[10px] text-faint sm:text-[11px]">Vus</dt>
+            <dd className="mt-0.5 font-display text-xl tabular-nums leading-none sm:mt-1 sm:text-2xl">
               {profile.totalCount ?? stats.count}
             </dd>
           </div>
           <div>
-            <dt className="label text-faint">Moyenne</dt>
-            <dd className="mt-1 font-display text-2xl tabular-nums leading-none">{average}</dd>
+            <dt className="label text-[10px] text-faint sm:text-[11px]">Moyenne</dt>
+            <dd className="mt-0.5 font-display text-xl tabular-nums leading-none sm:mt-1 sm:text-2xl">{average}</dd>
           </div>
           <div>
-            <dt className="label text-faint">Coups de cœur</dt>
-            <dd className="mt-1 font-display text-2xl tabular-nums leading-none">{stats.favorites}</dd>
+            <dt className="label text-[10px] text-faint sm:text-[11px]">Coups de cœur</dt>
+            <dd className="mt-0.5 font-display text-xl tabular-nums leading-none sm:mt-1 sm:text-2xl">{stats.favorites}</dd>
           </div>
         </dl>
         <div className="mt-5 border-t border-line-soft pt-4">

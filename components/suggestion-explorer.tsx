@@ -315,6 +315,16 @@ function DetailPanel({
           </div>
 
           {rateable && (
+            <>
+              {!isDemo && (
+                <Link
+                  href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
+                  className="chip w-fit px-3.5 py-1.5 text-xs font-medium sm:hidden"
+                >
+                  Détail
+                  <span aria-hidden="true">→</span>
+                </Link>
+              )}
             <div className="rounded-card border border-line bg-inset px-4 py-3">
               <div
                 className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${
@@ -324,7 +334,7 @@ function DetailPanel({
                 {!isDemo && (
                   <Link
                     href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
-                    className="chip px-3.5 py-1.5 text-xs font-medium"
+                    className="chip hidden px-3.5 py-1.5 text-xs font-medium sm:inline-flex"
                   >
                     Détail
                     <span aria-hidden="true">→</span>
@@ -364,6 +374,7 @@ function DetailPanel({
                 </div>
               )}
             </div>
+            </>
           )}
 
           <section>

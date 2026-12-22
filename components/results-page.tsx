@@ -134,16 +134,16 @@ export async function ResultsPage({
             </p>
           )}
         </div>
-        <div className="flex flex-col items-start gap-2 sm:items-end">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-col sm:items-end sm:gap-2">
           <Link
             href={`${base}?importer=1`}
-            className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+            className="whitespace-nowrap text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
           >
             {kind === "film" ? "Importer un export Letterboxd" : "Importer un export Trakt ou TV Time"}
           </Link>
           <Link
             href={`/exclues?type=${kind}`}
-            className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+            className="whitespace-nowrap text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
           >
             Titres exclus ({excludedIds.size})
           </Link>
