@@ -514,6 +514,18 @@ type BuildOptions = {
   seedMinRating?: number;
   /** Évite les requêtes Letterboxd (notes éphémères : réponse rapide). */
   skipLetterboxd?: boolean;
+  /**
+   * N'écrit pas les propositions tout de suite : elles sont renvoyées dans `rows`
+   * pour un remplacement atomique (l'ancienne liste reste visible pendant le calcul).
+   */
+  deferWrite?: boolean;
+};
+
+type BuiltSuggestions = {
+  count: number;
+  excluded: number;
+  warning?: string;
+  rows: Prisma.SuggestionCreateManyInput[];
 };
 
 async function buildSuggestions(
@@ -523,11 +535,12 @@ async function buildSuggestions(
   watchlistIds: Set<number>,
   watchedKeys: WatchedKey[] = [],
   options: BuildOptions = {},
-): Promise<{ count: number; excluded: number; warning?: string }> {
+): Promise<BuiltSuggestions> {
   const seeds = pickSeeds(entries, kind, MAX_SEEDS, options.seedMinRating);
 
   if (seeds.length === 0) {
     return {
+      rows: [],
       count: 0,
       excluded: 0,
       warning:
@@ -788,9 +801,10 @@ async function buildSuggestions(
     });
   }
 
-  if (rows.length) await db.suggestion.createMany({ data: rows });
+  if (!options.deferWrite && rows.length) await db.suggestion.createMany({ data: rows });
 
   return {
+    rows,
     count: rows.length,
     excluded: removedSeen.size,
     warning:
@@ -845,8 +859,16 @@ export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId
 
   const watchedKeys = parseWatchedKeys(profile.watchedKeys);
   const watchlistIds = new Set((await db.watchItem.findMany({ where: { profileId } })).map((w) => w.tmdbId));
-  await db.suggestion.deleteMany({ where: { profileId } });
-  const result = await buildSuggestions(kind, profileId, entries, watchlistIds, watchedKeys, buildOptions);
+  // Calcul d'abord, remplacement ensuite : l'ancienne liste reste affichée pendant
+  // le recalcul (qui peut durer une minute) et si le calcul échoue.
+  const result = await buildSuggestions(kind, profileId, entries, watchlistIds, watchedKeys, {
+    ...buildOptions,
+    deferWrite: true,
+  });
+  await db.$transaction([
+    db.suggestion.deleteMany({ where: { profileId } }),
+    ...(result.rows.length ? [db.suggestion.createMany({ data: result.rows })] : []),
+  ]);
   await db.profile.update({
     where: { id: profileId },
     data: {
