@@ -50,10 +50,7 @@ export function ProfileHero({
       <div className="relative mx-auto flex max-w-6xl flex-col justify-end px-5 pb-10 pt-5 sm:min-h-[760px] sm:pt-24">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <div className="min-w-0 max-w-2xl">
-            <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
-              Mon profil · {isFilm ? "Espace films" : "Espace séries"}
-            </p>
-            <h1 className="mt-3 font-display text-[clamp(2.75rem,7vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em]">
+            <h1 className="font-display text-[clamp(2.75rem,7vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em]">
               {pseudo || (isFilm ? "Ton espace films." : "Ton espace séries.")}
             </h1>
           </div>
