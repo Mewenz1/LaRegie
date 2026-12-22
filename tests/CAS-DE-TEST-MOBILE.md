@@ -69,7 +69,7 @@ Le script lance Chrome installé sur la machine (via `playwright-core`). Il est 
 
 | N° | Cas | Attendu |
 | --- | --- | --- |
-| D01 | En-tête des recommandations | « Trier par : » non visible ; liens import et Titres exclus visibles en haut, l'un sous l'autre. |
+| D01 | En-tête des recommandations | « Trier par : » visible au-dessus des boutons de tri ; liens import et Titres exclus visibles en haut, l'un sous l'autre. |
 | D02 | Bloc de statistiques | Taille d'origine : carte à 20 px, chiffres à 24 px, barres hautes de 80 px. |
 | D03 | Panneau Détail | Le bouton « Détail » reste **dans** le bloc des étoiles. |
 

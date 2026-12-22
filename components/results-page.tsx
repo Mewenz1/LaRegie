@@ -208,8 +208,8 @@ export async function ResultsPage({
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-            <p className="text-[11px] text-muted sm:hidden">Trier par :</p>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[11px] text-muted">Trier par :</p>
             <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier les recommandations">
               {SORTS.map((s) => (
                 <Link

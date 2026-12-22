@@ -429,10 +429,15 @@ async function main() {
     {
       const { context, page } = await openContext(browser, DESKTOP, REAL_TOKEN, false);
 
-      await caseRun("D01", "Ordinateur : liens d'import en haut, pas de « Trier par : »", async () => {
+      await caseRun("D01", "Ordinateur : « Trier par : » au-dessus des boutons, liens d'import en haut", async () => {
         await visit(page, "/films");
         const label = await visibleParagraph(page, "Trier par :");
-        assert(label.length === 0, "« Trier par : » est visible sur ordinateur");
+        assert(label.length === 1, `« Trier par : » visible ${label.length} fois sur ordinateur`);
+        const navTop = await page.evaluate(() => {
+          const el = document.querySelector('nav[aria-label="Trier les recommandations"]');
+          return el ? el.getBoundingClientRect().top : -1;
+        });
+        assert(navTop > 0 && label[0].bottom <= navTop + 1, "« Trier par : » n'est pas au-dessus des boutons sur ordinateur");
         const links = (await visibleRects(page, "main a")).filter(
           (r) => r.text.startsWith("Importer un export") || r.text.startsWith("Titres exclus ("),
         );
