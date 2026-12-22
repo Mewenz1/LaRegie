@@ -24,7 +24,7 @@ const FEATURES = [
   },
   {
     title: "Notes et étoiles",
-    text: "Note ce que tu as vu : un titre noté quitte les suggestions, et « Actualiser les préférences » recalcule le classement.",
+    text: "Note ce que tu as vu : un titre noté quitte les suggestions, et « Actualiser les propositions » recalcule le classement.",
   },
   {
     title: "Genres sur 10",

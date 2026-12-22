@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Collapsible } from "./collapsible";
 import { GuestNotice } from "./guest-notice";
 import { NoProfile } from "./empty-state";
 import { HistoryIncomplete } from "./history-incomplete";
@@ -123,7 +124,7 @@ export async function ResultsPage({
           <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
             {profileName}
           </h1>
-          {profile.source !== "notes" && profile.bio && (
+          {profile.source !== "notes" && profile.bio && !/^Import (de l'export|du fichier)/i.test(profile.bio) && (
             <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>
           )}
           <p className="mt-3 text-[11px] leading-relaxed text-faint">Dernière analyse le {analysed}.</p>
@@ -134,11 +135,6 @@ export async function ResultsPage({
           )}
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <p className="font-display text-4xl tabular-nums leading-none">
-            {historyComplete ? sorted.length : "—"}
-            <span className="label ml-2 text-faint">suggestions</span>
-          </p>
-          <RefreshButton kind={kind} />
           <Link
             href={`${base}?importer=1`}
             className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
@@ -173,9 +169,8 @@ export async function ResultsPage({
             <>
           <div className="card-surface relative z-20 space-y-3 p-4" aria-label="Filtres genre, continent et pays">
             {genres.length > 0 && (
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:gap-y-2">
-                <h2 className="label text-faint sm:w-20 sm:shrink-0 sm:pt-1">Genre</h2>
-                <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+              <Collapsible title="Genre">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {genres.map((g) => (
                     <Link
                       key={g.slug}
@@ -185,43 +180,38 @@ export async function ResultsPage({
                       <span className="truncate">{g.name}</span>
                     </Link>
                   ))}
+                  <GenreExclude path={base} sort={sort} genres={genres} current={current} />
                 </div>
-                <GenreExclude path={base} sort={sort} genres={genres} current={current} />
-              </div>
+              </Collapsible>
             )}
 
-            <div className="flex flex-col gap-2 border-t border-line-soft pt-3 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4 sm:gap-y-2">
-              <h2 className="label text-faint sm:w-20 sm:shrink-0 sm:pt-1">Continent</h2>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                {CONTINENTS.map((c) => (
-                  <Link
-                    key={c.slug}
-                    href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
-                    className="chip max-w-full px-2.5 py-1.5 text-[11px]"
-                  >
-                    <span className="truncate">{c.name}</span>
-                  </Link>
-                ))}
-              </div>
+            <div className="border-t border-line-soft pt-3">
+              <Collapsible title="Continent">
+                <div className="flex flex-wrap gap-1.5">
+                  {CONTINENTS.map((c) => (
+                    <Link
+                      key={c.slug}
+                      href={hrefWith(`${base}/continent/${c.slug}`, { exclude: current })}
+                      className="chip max-w-full px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="truncate">{c.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              </Collapsible>
             </div>
 
-            <div className="flex flex-col gap-2 border-t border-line-soft pt-3 sm:flex-row sm:items-center sm:gap-x-4 sm:gap-y-2">
-              <h2 className="label text-faint sm:w-20 sm:shrink-0">Pays</h2>
-              <CountrySelect base={base} sans={current} />
+            <div className="border-t border-line-soft pt-3">
+              <Collapsible title="Pays">
+                <CountrySelect base={base} sans={current} />
+              </Collapsible>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs text-faint">
-                {sorted.length} titre{sorted.length > 1 ? "s" : ""} · classés par score de correspondance
-              </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-faint">
-                Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
-                Une croix sur une carte exclut le titre des propositions.
-                {current ? " Un genre est exclu de cette liste." : ""}
-              </p>
-            </div>
+            <p className="text-xs text-faint">
+              {sorted.length} titre{sorted.length > 1 ? "s" : ""} · classés par score de correspondance
+            </p>
             <nav className="flex flex-wrap gap-1.5" aria-label="Trier les recommandations">
               {SORTS.map((s) => (
                 <Link
@@ -238,11 +228,26 @@ export async function ResultsPage({
             </nav>
           </div>
 
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="font-display text-4xl tabular-nums leading-none">
+              {historyComplete ? sorted.length : "—"}
+              <span className="label ml-2 text-faint">suggestions</span>
+            </p>
+            <RefreshButton kind={kind} />
+          </div>
+
           <SuggestionExplorer items={sorted} rateable needsSync={profile.prefsDirty} />
             </>
           )}
         </div>
       </div>
+      {historyComplete && (
+        <p className="mt-10 max-w-3xl text-[11px] leading-relaxed text-faint">
+          Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
+          Une croix sur une carte exclut le titre des propositions.
+          {current ? " Un genre est exclu de cette liste." : ""}
+        </p>
+      )}
       {historyComplete && sorted.length > 0 && <GuestNotice />}
       </div>
     </main>

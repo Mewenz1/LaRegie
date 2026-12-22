@@ -33,7 +33,6 @@ export function SiteHeader() {
   const router = useRouter();
   const [isAccount, setIsAccount] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Bouton de compte : « Créer un compte » pour un invité, menu « Mon profil » une fois connecté.
@@ -54,16 +53,6 @@ export function SiteHeader() {
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
-
-  // Barre transparente en haut de page, fond de verre seulement quand on défile.
-  useEffect(() => {
-    function onScroll() {
-      setScrolled(window.scrollY > 8);
-    }
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -113,9 +102,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header
-      className={`relative z-40 transition-colors duration-300 ${scrolled ? "nav-glass" : "bg-transparent"}`}
-    >
+    <header className="relative z-40">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-5">
         <Link href="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5" aria-label="La Régie, accueil">
           <LogoMark className="h-5 w-5 shrink-0 sm:h-7 sm:w-7" />

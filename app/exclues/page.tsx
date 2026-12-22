@@ -30,12 +30,6 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
       <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Titres exclus.
       </h1>
-      <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
-        {kind === "film"
-          ? "Les films que tu as retirés des propositions avec la croix. Ouvre leur fiche pour les noter avec des étoiles, ou enlève-les des exclus pour qu'ils puissent réapparaître dans les propositions."
-          : "Les séries que tu as retirées des propositions avec la croix. Ouvre leur fiche pour les noter avec des étoiles, ou enlève-les des exclus pour qu'elles puissent réapparaître dans les propositions."}
-      </p>
-
       <section className="mt-8 space-y-5" aria-label={`${label} exclus`}>
         <div>
           <p className="label text-accent">{label}</p>

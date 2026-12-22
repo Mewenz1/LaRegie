@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 export function RefreshNotesButton({
   kind,
   dirty = false,
-  label = "Actualiser les préférences",
+  label = "Actualiser les propositions",
 }: {
   kind: "film" | "tv";
   /** Vrai si des notes ont changé depuis le dernier calcul : bouton mis en avant. */

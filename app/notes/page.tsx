@@ -12,7 +12,7 @@ import { cleanImportWarning } from "@/lib/profile";
 import { RECENT_SEED_LIMIT, loadRecentPicks, sortByRecency } from "@/lib/recent-picks";
 import { getViewer } from "@/lib/owner";
 import { getPrefs, type PrefsView } from "@/lib/prefs";
-import { applyPlatformFilter, loadProfile, loadSuggestions, sortSuggestions } from "@/lib/results";
+import { applyPlatformFilter, loadProfile } from "@/lib/results";
 import type { EnrichedTitle, MediaKind, ProfileView, SuggestionView } from "@/lib/types";
 
 /** Nombre de titres récents affichés dans la liste de la page Noter. */
@@ -59,6 +59,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   let items: SuggestionView[] = [];
   let rated: RatedItem[] = [];
   let recent: RatedItem[] = [];
+  let hasRecent = false;
   let warning: string | null = null;
   let needsRefresh = false;
   if (profile) {
@@ -86,17 +87,15 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
     // Les 20 derniers titres servent aux recommandations ; la liste n'en montre que 10.
     const recentSeeds = ordered.slice(0, RECENT_SEED_LIMIT);
     recent = recentSeeds.slice(0, NOTES_RECENT_LIMIT).map(toRated);
+    hasRecent = recentSeeds.length > 0;
 
-    // Propositions liées aux derniers titres ajoutés ; repli sur les suggestions enregistrées.
-    const profileRow = await db.profile.findUnique({ where: { id: profile.id }, select: { watchedKeys: true } });
-    const watchedKeys = parseWatchedKeys(profileRow?.watchedKeys ?? null);
-    const picks = await loadRecentPicks(kind, profile, recentSeeds, watchedKeys);
-    if (picks.length > 0) {
+    // Propositions liées aux derniers titres ajoutés. Sans activité récente, rien n'est proposé.
+    if (hasRecent) {
+      const profileRow = await db.profile.findUnique({ where: { id: profile.id }, select: { watchedKeys: true } });
+      const watchedKeys = parseWatchedKeys(profileRow?.watchedKeys ?? null);
+      const picks = await loadRecentPicks(kind, profile, recentSeeds, watchedKeys);
       // L'ordre de loadRecentPicks est déjà le bon : suites, mêmes réalisateurs et mêmes pays en tête.
       items = withoutExcluded(applyPlatformFilter(picks, prefs), excludedIds);
-    } else {
-      const suggestions = await loadSuggestions(kind, effective);
-      items = withoutExcluded(sortSuggestions(applyPlatformFilter(suggestions.items, prefs), "score"), excludedIds);
     }
     warning = cleanImportWarning(profile.lastError);
     needsRefresh = Boolean(profile.prefsDirty && entries.length > 0);
@@ -113,34 +112,34 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
         Note ce que tu as vu.
       </h1>
-      <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-        <NotesBoard kind={kind} rated={rated} recent={recent} />
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <NotesBoard kind={kind} rated={rated} recent={recent} />
+        </div>
 
         <section className="min-w-0 space-y-6" aria-label="Propositions">
           <div>
             <p className="label text-accent">Propositions {label.toLowerCase()}</p>
             <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-              <h2 className="font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
+              <h2 className="min-w-0 break-words font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
                 {items.length > 0
                   ? kind === "film"
                     ? "Films selon ton activité récente"
                     : "Séries selon ton activité récente"
-                  : "Tes propositions arrivent"}
+                  : hasRecent
+                    ? "Tes propositions arrivent"
+                    : "Pas d'activité récente"}
               </h2>
               {rated.length > 0 && <RefreshNotesButton kind={kind} dirty={needsRefresh} />}
             </div>
             {needsRefresh && (
               <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
-                Tes notes ont changé : clique sur « Actualiser les préférences » pour recalculer les propositions.
+                Tes notes ont changé : clique sur « Actualiser les propositions » pour recalculer les propositions.
               </p>
             )}
-            {items.length === 0 && (
+            {items.length === 0 && hasRecent && (
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
-                {rated.length > 0
-                  ? "Clique sur « Actualiser les préférences » pour lancer les suggestions."
-                  : isFilm
-                    ? "Note au moins un film avec 3 étoiles ou plus pour lancer les suggestions."
-                    : "Note au moins une série avec 3 étoiles ou plus pour lancer les suggestions."}
+                Clique sur « Actualiser les propositions » pour lancer les suggestions.
               </p>
             )}
             {warning && (

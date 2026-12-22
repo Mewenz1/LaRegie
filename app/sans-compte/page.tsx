@@ -134,7 +134,7 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
                   {notesCtx?.needsRefresh ? (
                     <>
                       <span className="font-semibold text-fg">Tes notes ont changé.</span> Clique sur
-                      « Actualiser les préférences » pour recalculer le classement et les propositions.
+                      « Actualiser les propositions » pour recalculer le classement et les propositions.
                     </>
                   ) : ratedCount > 0 ? (
                     <>
@@ -143,7 +143,7 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
                   ) : (
                     <>
                       Note un titre avec les étoiles : il quitte les propositions. Ensuite, « Actualiser les
-                      préférences » recalcule le classement selon tes notes.
+                      propositions » recalcule le classement selon tes notes.
                     </>
                   )}
                 </p>

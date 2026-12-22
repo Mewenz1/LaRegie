@@ -225,12 +225,14 @@
     -webkit-backdrop-filter: blur(var(--blur-panel));
   }
 
-  .nav-glass {
-    background-color: var(--color-nav);
-    backdrop-filter: blur(var(--blur-nav));
-    -webkit-backdrop-filter: blur(var(--blur-nav));
-    border-top: 1px solid var(--color-line);
+  .collapsible > summary::-webkit-details-marker {
+    display: none;
   }
+
+  .collapsible[open] .collapsible-chevron {
+    transform: rotate(180deg);
+  }
+
 
   /* Panneau de droite (fiche d'un titre) : fond opaque, très sombre, sans transparence. */
   .quick-panel {
