@@ -64,7 +64,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
         : `${stats.average.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 10`;
   return (
     <aside className="space-y-4" aria-label="Profil de goûts">
-      <div className="card-surface relative overflow-hidden p-5">
+      <div className="card-surface relative overflow-hidden p-4 sm:p-5">
         <span
           aria-hidden="true"
           className={`absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r to-transparent ${
@@ -87,11 +87,11 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
             <dd className="mt-0.5 font-display text-xl tabular-nums leading-none sm:mt-1 sm:text-2xl">{stats.favorites}</dd>
           </div>
         </dl>
-        <div className="mt-5 border-t border-line-soft pt-4">
+        <div className="mt-3 border-t border-line-soft pt-3 sm:mt-5 sm:pt-4">
           <h2 className="label text-faint">Notes par étoile</h2>
           {stats.rated > 0 ? (
             <div
-              className="rating-chart mt-6 flex items-end gap-1.5"
+              className="rating-chart mt-4 flex items-end gap-1.5 sm:mt-6"
               role="img"
               aria-label="Nombre de titres par note, de 0,5 à 5 étoiles"
             >
@@ -101,7 +101,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
                   className="group relative flex min-w-0 flex-1 flex-col items-center gap-1.5"
                   title={`${r.count} titre${r.count > 1 ? "s" : ""} à ${r.stars.toLocaleString("fr-FR")} étoile${r.stars > 1 ? "s" : ""}`}
                 >
-                  <span className="flex h-20 w-full items-end justify-center">
+                  <span className="flex h-14 w-full items-end justify-center sm:h-20">
                     <span
                       className={`relative w-full max-w-[18px] rounded-t-[4px] ${
                         r.count > 0 ? "rating-bar" : "bg-raised"

@@ -134,16 +134,16 @@ export async function ResultsPage({
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-col sm:items-end sm:gap-2">
+        <div className="flex flex-nowrap items-center gap-x-2.5 sm:flex-col sm:items-end sm:gap-2">
           <Link
             href={`${base}?importer=1`}
-            className="whitespace-nowrap text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+            className="whitespace-nowrap text-[10px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent sm:text-[11px]"
           >
             {kind === "film" ? "Importer un export Letterboxd" : "Importer un export Trakt ou TV Time"}
           </Link>
           <Link
             href={`/exclues?type=${kind}`}
-            className="whitespace-nowrap text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
+            className="whitespace-nowrap text-[10px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent sm:text-[11px]"
           >
             Titres exclus ({excludedIds.size})
           </Link>
@@ -209,13 +209,13 @@ export async function ResultsPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <nav className="flex flex-wrap gap-1.5" aria-label="Trier les recommandations">
+            <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier les recommandations">
               {SORTS.map((s) => (
                 <Link
                   key={s.key}
                   href={hrefWith(base, { sort: s.key, exclude: current })}
                   aria-current={sort === s.key ? "true" : undefined}
-                  className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${
+                  className={`whitespace-nowrap px-2 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
                     sort === s.key ? "chip chip-active" : "chip"
                   }`}
                 >
