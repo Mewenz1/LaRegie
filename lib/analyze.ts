@@ -23,7 +23,8 @@ import { cacheSet } from "./cache";
 import { countryCodeFromName, countryName } from "./countries";
 import { buildAffinities, MIN_SCORE, rankCandidates, scoreCandidate, type Candidate } from "./recommend";
 import { seriesGraphRatings } from "./seriesgraph";
-import { todayIso } from "./agenda";
+import { isIsoDate, todayIso } from "./agenda";
+import { averageSeasonRatings } from "./seasons";
 import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { requireOwner } from "./owner";
 import { getPrefs, platformSuggestionsKey, savePrefs } from "./prefs";
@@ -1122,6 +1123,7 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
     });
     if (!entry) return { seen: false };
     await db.entry.delete({ where: { id: entry.id } });
+    await db.seasonEntry.deleteMany({ where: { profileId: target.id, tmdbId } }).catch(() => undefined);
     if (target.source === NOTES_SOURCE) {
       const remaining = await syncNotesProfile(target.id, true);
       if (remaining === 0) {
@@ -1224,6 +1226,168 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
   }
   await db.suggestion.deleteMany({ where: { profileId: target.id, tmdbId } }).catch(() => undefined);
   return { seen: true };
+}
+
+/**
+ * Enregistre la note et/ou la date de fin d'une saison de série.
+ * La note de la série (Entry.rating) devient la moyenne des saisons notées.
+ */
+export async function setSeasonEntry(
+  ownerId: string,
+  tmdbId: number,
+  season: number,
+  change: { stars?: number | null; date?: string | null },
+) {
+  if (!Number.isInteger(season) || season < 1 || season > 100) {
+    throw new AnalyzeError("Numéro de saison invalide.");
+  }
+  let rating: number | null | undefined;
+  if ("stars" in change) {
+    if (change.stars === null) rating = null;
+    else {
+      const stars = Number(change.stars);
+      if (!Number.isFinite(stars) || stars < 0.5 || stars > 5) {
+        throw new AnalyzeError("La note doit être comprise entre 0,5 et 5 étoiles.");
+      }
+      const half = Math.round(stars * 2) / 2;
+      rating = Math.round(half * 20) / 10;
+    }
+  }
+  let date: string | null | undefined;
+  if ("date" in change) {
+    if (change.date === null) date = null;
+    else {
+      const value = String(change.date).trim();
+      if (!isIsoDate(value)) throw new AnalyzeError("Choisis une date valide.");
+      date = value;
+    }
+  }
+  if (rating === undefined && date === undefined) throw new AnalyzeError("Rien à enregistrer.");
+
+  const kind: MediaKind = "tv";
+  const prefs = await getPrefs(ownerId);
+  const activeId = prefs.tvProfileId;
+  const active = activeId
+    ? await db.profile.findUnique({
+        where: { id: activeId },
+        select: { id: true, source: true, watchedKeys: true },
+      })
+    : null;
+
+  // Sans profil actif (démo ou aucun) : on crée le profil « notes » et on l'active.
+  let target: { id: string; source: string };
+  if (active && active.source !== "demo") {
+    target = active;
+  } else {
+    const notes = await findNotesProfile(kind, ownerId);
+    const profileId = notes?.id ?? notesProfileId(ownerId, kind);
+    if (!notes) {
+      await db.profile.create({
+        data: {
+          id: profileId,
+          kind,
+          source: NOTES_SOURCE,
+          username: ownerId,
+          displayName: "Mes notes",
+          bio: "Séries notées sur le site (étoiles sur 5).",
+          totalCount: 0,
+          historyRead: 0,
+          historyComplete: true,
+        },
+      });
+    }
+    target = { id: profileId, source: NOTES_SOURCE };
+    if (await shouldActivateNotes(ownerId, kind, profileId)) await activate(kind, profileId, ownerId);
+  }
+
+  // Le titre doit exister dans le profil cible (sinon on le crée depuis TMDB).
+  const existingEntry = await db.entry.findUnique({
+    where: { profileId_tmdbId: { profileId: target.id, tmdbId } },
+    select: { id: true },
+  });
+  if (!existingEntry) {
+    await assertTmdb();
+    const detail = await getTitle(kind, tmdbId).catch((err) => {
+      if (err instanceof TmdbError) throw err;
+      throw new AnalyzeError("Cette série est introuvable sur TMDB.");
+    });
+    await db.entry.create({
+      data: {
+        profileId: target.id,
+        tmdbId,
+        title: detail.title,
+        year: detail.year,
+        rating: null,
+        watchedAt: rating ? todayIso() : null,
+        poster: detail.poster,
+        genres: JSON.stringify(detail.genres),
+        countryCode: detail.countryCode,
+        countryName: detail.countryName,
+        director: detail.director,
+      },
+    });
+    if (target.source === NOTES_SOURCE) {
+      await syncNotesProfile(target.id, false);
+    } else if (active && target.id === active.id) {
+      const keys = parseWatchedKeys(active.watchedKeys);
+      if (!keys.some((k) => k.tmdbId === tmdbId)) {
+        keys.push({ tmdbId, title: detail.title, year: detail.year });
+      }
+      await db.profile.update({
+        where: { id: active.id },
+        data: { watchedKeys: JSON.stringify(keys), totalCount: { increment: 1 }, historyRead: { increment: 1 } },
+      });
+      await db.suggestion.deleteMany({ where: { profileId: active.id, tmdbId } }).catch(() => undefined);
+    }
+    await db.excludedTitle.deleteMany({ where: { ownerId, kind, tmdbId } }).catch(() => undefined);
+  }
+
+  // Écrit la saison dans un profil, puis recalcule la note de la série.
+  async function applyTo(profileId: string): Promise<void> {
+    const key = { profileId, tmdbId, season };
+    const current = await db.seasonEntry.findUnique({
+      where: { profileId_tmdbId_season: key },
+      select: { id: true, rating: true, watchedAt: true },
+    });
+    const nextRating = rating !== undefined ? rating : current?.rating ?? null;
+    const nextDate = date !== undefined ? date : current?.watchedAt ?? null;
+    if (nextRating == null && nextDate == null) {
+      if (current) await db.seasonEntry.delete({ where: { id: current.id } });
+    } else {
+      await db.seasonEntry.upsert({
+        where: { profileId_tmdbId_season: key },
+        create: { profileId, tmdbId, season, rating: nextRating, watchedAt: nextDate },
+        update: { rating: nextRating, watchedAt: nextDate },
+      });
+    }
+    const rows = await db.seasonEntry.findMany({
+      where: { profileId, tmdbId },
+      select: { rating: true },
+    });
+    const average = averageSeasonRatings(rows.map((r) => r.rating));
+    if (average != null) {
+      await db.entry.update({
+        where: { profileId_tmdbId: { profileId, tmdbId } },
+        data: { rating: average },
+      });
+      await db.profile.update({ where: { id: profileId }, data: { prefsDirty: true } }).catch(() => undefined);
+    }
+  }
+
+  await applyTo(target.id);
+
+  // Profil importé actif : on copie la saison dans le profil « notes » s'il existe.
+  if (target.source !== NOTES_SOURCE) {
+    const notes = await findNotesProfile(kind, ownerId).catch(() => null);
+    if (notes && notes.id !== target.id) {
+      const notesEntry = await db.entry.findUnique({
+        where: { profileId_tmdbId: { profileId: notes.id, tmdbId } },
+        select: { id: true },
+      });
+      if (notesEntry) await applyTo(notes.id);
+    }
+  }
+  return { ok: true };
 }
 
 /**

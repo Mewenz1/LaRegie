@@ -15,4 +15,3 @@
   - Titres les plus anciens et les plus récents vus.
   - Comparaison du nombre de titres avec les autres utilisateurs (demande une référence : données publiques, comptes du site ou paliers fixes).
 - Page Vus Séries : ajouter une partie « en cours de visionnage ».
-- Fiches séries : noter chaque saison, avec la moyenne comme note de la série (ou une note unique pour la série entière).

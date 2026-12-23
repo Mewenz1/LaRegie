@@ -28,6 +28,7 @@ model Profile {
   fetchedAt   DateTime @default(now())
   lastError   String?
   entries     Entry[]
+  seasons     SeasonEntry[]
   watchlist   WatchItem[]
   suggestions Suggestion[]
 
@@ -51,6 +52,19 @@ model Entry {
 
   @@unique([profileId, tmdbId])
   @@index([profileId])
+}
+
+model SeasonEntry {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  tmdbId    Int
+  season    Int
+  rating    Float? // note de la saison sur 10
+  watchedAt String? // jour de fin de saison AAAA-MM-JJ
+
+  @@unique([profileId, tmdbId, season])
+  @@index([profileId, tmdbId])
 }
 
 model WatchItem {

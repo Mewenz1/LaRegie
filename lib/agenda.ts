@@ -106,6 +106,109 @@ export function formatWatchMonth(month: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/* ----------------- Agenda des séries : par semaine ----------------- */
+
+export type AgendaSeason = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  poster: string | null;
+  season: number;
+  rating: number | null;
+  watchedAt: string | null;
+};
+
+export type AgendaWeek<T extends AgendaEntry> = {
+  /** Lundi de la semaine « AAAA-MM-JJ ». */
+  start: string;
+  /** Dimanche de la semaine « AAAA-MM-JJ ». */
+  end: string;
+  entries: T[];
+};
+
+/** Jour « AAAA-MM-JJ » d'un nombre de jours après une date. */
+function addDays(day: string, days: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Lundi de la semaine d'un jour « AAAA-MM-JJ » (semaine du lundi au dimanche). */
+export function weekStartOf(day: string): string | null {
+  const key = watchDateKey(day);
+  if (!key) return null;
+  const d = new Date(`${key}T00:00:00Z`);
+  const offset = (d.getUTCDay() + 6) % 7;
+  return addDays(key, -offset);
+}
+
+/**
+ * Regroupe des titres par semaine (lundi → dimanche), de la plus récente à la plus ancienne.
+ * Dans une semaine, trie par titre puis par numéro de saison.
+ */
+export function groupByWatchWeek<T extends AgendaEntry>(entries: T[]): AgendaWeek<T>[] {
+  const map = new Map<string, T[]>();
+  for (const entry of entries) {
+    const start = weekStartOf(entry.watchedAt ?? "");
+    if (!start) continue;
+    const list = map.get(start);
+    if (list) list.push(entry);
+    else map.set(start, [entry]);
+  }
+  const seasonOf = (e: T) => {
+    const s = (e as unknown as { season?: unknown }).season;
+    return typeof s === "number" ? s : 0;
+  };
+  return [...map.entries()]
+    .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+    .map(([start, list]) => ({
+      start,
+      end: addDays(start, 6),
+      entries: [...list].sort(
+        (a, b) =>
+          a.title.localeCompare(b.title, "fr") || seasonOf(a) - seasonOf(b) || a.tmdbId - b.tmdbId,
+      ),
+    }));
+}
+
+const MONTH_ONLY = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
+const MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** « Semaine du 21 au 27 décembre » (avec l'année si la semaine change d'année). */
+export function formatWatchWeek(start: string, end?: string): string {
+  const s = watchDateKey(start);
+  if (!s) return start;
+  const e = watchDateKey(end ?? addDays(s, 6)) ?? s;
+  const sd = new Date(`${s}T00:00:00Z`);
+  const ed = new Date(`${e}T00:00:00Z`);
+  const sameYear = sd.getUTCFullYear() === ed.getUTCFullYear();
+  const sameMonth = sameYear && sd.getUTCMonth() === ed.getUTCMonth();
+  const dayS = sd.getUTCDate();
+  const dayE = ed.getUTCDate();
+  if (sameMonth) {
+    return `Semaine du ${dayS} au ${dayE} ${MONTH_ONLY.format(sd)}`;
+  }
+  if (sameYear) {
+    return `Semaine du ${dayS} ${MONTH_ONLY.format(sd)} au ${dayE} ${MONTH_ONLY.format(ed)}`;
+  }
+  return `Semaine du ${dayS} ${MONTH_YEAR.format(sd)} au ${dayE} ${MONTH_YEAR.format(ed)}`;
+}
+
+/** true si la semaine [start, end] contient au moins un jour du mois « AAAA-MM ». */
+export function weekInMonth(start: string, end: string, month: string): boolean {
+  return monthKeyOf(start) === month || monthKeyOf(end) === month || (start < `${month}-01` && end >= `${month}-01`);
+}
+
+/** Mois « AAAA-MM » touchés par des semaines, du plus récent au plus ancien. */
+export function monthsOfWeeks(weeks: { start: string; end: string }[]): string[] {
+  const months = new Set<string>();
+  for (const w of weeks) {
+    months.add(monthKeyOf(w.start));
+    months.add(monthKeyOf(w.end));
+  }
+  return [...months].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+}
+
 /** Date du jour au format « AAAA-MM-JJ » (heure locale). */
 export function todayIso(now: Date = new Date()): string {
   const y = now.getFullYear();

@@ -181,12 +181,19 @@ type DetailResponse = {
   runtime?: number | null;
   number_of_seasons?: number | null;
   number_of_episodes?: number | null;
+  seasons?: { season_number?: number | null; air_date?: string | null; episode_count?: number | null }[] | null;
   next_episode_to_air?: {
     air_date?: string | null;
     season_number?: number | null;
     episode_number?: number | null;
     name?: string | null;
   } | null;
+};
+
+export type TmdbSeason = {
+  number: number;
+  year: number | null;
+  episodes: number | null;
 };
 
 export type NextEpisode = {
@@ -218,11 +225,25 @@ export type TmdbTitle = {
   runtime: number | null;
   /** Nombre de saisons d'une série (null pour un film). */
   seasons: number | null;
+  /** Liste des saisons numérotées (sans les spéciaux), pour la note par saison. */
+  seasonList: TmdbSeason[];
   /** Nombre d'épisodes d'une série (null pour un film). */
   episodes: number | null;
   /** Prochain épisode d'une série (null si aucun, ou pour un film). */
   nextEpisode: NextEpisode | null;
 };
+
+function seasonListOf(d: DetailResponse, seasonCount: number): TmdbSeason[] {
+  const fromTmdb = (d.seasons ?? [])
+    .filter((s) => (s.season_number ?? 0) >= 1 && (s.episode_count ?? 0) > 0)
+    .map((s) => ({
+      number: s.season_number as number,
+      year: Number((s.air_date ?? "").slice(0, 4)) || null,
+      episodes: (s.episode_count ?? 0) > 0 ? (s.episode_count as number) : null,
+    }));
+  if (fromTmdb.length) return fromTmdb.sort((a, b) => a.number - b.number);
+  return Array.from({ length: Math.max(0, seasonCount) }, (_, i) => ({ number: i + 1, year: null, episodes: null }));
+}
 
 function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
   const codes = [
@@ -255,6 +276,7 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
         : null,
     runtime: kind === "film" && (d.runtime ?? 0) > 0 ? (d.runtime as number) : null,
     seasons: kind === "tv" && (d.number_of_seasons ?? 0) > 0 ? (d.number_of_seasons as number) : null,
+    seasonList: kind === "tv" ? seasonListOf(d, d.number_of_seasons ?? 0) : [],
     episodes: kind === "tv" && (d.number_of_episodes ?? 0) > 0 ? (d.number_of_episodes as number) : null,
     nextEpisode:
       kind === "tv" && d.next_episode_to_air?.air_date

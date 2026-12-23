@@ -6,6 +6,7 @@ import { NoProfile } from "@/components/empty-state";
 import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
 import { PosterPicker } from "@/components/poster-picker";
+import { SeasonRatings } from "@/components/season-ratings";
 import { SpaceNav } from "@/components/space-nav";
 import { TitleRating } from "@/components/title-rating";
 import { WatchlistButton } from "@/components/watchlist-button";
@@ -14,6 +15,7 @@ import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { getViewer } from "@/lib/owner";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
+import { db } from "@/lib/db";
 import { loadProfile } from "@/lib/results";
 import {
   filmPhysicalRelease,
@@ -106,6 +108,16 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   let providersError = false;
   let physicalDate: string | null = null;
   let similar: SimilarTitle[] = [];
+  /** Notes et dates de fin déjà enregistrées par saison (séries). */
+  const seasonRows =
+    !isFilm && profile
+      ? await db.seasonEntry
+          .findMany({
+            where: { profileId: profile.id, tmdbId },
+            select: { season: true, rating: true, watchedAt: true },
+          })
+          .catch(() => [])
+      : [];
   if (hasTmdbKey()) {
     // Films similaires : on retire les films déjà vus et les films exclus.
     const seenIds = new Set((profile?.entries ?? []).map((e) => e.tmdbId));
@@ -169,6 +181,23 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
           ...(detail.episodes ? [{ label: "Épisodes", value: detail.episodes.toLocaleString("fr-FR") }] : []),
         ]
     : [];
+  // Liste des saisons : numéros TMDB + saisons déjà enregistrées (si TMDB ne répond pas).
+  const seasonByNumber = new Map(seasonRows.map((r) => [r.season, r]));
+  const tmdbSeasons = detail?.seasonList ?? [];
+  const seasonRatings = isFilm
+    ? []
+    : [...new Set([...tmdbSeasons.map((s) => s.number), ...seasonRows.map((r) => r.season)])]
+        .sort((a, b) => a - b)
+        .map((number) => {
+          const meta = tmdbSeasons.find((s) => s.number === number);
+          const row = seasonByNumber.get(number);
+          return {
+            number,
+            year: meta?.year ?? null,
+            rating: row?.rating ?? null,
+            watchedAt: row?.watchedAt ?? null,
+          };
+        });
   const nextEpisode = detail && !isFilm ? nextEpisodeFact(detail) : null;
   const facts = [
     ...analysis.facts.slice(0, 1),
@@ -275,6 +304,10 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               <p className="mt-2 text-[11px] text-faint">TMDB ne répond pas : le résumé et les images manquent.</p>
             )}
           </section>
+
+          {!isFilm && seasonRatings.length > 0 && (
+            <SeasonRatings tmdbId={tmdbId} title={view.title} seasons={seasonRatings} />
+          )}
 
           <section aria-labelledby="ou-regarder">
             <h2 id="ou-regarder" className="label text-faint">
