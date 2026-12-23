@@ -102,7 +102,7 @@ describe("agenda séries par semaine", () => {
     expect(weekStartOf("pas une date")).toBeNull();
   });
 
-  test("groupe par semaine, de la plus récente à la plus ancienne, trie par titre puis saison", () => {
+  test("groupe par semaine, de la plus récente à la plus ancienne, jour le plus petit en bas", () => {
     const weeks = groupByWatchWeek([
       season(2, "The Office", 1, "2026-12-22"),
       season(1, "Dexter", 2, "2026-12-23"),
@@ -113,9 +113,9 @@ describe("agenda séries par semaine", () => {
     expect(weeks.map((w) => w.start)).toEqual(["2026-12-21", "2026-12-07"]);
     expect(weeks[0].end).toBe("2026-12-27");
     expect(weeks[0].entries.map((e) => `${e.title} S${e.season}`)).toEqual([
-      "Dexter S1",
       "Dexter S2",
       "The Office S1",
+      "Dexter S1",
     ]);
     expect(weeks[1].entries.map((e) => e.title)).toEqual(["Vieux"]);
   });

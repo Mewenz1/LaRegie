@@ -173,14 +173,19 @@ export function groupByWatchWeek<T extends AgendaEntry>(entries: T[]): AgendaWee
     const s = (e as unknown as { season?: unknown }).season;
     return typeof s === "number" ? s : 0;
   };
+  const dayOf = (e: T) => watchDateKey(e.watchedAt) ?? "";
   return [...map.entries()]
     .sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
     .map(([start, list]) => ({
       start,
       end: addDays(start, 6),
+      // Ordre chronologique inverse : le jour le plus récent en haut, le plus petit en bas.
       entries: [...list].sort(
         (a, b) =>
-          a.title.localeCompare(b.title, "fr") || seasonOf(a) - seasonOf(b) || a.tmdbId - b.tmdbId,
+          dayOf(b).localeCompare(dayOf(a)) ||
+          a.title.localeCompare(b.title, "fr") ||
+          seasonOf(a) - seasonOf(b) ||
+          a.tmdbId - b.tmdbId,
       ),
     }));
 }

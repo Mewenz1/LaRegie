@@ -33,7 +33,21 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   const entries = profile.entries;
   // Films : un groupe par jour. Séries : un groupe par semaine (lundi → dimanche), une ligne par saison datée.
-  const allDays = isFilm ? groupByWatchDay(entries) : [];
+  // Films : dans un jour, l'ordre de saisie (ordre de création des entrées).
+  let filmDays = isFilm ? groupByWatchDay(entries) : [];
+  if (isFilm) {
+    const rows = await db.entry
+      .findMany({ where: { profileId: profile.id }, orderBy: { id: "asc" } })
+      .catch(() => null);
+    if (rows?.length) {
+      const byId = new Map(entries.map((e) => [e.tmdbId, e]));
+      const ordered = rows
+        .map((r) => byId.get(r.tmdbId))
+        .filter((e): e is (typeof entries)[number] => Boolean(e));
+      if (ordered.length) filmDays = groupByWatchDay(ordered);
+    }
+  }
+  const allDays = filmDays;
   let allWeeks: AgendaWeek<AgendaSeason>[] = [];
   if (!isFilm) {
     const rows = await db.seasonEntry.findMany({

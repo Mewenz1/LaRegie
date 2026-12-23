@@ -52,7 +52,7 @@ export function SeasonRatings({
   const ratingOf = (s: SeasonRatingRow) => (ratings[s.number] !== undefined ? ratings[s.number] : s.rating);
   const dateOf = (s: SeasonRatingRow) => dates[s.number] ?? (s.watchedAt ? s.watchedAt.slice(0, 10) : "");
 
-  async function save(season: number, body: { stars?: number; date?: string | null }) {
+  async function save(season: number, body: { stars?: number | null; date?: string | null }) {
     setBusy(season);
     setError(null);
     try {
@@ -78,6 +78,11 @@ export function SeasonRatings({
     await save(s.number, { stars });
     // En cas d'erreur, on revient à l'ancienne valeur au prochain rendu serveur.
     if (previous === null) setRatings((prev) => ({ ...prev, [s.number]: prev[s.number] ?? previous }));
+  }
+
+  async function clearRating(s: SeasonRatingRow) {
+    setRatings((prev) => ({ ...prev, [s.number]: null }));
+    await save(s.number, { stars: null });
   }
 
   async function changeDate(s: SeasonRatingRow, date: string) {
@@ -120,13 +125,27 @@ export function SeasonRatings({
               </span>
               {!s.upcoming && (
                 <>
-                  <StarPicker
-                    value={(rating ?? 0) / 2}
-                    disabled={isBusy}
-                    onSelect={(n) => void rate(s, n)}
-                    label={`Note de la saison ${s.number} de ${title}`}
-                    size="sm"
-                  />
+                  <span className="flex items-center gap-1">
+                    <StarPicker
+                      value={(rating ?? 0) / 2}
+                      disabled={isBusy}
+                      onSelect={(n) => void rate(s, n)}
+                      label={`Note de la saison ${s.number} de ${title}`}
+                      size="sm"
+                    />
+                    {rating != null && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void clearRating(s)}
+                        aria-label={`Retirer la note de la saison ${s.number} de ${title}`}
+                        title="Retirer la note"
+                        className="rounded-full px-1.5 py-0.5 text-[11px] text-faint transition-colors duration-200 hover:text-accent-2 disabled:opacity-50"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
                   <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
                     <span aria-hidden="true">Finie le</span>
                     <input

@@ -68,6 +68,30 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
     }
   }
 
+  async function clearRating(row: Row) {
+    const key = keyOf(row);
+    const previous = ratingOf(row);
+    setBusyKey(key);
+    setError(null);
+    setRatings((prev) => ({ ...prev, [key]: null }));
+    try {
+      const res = await fetch("/api/season-entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tmdbId: row.tmdbId, season: row.season, stars: null }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Note impossible à retirer.");
+      schedule();
+      router.refresh();
+    } catch (err) {
+      setRatings((prev) => ({ ...prev, [key]: previous }));
+      setError(err instanceof Error ? err.message : "Note impossible à retirer.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   async function rate(row: Row, stars: number) {
     const key = keyOf(row);
     const previous = ratingOf(row);
@@ -153,13 +177,27 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
                     </span>
                   </Link>
                   <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 pl-[60px] sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
-                    <StarPicker
-                      value={(rating ?? 0) / 2}
-                      disabled={busyKey === key}
-                      onSelect={(n) => void rate(row, n)}
-                      label={`Changer la note de la saison ${row.season} de ${row.title}`}
-                      size="sm"
-                    />
+                    <span className="flex items-center gap-1">
+                      <StarPicker
+                        value={(rating ?? 0) / 2}
+                        disabled={busyKey === key}
+                        onSelect={(n) => void rate(row, n)}
+                        label={`Changer la note de la saison ${row.season} de ${row.title}`}
+                        size="sm"
+                      />
+                      {rating != null && (
+                        <button
+                          type="button"
+                          disabled={busyKey === key}
+                          onClick={() => void clearRating(row)}
+                          aria-label={`Retirer la note de la saison ${row.season} de ${row.title}`}
+                          title="Retirer la note"
+                          className="rounded-full px-1.5 py-0.5 text-[11px] text-faint transition-colors duration-200 hover:text-accent-2 disabled:opacity-50"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
                     <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
                       <span aria-hidden="true">Finie le</span>
                       <input
