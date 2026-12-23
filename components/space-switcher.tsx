@@ -50,14 +50,7 @@ function targetHref(space: SpaceKey, pathname: string, params: URLSearchParams):
     const s = q.toString();
     return s ? `/vus?${s}` : "/vus";
   }
-  if (pathname.startsWith("/agenda")) {
-    const q = new URLSearchParams();
-    if (space === "tv") q.set("type", "tv");
-    const mois = params.get("mois");
-    if (mois) q.set("mois", mois);
-    const s = q.toString();
-    return s ? `/agenda?${s}` : "/agenda";
-  }
+  if (pathname.startsWith("/agenda")) return space === "tv" ? "/agenda?type=tv" : "/agenda";
   if (pathname.startsWith("/notes")) return `/notes?type=${type}`;
   if (pathname.startsWith("/sans-compte")) return `/sans-compte?type=${type}`;
   if (pathname.startsWith("/exclues")) return `/exclues?type=${type}`;

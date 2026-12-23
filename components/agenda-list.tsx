@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
 import { formatWatchDay, watchDateKey, type AgendaDay, type AgendaEntry } from "@/lib/agenda";
@@ -11,9 +11,15 @@ import type { MediaKind } from "@/lib/types";
 
 type Row = AgendaEntry;
 
+const PAGE_SIZE = 10;
+
 /** Liste des titres vus, jour par jour, avec la note et la date modifiables pour chaque titre. */
-export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: MediaKind }) {
+export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; kind: MediaKind }) {
   const router = useRouter();
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const days = allDays.slice(0, visible);
+  const hasMore = visible < allDays.length;
   const isFilm = kind === "film";
   const base = isFilm ? "/films" : "/series";
   const [dates, setDates] = useState<Record<number, string>>({});
@@ -21,6 +27,22 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { syncing, schedule } = useRecommendationsSync(kind);
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible((v) => Math.min(v + PAGE_SIZE, allDays.length));
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, allDays.length, visible]);
 
   const dateOf = (entry: Row) => dates[entry.tmdbId] ?? watchDateKey(entry.watchedAt) ?? "";
   const ratingOf = (entry: Row) => (ratings[entry.tmdbId] !== undefined ? ratings[entry.tmdbId] : entry.rating);
@@ -150,6 +172,17 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
           </ul>
         </section>
       ))}
+      {hasMore && (
+        <div ref={sentinelRef} className="flex justify-center py-4">
+          <button
+            type="button"
+            onClick={() => setVisible((v) => Math.min(v + PAGE_SIZE, allDays.length))}
+            className="chip px-4 py-2 text-[12px]"
+          >
+            Afficher plus de jours
+          </button>
+        </div>
+      )}
     </div>
   );
 }

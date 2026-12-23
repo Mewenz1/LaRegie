@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
 import { formatWatchWeek, watchDateKey, type AgendaSeason, type AgendaWeek } from "@/lib/agenda";
@@ -10,14 +10,36 @@ import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 
 type Row = AgendaSeason;
 
+const PAGE_SIZE = 10;
+
 /** Agenda des séries : une semaine par groupe (lundi → dimanche), une ligne par saison datée. */
-export function AgendaSeasonList({ weeks }: { weeks: AgendaWeek<Row>[] }) {
+export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[] }) {
   const router = useRouter();
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const weeks = allWeeks.slice(0, visible);
+  const hasMore = visible < allWeeks.length;
   const [dates, setDates] = useState<Record<string, string>>({});
   const [ratings, setRatings] = useState<Record<string, number | null>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { syncing, schedule } = useRecommendationsSync("tv");
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible((v) => Math.min(v + PAGE_SIZE, allWeeks.length));
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, allWeeks.length, visible]);
 
   const keyOf = (row: Row) => `${row.tmdbId}-${row.season}`;
   const dateOf = (row: Row) => dates[keyOf(row)] ?? watchDateKey(row.watchedAt) ?? "";
@@ -156,6 +178,17 @@ export function AgendaSeasonList({ weeks }: { weeks: AgendaWeek<Row>[] }) {
           </ul>
         </section>
       ))}
+      {hasMore && (
+        <div ref={sentinelRef} className="flex justify-center py-4">
+          <button
+            type="button"
+            onClick={() => setVisible((v) => Math.min(v + PAGE_SIZE, allWeeks.length))}
+            className="chip px-4 py-2 text-[12px]"
+          >
+            Afficher plus de semaines
+          </button>
+        </div>
+      )}
     </div>
   );
 }
