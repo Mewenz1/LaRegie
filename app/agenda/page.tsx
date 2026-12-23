@@ -3,13 +3,7 @@ import Link from "next/link";
 import { AgendaList } from "@/components/agenda-list";
 import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
-import {
-  formatWatchMonth,
-  groupByWatchDay,
-  monthKeyOf,
-  monthsOf,
-  undatedEntries,
-} from "@/lib/agenda";
+import { formatWatchMonth, groupByWatchDay, monthKeyOf, monthsOf } from "@/lib/agenda";
 import { profileOwnerName } from "@/lib/profile";
 import { getViewer } from "@/lib/owner";
 import { loadProfile } from "@/lib/results";
@@ -49,7 +43,6 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const wantedRaw = Array.isArray(sp.mois) ? sp.mois[0] : sp.mois;
   const wanted = wantedRaw && months.includes(wantedRaw) ? wantedRaw : months[0] ?? null;
   const days = wanted ? allDays.filter((d) => monthKeyOf(d.date) === wanted) : [];
-  const undated = undatedEntries(entries);
   const monthCount = days.reduce((acc, d) => acc + d.entries.length, 0);
   const monthIndex = wanted ? months.indexOf(wanted) : -1;
   const newer = monthIndex > 0 ? months[monthIndex - 1] : null;
@@ -72,15 +65,6 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,9vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
           {isFilm ? "Mes films, jour par jour" : "Mes séries, jour par jour"}
         </h1>
-        <p className="mt-4 text-[15px] text-muted">
-          {allDays.length > 0
-            ? `${allDays.reduce((acc, d) => acc + d.entries.length, 0).toLocaleString("fr-FR")} ${noun}${
-                allDays.length > 1 ? "s" : ""
-              } avec une date de visionnage.`
-            : `Aucun ${noun} avec une date de visionnage pour l'instant.`}
-          {undated.length > 0 &&
-            ` ${undated.length.toLocaleString("fr-FR")} ${noun}${undated.length > 1 ? "s" : ""} sans date : ouvre leur fiche pour ajouter le jour.`}
-        </p>
       </header>
 
       {wanted && (
