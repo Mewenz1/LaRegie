@@ -750,20 +750,23 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
         cdp.eval<string[]>(`[...${detailsExpr}.querySelectorAll('[role="group"] button')].map((b) => (b.textContent ?? "").trim())`);
       const editHref = () =>
         cdp.eval<string | null>(`${detailsExpr}.querySelector('a[href^="/profil/modifier"]')?.getAttribute("href") ?? null`);
-      // Le recalcul complet (60 suggestions sur les plateformes) dure : on le simule avec
-      // une réponse retardée pour contrôler l'indicateur de chargement et le filtrage.
+      // La recherche de titres sur les plateformes dure : on la simule avec une réponse
+      // retardée pour contrôler l'indicateur de chargement et le filtrage.
       const slowRefresh = () =>
         cdp.eval(`(() => {
+          window.__refreshBodies = [];
           const original = window.fetch.bind(window);
           window.fetch = async (input, init) => {
             const url = typeof input === "string" ? input : (input && input.url) || "";
             if (url.includes("/api/refresh")) {
+              window.__refreshBodies.push(String((init && init.body) || ""));
               await new Promise((r) => setTimeout(r, 900));
               return new Response(JSON.stringify({ ok: true, count: 60 }), { status: 200, headers: { "Content-Type": "application/json" } });
             }
             return original(input, init);
           };
         })()`);
+      const refreshBodies = () => cdp.eval<string[]>(`(window.__refreshBodies || [])`);
       const reloads: string[] = [];
       const expectCards = async (expected: number, message: string, path = "/films") => {
         if (await cdp.waitFor(`${cardTitlesExpr}.length === ${expected}`, 3000)) return;
@@ -814,6 +817,10 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Mes plateformes"), "Bouton Mes plateformes absent.");
       assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des films…")`, 2500), "Indicateur de chargement des films absent.");
       assert((await cdp.eval<number>(`${cardTitlesExpr}.length`)) === cardsBefore, "La page a changé pendant le chargement des films.");
+      assert(
+        await cdp.waitFor(`(window.__refreshBodies || []).some((b) => b.includes('"scope":"platforms"') && b.includes('"film"'))`, 2500),
+        `Recherche plateformes non demandée : ${(await refreshBodies()).join(" ")}`,
+      );
       await waitDb(modeRow, (p: any) => p?.mode === "only", "mode mes plateformes enregistré");
       assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des films…")`, 10000), "Indicateur de chargement des films resté affiché.");
       await expectCards(filmMine, `Mes plateformes (films) : ${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${filmMine}.`);

@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { getOwnerId, requireOwner } from "./owner";
 import { FR_PLATFORMS } from "./providers";
+import type { MediaKind } from "./types";
 
 export type PlatformMode = "all" | "only";
 
@@ -72,6 +73,11 @@ export async function savePrefs(patch: Partial<PrefsView>, ownerId?: string | nu
     create: { id, ...data },
     update: data,
   });
+}
+
+/** Clé de cache des propositions « Mes plateformes » d'un profil (table TmdbCache). */
+export function platformSuggestionsKey(kind: MediaKind, profileId: string, platforms: string[]): string {
+  return `plateformes:${kind}:${profileId}:${[...new Set(platforms)].sort().join(",")}`;
 }
 
 /** Liste complète des plateformes FR (films et séries), pour le choix dans le profil. */

@@ -26,6 +26,7 @@ import {
   hrefWith,
   kindLabel,
   loadGenres,
+  loadPlatformSuggestions,
   loadProfile,
   loadSuggestions,
   sortSuggestions,
@@ -66,10 +67,14 @@ export async function ResultsPage({
   const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
 
-  const [{ items: all, historyComplete }, options] = await Promise.all([
+  const [{ items: baseItems, historyComplete }, options, platformPool] = await Promise.all([
     loadSuggestions(kind, prefs),
     platformOptions(kind),
+    loadPlatformSuggestions(kind, prefs),
   ]);
+  // « Mes plateformes » : titres cherchés sur les plateformes choisies quand ils existent,
+  // sinon les propositions de base filtrées.
+  const all = platformPool ?? baseItems;
   const current = exclude[0] ?? null;
   const watchlistCount = (await loadWatchlist(viewer?.ownerId ?? null, kind)).length;
   const visible = withoutExcluded(excludeGenres(applyPlatformFilter(all, prefs), exclude), excludedIds);

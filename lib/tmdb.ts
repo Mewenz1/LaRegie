@@ -697,6 +697,56 @@ export async function discoverByCountries(kind: MediaKind, isos: string[], pages
   return [...out.values()];
 }
 
+/** Identifiants TMDB des plateformes FR correspondant à ces codes (catalogue FR du type). */
+export async function frProviderIds(kind: MediaKind, codes: string[]): Promise<number[]> {
+  const wanted = new Set(codes);
+  if (!wanted.size) return [];
+  const path = kind === "film" ? "/watch/providers/movie" : "/watch/providers/tv";
+  const data = await tmdbGet<{ results: { provider_id: number; provider_name: string }[] }>(
+    path,
+    { watch_region: "FR" },
+    1000 * 60 * 60 * 24 * 7,
+  );
+  const ids = new Set<number>();
+  for (const p of data.results ?? []) {
+    // Même correspondance que les disponibilités enregistrées : plateformes connues seulement.
+    const code = platformCodeFromTmdb(p.provider_name, p.provider_id);
+    if (wanted.has(code)) ids.add(p.provider_id);
+  }
+  return [...ids];
+}
+
+/**
+ * Découverte des titres disponibles en France sur ces plateformes (ids TMDB).
+ * Sert à chercher plus de propositions quand les plateformes choisies sont peu fournies.
+ */
+export async function discoverByProviders(
+  kind: MediaKind,
+  providerIds: number[],
+  opts: { pages?: number; sortBy?: "popularity.desc" | "vote_average.desc"; minVotes?: number } = {},
+): Promise<DiscoverCandidate[]> {
+  const ids = [...new Set(providerIds.filter(Boolean))];
+  if (!ids.length) return [];
+  const out = new Map<number, DiscoverCandidate>();
+  const last = Math.max(1, Math.min(5, opts.pages ?? 3));
+  for (let page = 1; page <= last; page++) {
+    const list = await discoverPage(
+      kind,
+      {
+        with_watch_providers: ids.join("|"),
+        watch_region: "FR",
+        with_watch_monetization_types: "flatrate|free|ads",
+        sort_by: opts.sortBy ?? "popularity.desc",
+        "vote_count.gte": opts.minVotes ?? 50,
+      },
+      page,
+    );
+    for (const c of list) out.set(c.tmdbId, c);
+    if (list.length === 0) break;
+  }
+  return [...out.values()];
+}
+
 export type HomePick = {
   tmdbId: number;
   title: string;

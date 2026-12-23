@@ -8,7 +8,9 @@ import { parseLetterboxdFile } from "./letterboxdImport";
 import {
   TmdbError,
   discoverByCountry,
+  discoverByProviders,
   enrichTitles,
+  frProviderIds,
   genreCatalog,
   getTitle,
   hasTmdbKey,
@@ -17,13 +19,14 @@ import {
   type DiscoverCandidate,
 } from "./tmdb";
 import { parseFrProviders } from "./providers";
+import { cacheSet } from "./cache";
 import { countryCodeFromName, countryName } from "./countries";
 import { buildAffinities, MIN_SCORE, rankCandidates, scoreCandidate, type Candidate } from "./recommend";
 import { seriesGraphRatings } from "./seriesgraph";
 import { todayIso } from "./agenda";
 import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { requireOwner } from "./owner";
-import { getPrefs, savePrefs } from "./prefs";
+import { getPrefs, platformSuggestionsKey, savePrefs } from "./prefs";
 import { watchlistIdsFor } from "./watchlist";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
 
@@ -1275,6 +1278,146 @@ export async function refreshNotes(kind: MediaKind, ownerId: string) {
     if (activateNotes) await activate(kind, target.id, ownerId);
   }
   return rebuildProfile(kind, target.id, ownerId, false);
+}
+
+const PLATFORM_SUGGESTION_LIMIT = 60;
+const PLATFORM_DISCOVER_PAGES = 4;
+
+/**
+ * Cherche jusqu'à 60 titres disponibles en France sur les plateformes choisies,
+ * notés avec le même moteur que les propositions de base. Le résultat est rangé
+ * dans le cache (table TmdbCache) : les propositions de base ne sont pas touchées.
+ */
+export async function buildPlatformSuggestions(kind: MediaKind, ownerId: string): Promise<{ count: number }> {
+  const prefs = await getPrefs(ownerId);
+  const platforms = prefs.platforms;
+  if (!platforms.length) throw new AnalyzeError("Choisis d'abord tes plateformes dans Modifier mon profil.");
+  const profileId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  if (!profileId) throw new AnalyzeError("Aucun profil à analyser pour ce type.");
+  const profile = await db.profile.findUnique({ where: { id: profileId } });
+  if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Relance une analyse depuis l'accueil.");
+  if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
+  if (!hasTmdbKey()) throw new AnalyzeError("Aucune clé TMDB n'est configurée : impossible de chercher plus de titres.");
+  const rows = await db.entry.findMany({ where: { profileId } });
+  if (!rows.length) throw new AnalyzeError("Ce profil n'a aucun titre enregistré. Réimporte ton fichier.");
+  const entries: EnrichedTitle[] = rows.map((r) => ({
+    tmdbId: r.tmdbId,
+    title: r.title,
+    year: r.year,
+    rating: r.rating,
+    watchedAt: r.watchedAt,
+    poster: r.poster,
+    genres: parseGenres(r.genres),
+    countryCode: r.countryCode,
+    countryName: r.countryName,
+    director: r.director,
+  }));
+  const watchedKeys = parseWatchedKeys(profile.watchedKeys);
+  const exclusions = buildExclusions(watchedKeys.length ? watchedKeys : entries);
+  const watched = new Set([...entries.map((e) => e.tmdbId), ...exclusions.ids]);
+  const legacyWatchlist = (await db.watchItem.findMany({ where: { profileId } })).map((w) => w.tmdbId);
+  const ownerWatchlist = [...(await watchlistIdsFor(ownerId, kind))];
+  const watchlistIds = new Set([...legacyWatchlist, ...ownerWatchlist]);
+  const providerIds = await frProviderIds(kind, platforms);
+  if (!providerIds.length) throw new AnalyzeError("Aucune plateforme choisie n'est disponible en France pour ce type.");
+
+  // Deux tris complémentaires : titres connus et titres bien notés, tous sur les plateformes choisies.
+  const [popular, topRated] = await Promise.all([
+    discoverByProviders(kind, providerIds, { pages: PLATFORM_DISCOVER_PAGES, sortBy: "popularity.desc", minVotes: 50 }),
+    discoverByProviders(kind, providerIds, { pages: PLATFORM_DISCOVER_PAGES, sortBy: "vote_average.desc", minVotes: 200 }),
+  ]);
+  const pool = new Map<number, DiscoverCandidate>();
+  for (const c of [...popular, ...topRated]) {
+    if (pool.has(c.tmdbId)) continue;
+    if (!c.poster || !c.overview || c.voteCount < 20) continue;
+    if (watched.has(c.tmdbId) || isWatched({ tmdbId: c.tmdbId, title: c.title, year: c.year }, exclusions)) continue;
+    pool.set(c.tmdbId, c);
+  }
+
+  // Fiches détaillées (genres, pays, réalisateur) : six requêtes à la fois.
+  const candidates: Candidate[] = [];
+  const meta = new Map<number, DiscoverCandidate>();
+  const poolList = [...pool.values()];
+  for (let i = 0; i < poolList.length; i += 6) {
+    const chunk = poolList.slice(i, i + 6);
+    const found = await Promise.all(
+      chunk.map(async (c) => {
+        try {
+          return [c, await getTitle(kind, c.tmdbId)] as const;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    for (const f of found) {
+      if (!f) continue;
+      const [c, d] = f;
+      if (isWatched({ tmdbId: d.tmdbId, title: d.title, year: d.year }, exclusions)) continue;
+      meta.set(c.tmdbId, c);
+      candidates.push({
+        tmdbId: c.tmdbId,
+        title: d.title || c.title,
+        year: d.year ?? c.year,
+        genres: d.genres,
+        countryName: d.countryName,
+        director: d.director,
+        kind,
+        voteAverage: c.voteAverage,
+        voteCount: c.voteCount,
+        popularity: c.popularity,
+        seeds: [],
+      });
+    }
+  }
+
+  const ranked = rankCandidates(candidates, entries, { watched, watchlist: new Set<number>(), minVotes: 20 }).filter(
+    (c) => c.score >= MIN_SCORE,
+  );
+  const selected = new Set(platforms);
+  const chosen: typeof ranked = [];
+  const providerMap = new Map<number, ReturnType<typeof parseFrProviders>>();
+  for (let i = 0; i < ranked.length && chosen.length < PLATFORM_SUGGESTION_LIMIT; i += 6) {
+    const chunk = ranked.slice(i, i + 6);
+    await Promise.all(
+      chunk.map(async (item) => {
+        const raw = await watchProvidersFr(kind, item.tmdbId).catch(() => null);
+        providerMap.set(item.tmdbId, parseFrProviders(raw));
+      }),
+    );
+    for (const item of chunk) {
+      if (chosen.length >= PLATFORM_SUGGESTION_LIMIT) break;
+      if ((providerMap.get(item.tmdbId) ?? []).some((p) => selected.has(p.code))) chosen.push(item);
+    }
+  }
+
+  const items = chosen.map((item) => {
+    const src = meta.get(item.tmdbId);
+    return {
+      id: `plat-${kind}-${item.tmdbId}`,
+      tmdbId: item.tmdbId,
+      mediaKind: kind,
+      title: item.title,
+      year: item.year,
+      poster: src?.poster ?? null,
+      overview: src?.overview ?? null,
+      genres: item.genres,
+      countryCode: src?.countryCode ?? null,
+      countryName: item.countryName ?? null,
+      director: item.director ?? null,
+      providers: providerMap.get(item.tmdbId) ?? [],
+      score: item.score,
+      reason: item.reason,
+      common: item.common,
+      seedTitle: item.bestSeed?.title ?? null,
+      seedRating: item.bestSeed?.rating ?? null,
+      voteAverage: src?.voteAverage ?? item.voteAverage,
+      popularity: src?.popularity ?? item.popularity,
+      tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${item.tmdbId}`,
+      inWatchlist: watchlistIds.has(item.tmdbId),
+    };
+  });
+  await cacheSet(platformSuggestionsKey(kind, profileId, platforms), { items });
+  return { count: items.length };
 }
 
 export { TmdbError };

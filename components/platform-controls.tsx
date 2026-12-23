@@ -12,8 +12,8 @@ type Option = { code: string; name: string };
  * Bloc Plateformes des recommandations : « Afficher tous les films » (ou toutes
  * les séries), même hors de tes plateformes, ou « Mes plateformes ».
  * Les plateformes se choisissent dans Modifier mon profil. Un clic sur
- * « Mes plateformes » recalcule les 60 propositions de base, puis la liste
- * est filtrée sur les plateformes choisies.
+ * « Mes plateformes » cherche jusqu'à 60 titres disponibles sur ces plateformes,
+ * sans modifier les propositions de base.
  */
 export function PlatformControls({
   options,
@@ -98,11 +98,11 @@ export function PlatformControls({
       return;
     }
     try {
-      // Recalcule les 60 propositions de base ; l'affichage les filtre ensuite sur les plateformes choisies.
+      // Cherche jusqu'à 60 titres sur les plateformes choisies, sans toucher aux propositions de base.
       const res = await fetch("/api/refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind }),
+        body: JSON.stringify({ kind, scope: "platforms" }),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string; warning?: string };
       if (!res.ok) setError(json.error || "Actualisation impossible.");

@@ -1,10 +1,11 @@
 import { COLLECTION_LIMIT, excludeGenres, isInContinent, mergeCollection } from "./collections";
 import { continentCodes, continentFromSlug, countryCodeFromSlug, countryName } from "./countries";
+import { cacheGet } from "./cache";
 import { db } from "./db";
 import { getViewer } from "./owner";
 import { watchlistIdsFor } from "./watchlist";
 import { buildExclusions, filterWatched, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
-import { getPrefs, type PrefsView } from "./prefs";
+import { getPrefs, platformSuggestionsKey, type PrefsView } from "./prefs";
 import { parseFrProviders } from "./providers";
 import { buildAffinities, MIN_SCORE, scoreCandidate, type Candidate, type Scored } from "./recommend";
 import { seriesGraphRatings } from "./seriesgraph";
@@ -145,6 +146,41 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
     removed,
     historyComplete: profile.historyComplete,
   };
+}
+
+/**
+ * Propositions « Mes plateformes » : liste cherchée sur les plateformes choisies
+ * (cache de buildPlatformSuggestions), filtrée des titres vus. Null si pas encore calculée.
+ */
+export async function loadPlatformSuggestions(kind: MediaKind, prefs: PrefsView): Promise<SuggestionView[] | null> {
+  if (prefs.mode !== "only" || !prefs.platforms.length) return null;
+  const id = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  if (!id) return null;
+  const cached = await cacheGet<{ items: SuggestionView[] }>(platformSuggestionsKey(kind, id, prefs.platforms));
+  if (!cached || !Array.isArray(cached.items)) return null;
+  const profile = await db.profile.findUnique({
+    where: { id },
+    select: {
+      historyComplete: true,
+      watchedKeys: true,
+      entries: { select: { tmdbId: true, title: true, year: true } },
+    },
+  });
+  if (!profile || !profile.historyComplete) return null;
+  let keys: WatchedKey[] = [];
+  try {
+    keys = JSON.parse(profile.watchedKeys) as WatchedKey[];
+  } catch {
+    keys = [];
+  }
+  const exclusions = buildExclusions(keys.length ? keys : profile.entries);
+  const selected = new Set(prefs.platforms);
+  const mapped = cached.items
+    .filter((r) => prefs.includeWatchlist || !r.inWatchlist)
+    .filter((r) => r.score >= MIN_SCORE)
+    .filter((r) => r.providers.some((p) => selected.has(p.code)))
+    .map((r) => ({ ...r, mediaKind: kind }));
+  return filterWatched(mapped, exclusions).items;
 }
 
 export type CollectionResult = {
