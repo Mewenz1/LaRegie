@@ -83,10 +83,15 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
         </p>
       )}
       {days.map((day) => (
-        <section key={day.date} className="rounded-card border border-line bg-panel">
-          <h2 className="border-b border-line-soft px-4 py-3 font-display text-lg uppercase tracking-wide text-fg">
-            {formatWatchDay(day.date)}
-          </h2>
+        <section key={day.date} className="overflow-hidden rounded-panel border border-line bg-panel">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-3">
+            <h2 className="font-display text-[15px] uppercase leading-none tracking-wide text-muted sm:text-base">
+              {formatWatchDay(day.date)}
+            </h2>
+            <span className="chip px-2.5 py-1 text-[10px] text-muted">
+              {day.entries.length} film{day.entries.length > 1 ? "s" : ""}
+            </span>
+          </div>
           <ul className="divide-y divide-line-soft">
             {day.entries.map((entry) => {
               const rating = ratingOf(entry);
@@ -110,7 +115,7 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
                       </span>
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
+                      <span className="block truncate font-display text-[15px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
                         {entry.title}
                       </span>
                       <span className="label mt-1 block text-faint">{entry.year ?? "—"}</span>
