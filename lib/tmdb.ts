@@ -193,6 +193,8 @@ type DetailResponse = {
 export type TmdbSeason = {
   number: number;
   year: number | null;
+  /** Date de diffusion du premier épisode « AAAA-MM-JJ » (null si inconnue). */
+  airDate: string | null;
   episodes: number | null;
 };
 
@@ -239,10 +241,16 @@ function seasonListOf(d: DetailResponse, seasonCount: number): TmdbSeason[] {
     .map((s) => ({
       number: s.season_number as number,
       year: Number((s.air_date ?? "").slice(0, 4)) || null,
+      airDate: /^\d{4}-\d{2}-\d{2}$/.test(s.air_date ?? "") ? (s.air_date as string) : null,
       episodes: (s.episode_count ?? 0) > 0 ? (s.episode_count as number) : null,
     }));
   if (fromTmdb.length) return fromTmdb.sort((a, b) => a.number - b.number);
-  return Array.from({ length: Math.max(0, seasonCount) }, (_, i) => ({ number: i + 1, year: null, episodes: null }));
+  return Array.from({ length: Math.max(0, seasonCount) }, (_, i) => ({
+    number: i + 1,
+    year: null,
+    airDate: null,
+    episodes: null,
+  }));
 }
 
 function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {

@@ -99,6 +99,20 @@ export function formatWatchDay(day: string): string {
   return DAY_FORMAT.format(new Date(`${date}T00:00:00Z`));
 }
 
+const SHORT_DAY_FORMAT = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** « mar. 22 déc. » à partir de « 2026-12-22 ». */
+export function formatShortDay(day: string): string {
+  const date = watchDateKey(day);
+  if (!date) return day;
+  return SHORT_DAY_FORMAT.format(new Date(`${date}T00:00:00Z`)).replace(",", "");
+}
+
 /** « Décembre 2026 » à partir de « 2026-12 ». */
 export function formatWatchMonth(month: string): string {
   if (!/^\d{4}-\d{2}$/.test(month)) return month;

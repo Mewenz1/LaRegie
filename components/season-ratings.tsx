@@ -8,9 +8,24 @@ import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 export type SeasonRatingRow = {
   number: number;
   year: number | null;
+  airDate: string | null;
+  upcoming: boolean;
   rating: number | null;
   watchedAt: string | null;
 };
+
+const LONG_DATE = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formatReleaseDate(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return LONG_DATE.format(date);
+}
 
 /** Notes et dates de fin par saison d'une série. La note de la série est leur moyenne. */
 export function SeasonRatings({
@@ -95,26 +110,36 @@ export function SeasonRatings({
                 <span className="block font-display text-[16px] uppercase leading-tight text-fg">
                   Saison {s.number}
                 </span>
-                {s.year && <span className="label mt-0.5 block text-faint">{s.year}</span>}
+                {s.upcoming ? (
+                  <span className="mt-0.5 block text-[11px] text-accent">
+                    {s.airDate ? `Sortie le ${formatReleaseDate(s.airDate)}` : "Date de sortie à venir"}
+                  </span>
+                ) : (
+                  s.year && <span className="label mt-0.5 block text-faint">{s.year}</span>
+                )}
               </span>
-              <StarPicker
-                value={(rating ?? 0) / 2}
-                disabled={isBusy}
-                onSelect={(n) => void rate(s, n)}
-                label={`Note de la saison ${s.number} de ${title}`}
-                size="sm"
-              />
-              <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
-                <span aria-hidden="true">Finie le</span>
-                <input
-                  type="date"
-                  value={dateOf(s)}
-                  disabled={isBusy}
-                  onChange={(e) => void changeDate(s, e.target.value)}
-                  aria-label={`Jour de fin de la saison ${s.number} de ${title}`}
-                  className="rounded-[4px] border border-line bg-inset px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
-                />
-              </label>
+              {!s.upcoming && (
+                <>
+                  <StarPicker
+                    value={(rating ?? 0) / 2}
+                    disabled={isBusy}
+                    onSelect={(n) => void rate(s, n)}
+                    label={`Note de la saison ${s.number} de ${title}`}
+                    size="sm"
+                  />
+                  <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+                    <span aria-hidden="true">Finie le</span>
+                    <input
+                      type="date"
+                      value={dateOf(s)}
+                      disabled={isBusy}
+                      onChange={(e) => void changeDate(s, e.target.value)}
+                      aria-label={`Jour de fin de la saison ${s.number} de ${title}`}
+                      className="rounded-[4px] border border-line bg-inset px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
+                    />
+                  </label>
+                </>
+              )}
             </li>
           );
         })}

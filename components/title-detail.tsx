@@ -191,11 +191,18 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
         .map((number) => {
           const meta = tmdbSeasons.find((s) => s.number === number);
           const row = seasonByNumber.get(number);
+          const airDate = meta?.airDate ?? null;
+          const rating = row?.rating ?? null;
+          const watchedAt = row?.watchedAt ?? null;
+          // Saison annoncée (pas encore diffusée) : on affiche seulement la date de sortie.
+          const upcoming = airDate ? airDate > todayIso() : rating == null && watchedAt == null;
           return {
             number,
             year: meta?.year ?? null,
-            rating: row?.rating ?? null,
-            watchedAt: row?.watchedAt ?? null,
+            airDate,
+            upcoming,
+            rating,
+            watchedAt,
           };
         });
   const nextEpisode = detail && !isFilm ? nextEpisodeFact(detail) : null;
