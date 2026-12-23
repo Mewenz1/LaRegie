@@ -2,7 +2,7 @@ import { db } from "./db";
 import { getOwnerId, requireOwner } from "./owner";
 import { FR_PLATFORMS } from "./providers";
 
-export type PlatformMode = "all" | "only" | "hide";
+export type PlatformMode = "all" | "only";
 
 export type PrefsView = {
   platforms: string[];
@@ -41,7 +41,8 @@ export async function getPrefs(ownerId?: string | null): Promise<PrefsView> {
   }
   return {
     platforms,
-    mode: (["all", "only", "hide"].includes(row.mode) ? row.mode : "all") as PlatformMode,
+    // « Mes plateformes » n'a de sens qu'avec au moins une plateforme choisie.
+    mode: row.mode === "only" && platforms.length > 0 ? "only" : "all",
     filmProfileId: row.filmProfileId,
     tvProfileId: row.tvProfileId,
     includeWatchlist: row.includeWatchlist,
@@ -71,6 +72,17 @@ export async function savePrefs(patch: Partial<PrefsView>, ownerId?: string | nu
     create: { id, ...data },
     update: data,
   });
+}
+
+/** Liste complète des plateformes FR (films et séries), pour le choix dans le profil. */
+export async function platformOptionsAll(): Promise<{ code: string; name: string }[]> {
+  const [films, tv] = await Promise.all([platformOptions("film"), platformOptions("tv")]);
+  const names = new Map<string, string>();
+  for (const p of [...films, ...tv]) if (!names.has(p.code)) names.set(p.code, p.name);
+  const order = new Map(FR_PLATFORMS.map((p, i) => [p.code, i]));
+  return [...names.entries()]
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => (order.get(a.code) ?? 99) - (order.get(b.code) ?? 99) || a.name.localeCompare(b.name, "fr"));
 }
 
 /** Liste des plateformes FR pour les cases à cocher (TMDB si dispo, sinon repli statique). */

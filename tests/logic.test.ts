@@ -157,8 +157,8 @@ describe("filtres et tri des listes", () => {
     view({ tmdbId: 3, title: "C", score: 80, voteAverage: 7.9, year: 2015, popularity: 80, providers: [] }),
   ];
 
-  test("filtre plateformes : toutes, seulement, masquer", () => {
-    const prefs = (mode: "all" | "only" | "hide", platforms: string[]) => ({
+  test("filtre plateformes : toutes ou mes plateformes", () => {
+    const prefs = (mode: "all" | "only", platforms: string[]) => ({
       mode,
       platforms,
       filmProfileId: null,
@@ -168,7 +168,6 @@ describe("filtres et tri des listes", () => {
     expect(applyPlatformFilter(items, prefs("all", [])).map((i) => i.tmdbId)).toEqual([1, 2, 3]);
     expect(applyPlatformFilter(items, prefs("only", ["netflix"])).map((i) => i.tmdbId)).toEqual([1]);
     expect(applyPlatformFilter(items, prefs("only", ["netflix", "prime"])).map((i) => i.tmdbId)).toEqual([1, 2]);
-    expect(applyPlatformFilter(items, prefs("hide", ["netflix"])).map((i) => i.tmdbId)).toEqual([2, 3]);
   });
 
   test("trie par score, note TMDB, année ou popularité", () => {

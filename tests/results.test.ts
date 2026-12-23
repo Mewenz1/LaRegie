@@ -123,11 +123,6 @@ describe("filtre plateformes", () => {
   test("mode « uniquement » sans plateforme choisie : liste vide", () => {
     expect(applyPlatformFilter(items, prefs({ mode: "only", platforms: [] }))).toEqual([]);
   });
-
-  test("mode « masquer » : retire les titres des plateformes choisies", () => {
-    const result = applyPlatformFilter(items, prefs({ mode: "hide", platforms: ["netflix"] }));
-    expect(result.map((i) => i.title)).toEqual(["B", "C"]);
-  });
 });
 
 describe("compteurs et sélections genre, pays, continent", () => {

@@ -4,7 +4,7 @@ Deux niveaux de tests :
 
 | Niveau | Commande | Ce qui est testé | Nombre |
 | --- | --- | --- | --- |
-| Calculs et fonctionnalités | `bun test tests/logic.test.ts` | analyse d'une fiche, score par genre, filtres et tri, pays et plateformes, compte et préférences, recommandations | 26 tests (142 vérifications) |
+| Calculs et fonctionnalités | `bun test tests/logic.test.ts` | analyse d'une fiche, score par genre, filtres et tri, pays et plateformes, compte et préférences, recommandations | 26 tests (141 vérifications) |
 | Affichage navigateur PC | `bun tests/e2e/run-pc.ts` | parcours complet dans Chrome au format ordinateur (1440 × 900), avec une vraie base SQLite de test | 43 cas (PC-01 à PC-43) |
 
 Résultat du dernier passage : **26/26** tests logiques et **43/43** cas navigateur réussis.
@@ -19,7 +19,7 @@ bun test tests/logic.test.ts
 | --- | --- |
 | Analyse d'une fiche | note sur 10, durée en heures et minutes, saisons et épisodes, verdicts (coup de cœur, au-dessus, dans ou sous la moyenne), verdicts intermédiaires et titre non vu ou non noté, comparaison au public TMDB |
 | Score par genre (sans compte) | `genrePart` : 60 % du genre le mieux noté + 40 % de la moyenne ; `genrePickScore` : nul sans genre aimé, entre 50 et 99 sinon ; un genre mieux noté passe devant ; note lissée par le nombre de votes |
-| Filtres et tri des listes | filtre plateformes (`all`, `only`, `hide`), tris score / note TMDB / année / popularité, lecture de l'URL (`tri`, genres exclus), compteurs de genres et de pays, sélection par genre, pays ou continent, texte des poids |
+| Filtres et tri des listes | filtre plateformes (`all`, `only`), tris score / note TMDB / année / popularité, lecture de l'URL (`tri`, genres exclus), compteurs de genres et de pays, sélection par genre, pays ou continent, texte des poids |
 | Pays, plateformes et textes | slugs et noms de pays, plateformes françaises (noms, variantes, filtrage) |
 | Compte, profil et préférences | validation e-mail et mot de passe, nettoyage des avertissements d'import, favoris (3 max) et liste (10 max) sans doublon, noms de profil affichés, préférences de genres (borne, arrondi, retrait des neutres) |
 | Recommandations | raison et point commun d'un candidat, note affichée (films en demi-étoiles, séries sur 10), statistiques du profil (notes, coups de cœur, décennies) |
@@ -61,7 +61,7 @@ Note sur PC-17 et PC-18 : sur le serveur local, la transition React (navigation 
 | PC-15 | Profil espace séries | `/profil/modifier?type=tv` | Sections séries, favoris et fond présents, onglet actif | Réussi |
 | PC-16 | Recommandations films | `/films` : profil, compteur, filtres, cartes, bouton « Watchlist incluse » dans Trier par | 32 suggestions, 4 filtres repliés, bouton présent dans Trier par (absent de Plateformes), bascule enregistrée, pas de débordement | Réussi |
 | PC-17 | Tris des recommandations | Cliquer Note TMDB, Année, Popularité, Recommandation | URL `?tri=…`, 1er titre et onglet actif conformes | Réussi |
-| PC-18 | Filtres plateformes | Cocher Netflix, Mes plateformes, Masquer, Toutes, décocher | 8 titres Netflix sur 32, puis 24, puis 32 ; base et affichage conformes | Réussi |
+| PC-18 | Plateformes | Bloc Plateformes (Toutes, Mes plateformes, lien « Modifier mes plateformes » toujours affiché), choix de Netflix et Canal+ dans Modifier mon profil, clic sur Mes plateformes côté films puis côté séries, retour à Toutes | Écran de chargement « Chargement des films… » puis « Chargement des séries… », liste limitée aux plateformes choisies, mode enregistré, retour à la liste complète | Réussi |
 | PC-19 | Panneau détail | Ouvrir le panneau d'une suggestion, lire le contenu, ajouter puis retirer de la watchlist, fermer par Échap | Fiche complète, 5 étoiles XL, bouton watchlist fonctionnel, défilement bloqué, Échap ferme | Réussi |
 | PC-20 | Exclure un titre | Exclure, annuler, confirmer, retrouver dans Exclus, enlever | Confirmation, titre dans Exclus, puis retiré | Réussi |
 | PC-21 | Filtre genre | Déplier Genre, cliquer Drame | Page `/films/genre/drame`, 30 titres | Réussi |

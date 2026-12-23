@@ -24,7 +24,7 @@ export async function POST(request: Request) {
         .slice(0, 40);
     }
     if (body.mode !== undefined) {
-      if (body.mode !== "all" && body.mode !== "only" && body.mode !== "hide") {
+      if (body.mode !== "all" && body.mode !== "only") {
         return NextResponse.json({ error: "Mode de plateformes invalide." }, { status: 400 });
       }
       patch.mode = body.mode;

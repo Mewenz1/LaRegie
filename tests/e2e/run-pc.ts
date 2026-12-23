@@ -446,7 +446,6 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
     else copy.sort((a, b) => b.score - a.score);
     return copy.map((s) => s.title as string);
   };
-  const netflixCount = dbFilmSuggestions.filter((s) => (JSON.parse(s.providers) as { code: string }[]).some((p) => p.code === "netflix")).length;
 
   const cardTitlesExpr = `[...document.querySelectorAll("article.suggestion-card [aria-label^='Voir la fiche de ']")].map((a) => a.getAttribute("aria-label").slice("Voir la fiche de ".length))`;
   const resetDirty = async (kind: "film" | "tv") =>
@@ -740,46 +739,109 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       return `1ers titres vérifiés : ${filmSuggestionTitles("note")[0]} / ${filmSuggestionTitles("annee")[0]} / ${filmSuggestionTitles("popularite")[0]} / ${filmSuggestionTitles("score")[0]}${reloads ? ` (${reloads} rechargement(s) de secours)` : ""}`;
     });
 
-    await testCase("PC-18", "Recommandations films : filtres plateformes (cocher, seulement, masquer, toutes)", async () => {
+    await testCase("PC-18", "Recommandations : plateformes choisies dans Modifier mon profil, Toutes / Mes plateformes, chargement et nouvelles suggestions", async () => {
       const detailsExpr = `document.querySelector('details[aria-label="Plateformes et filtres"]')`;
       const openDetails = async () => {
         if (await cdp.eval<boolean>(`${detailsExpr}.open`)) return;
         await cdp.eval(`${detailsExpr}.querySelector("summary").click()`);
         assert(await cdp.waitFor(`${detailsExpr}.open`, 2000), "Bloc Plateformes non déplié.");
       };
-      // La transition RSC côté client peut rester en attente sur le serveur local :
-      // on recharge alors /films pour vérifier le filtrage rendu par le serveur.
-      let reloads = 0;
-      const expectCards = async (expected: number, message: string) => {
+      const modeButtons = () =>
+        cdp.eval<string[]>(`[...${detailsExpr}.querySelectorAll('[role="group"] button')].map((b) => (b.textContent ?? "").trim())`);
+      const editHref = () =>
+        cdp.eval<string | null>(`${detailsExpr}.querySelector('a[href^="/profil/modifier"]')?.getAttribute("href") ?? null`);
+      // Le recalcul complet (60 suggestions sur les plateformes) dure : on le simule avec
+      // une réponse retardée pour contrôler l'écran de chargement et le filtrage.
+      const slowRefresh = () =>
+        cdp.eval(`(() => {
+          const original = window.fetch.bind(window);
+          window.fetch = async (input, init) => {
+            const url = typeof input === "string" ? input : (input && input.url) || "";
+            if (url.includes("/api/refresh")) {
+              await new Promise((r) => setTimeout(r, 900));
+              return new Response(JSON.stringify({ ok: true, count: 60 }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return original(input, init);
+          };
+        })()`);
+      const reloads: string[] = [];
+      const expectCards = async (expected: number, message: string, path = "/films") => {
         if (await cdp.waitFor(`${cardTitlesExpr}.length === ${expected}`, 3000)) return;
-        reloads++;
-        await cdp.goto("/films?tri=note", `${cardTitlesExpr}.length === ${expected}`, 20000);
+        reloads.push(path);
+        await cdp.goto(`${path}?tri=note`, `${cardTitlesExpr}.length === ${expected}`, 20000);
         assert(await cdp.waitFor(`${cardTitlesExpr}.length === ${expected}`, 5000), message);
       };
+      const modeRow = () => prisma.prefs.findUnique({ where: { id: "u_acc_e2e" }, select: { mode: true, platforms: true } });
+      const cardsOn = (names: string[]) =>
+        `[...document.querySelectorAll("article.suggestion-card")].every((card) => { const titles = [...card.querySelectorAll(".provider-dot")].map((d) => d.getAttribute("title") ?? ""); return titles.some((t) => ${JSON.stringify(names)}.includes(t)); })`;
+
+      // Bloc Plateformes : seulement Toutes et Mes plateformes, plus de cases, lien toujours affiché.
+      await cdp.goto("/films", `${cardTitlesExpr}.length > 0`, 30000);
       await openDetails();
-      const boxes = await cdp.eval<number>(`${detailsExpr}.querySelectorAll('input[type="checkbox"]').length`);
-      assert(boxes >= 10, `Cases plateformes trop nombreuses ? ${boxes} cases.`);
-      const netflixExpr = `[...${detailsExpr}.querySelectorAll("label")].find((l) => (l.textContent ?? "").includes("Netflix"))?.querySelector('input[type="checkbox"]')`;
-      assert(await cdp.eval<boolean>(`(() => { const b = ${netflixExpr}; if (!b) return false; b.click(); return true; })()`), "Case Netflix absente.");
-      await waitDb(() => prisma.prefs.findUnique({ where: { id: "u_acc_e2e" }, select: { platforms: true } }), (p: any) => JSON.parse(p?.platforms ?? "[]").includes("netflix"), "Netflix coché");
-      const modeRow = () => prisma.prefs.findUnique({ where: { id: "u_acc_e2e" }, select: { mode: true } });
-      await Bun.sleep(400);
-      await openDetails();
+      assert(JSON.stringify(await modeButtons()) === JSON.stringify(["Toutes", "Mes plateformes"]), `Boutons plateformes : ${(await modeButtons()).join(", ")}`);
+      assert((await cdp.eval<number>(`${detailsExpr}.querySelectorAll('input[type="checkbox"]').length`)) === 0, "Cases plateformes encore dans le bloc Plateformes.");
+      assert((await editHref()) === "/profil/modifier#plateformes", `Lien Modifier mes plateformes : ${await editHref()}`);
+      assert(await cdp.eval<boolean>(`${detailsExpr}.innerText.includes("Modifier mes plateformes")`), "Lien « Modifier mes plateformes » absent.");
+      assert(await cdp.eval<boolean>(`${detailsExpr}.innerText.includes("Aucune plateforme choisie")`), "Message « aucune plateforme choisie » absent.");
+      // Sans plateforme : le clic sur Mes plateformes ne filtre pas et renvoie vers le choix.
       assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Mes plateformes"), "Bouton Mes plateformes absent.");
-      await waitDb(modeRow, (p: any) => p?.mode === "only", "mode seulement enregistré");
-      await expectCards(netflixCount, `Netflix seulement incorrect (${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${netflixCount}).`);
+      assert(await cdp.waitFor(`${detailsExpr}.innerText.includes("Aucune plateforme choisie. Ajoute-les")`, 2000), "Message après clic sans plateforme absent.");
+      await waitDb(modeRow, (p: any) => p?.mode === "all" && JSON.parse(p?.platforms ?? "[]").length === 0, "mode inchangé sans plateforme");
       await openDetails();
-      assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Masquer"), "Bouton Masquer absent.");
-      await waitDb(modeRow, (p: any) => p?.mode === "hide", "mode masquer enregistré");
-      await expectCards(dbFilmSuggestions.length - netflixCount, `Filtre Masquer incorrect (${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes).`);
+
+      // Choix des plateformes dans Modifier mon profil : Netflix et Canal+.
+      await cdp.goto("/profil/modifier#plateformes", `!!document.querySelector("#plateformes-titre")`, 20000);
+      const pick = async (name: string) => {
+        const expr = `[...document.querySelectorAll('#plateformes label')].find((l) => (l.textContent ?? "").includes(${JSON.stringify(name)}))?.querySelector('input[type="checkbox"]')`;
+        assert(await cdp.eval<boolean>(`(() => { const b = ${expr}; if (!b) return false; b.click(); return true; })()`), `Case plateforme ${name} absente.`);
+      };
+      await pick("Netflix");
+      await waitDb(modeRow, (p: any) => JSON.parse(p?.platforms ?? "[]").includes("netflix"), "Netflix coché");
+      await pick("Canal+");
+      await waitDb(modeRow, (p: any) => { const l = JSON.parse(p?.platforms ?? "[]") as string[]; return l.includes("netflix") && l.includes("canal"); }, "Canal+ coché");
+
+      // Recommandations films : les plateformes remplies s'affichent, le lien reste là.
+      await cdp.goto("/films", `${cardTitlesExpr}.length > 0`, 30000);
+      await openDetails();
+      assert((await editHref()) === "/profil/modifier#plateformes", `Lien Modifier mes plateformes (rempli) : ${await editHref()}`);
+      assert(await cdp.eval<boolean>(`${detailsExpr}.innerText.includes("Netflix") && ${detailsExpr}.innerText.includes("Canal+")`), "Plateformes choisies non affichées dans le bloc.");
+
+      // Clic sur Mes plateformes : chargement des films, puis suggestions sur ces plateformes.
+      const filmMine = dbFilmSuggestions.filter((s) => (JSON.parse(s.providers) as { code: string }[]).some((p) => p.code === "netflix" || p.code === "canal")).length;
+      await slowRefresh();
+      assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Mes plateformes"), "Bouton Mes plateformes absent.");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des films…")`, 2500), "Écran de chargement des films absent.");
+      await waitDb(modeRow, (p: any) => p?.mode === "only", "mode mes plateformes enregistré");
+      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des films…")`, 10000), "Écran de chargement des films resté affiché.");
+      await expectCards(filmMine, `Mes plateformes (films) : ${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${filmMine}.`);
+      assert(await cdp.eval<boolean>(cardsOn(["Netflix", "Canal+"])), "Des films affichés hors des plateformes choisies.");
+
+      // Retour à Toutes : la liste complète revient, sans chargement.
       await openDetails();
       assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Toutes"), "Bouton Toutes absent.");
       await waitDb(modeRow, (p: any) => p?.mode === "all", "mode toutes enregistré");
       await expectCards(dbFilmSuggestions.length, `Retour à toutes les plateformes incorrect (${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes).`);
+
+      // Côté séries : même bloc, chargement des séries, liste limitée aux plateformes choisies.
+      const tvMine = dbTvSuggestions.filter((s) => (JSON.parse(s.providers) as { code: string }[]).some((p) => p.code === "netflix" || p.code === "canal")).length;
+      await cdp.goto("/series", `${cardTitlesExpr}.length > 0`, 30000);
       await openDetails();
-      assert(await cdp.eval<boolean>(`(() => { const b = ${netflixExpr}; if (!b) return false; b.click(); return true; })()`), "Décochage Netflix impossible.");
-      await waitDb(() => prisma.prefs.findUnique({ where: { id: "u_acc_e2e" }, select: { platforms: true, mode: true } }), (p: any) => JSON.parse(p?.platforms ?? "[]").length === 0 && p?.mode === "all", "préférences réinitialisées");
-      return `${netflixCount} titres Netflix sur ${dbFilmSuggestions.length}${reloads ? ` (${reloads} rechargement(s) de secours)` : ""}`;
+      assert((await editHref()) === "/profil/modifier?type=tv#plateformes", `Lien Modifier mes plateformes (séries) : ${await editHref()}`);
+      await slowRefresh();
+      assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Mes plateformes"), "Bouton Mes plateformes absent côté séries.");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des séries…")`, 2500), "Écran de chargement des séries absent.");
+      await waitDb(modeRow, (p: any) => p?.mode === "only", "mode mes plateformes enregistré côté séries");
+      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des séries…")`, 10000), "Écran de chargement des séries resté affiché.");
+      await expectCards(tvMine, `Mes plateformes (séries) : ${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${tvMine}.`, "/series");
+      assert(await cdp.eval<boolean>(cardsOn(["Netflix", "Canal+"])), "Des séries affichées hors des plateformes choisies.");
+
+      // Retour à Toutes côté séries, puis retour sur les recommandations films.
+      await openDetails();
+      assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Toutes"), "Bouton Toutes absent côté séries.");
+      await waitDb(modeRow, (p: any) => p?.mode === "all", "mode toutes enregistré côté séries");
+      await expectCards(dbTvSuggestions.length, `Retour à toutes les plateformes (séries) incorrect (${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes).`, "/series");
+      await cdp.goto("/films?tri=score", `${cardTitlesExpr}.length === ${dbFilmSuggestions.length}`, 20000);
+      return `films ${filmMine}/${dbFilmSuggestions.length}, séries ${tvMine}/${dbTvSuggestions.length} sur Netflix et Canal+${reloads.length ? ` (${reloads.length} rechargement(s) de secours)` : ""}`;
     });
     // Filet de sécurité : si le cas PC-18 échoue, les préférences ne doivent pas rester filtrées.
     await prisma.prefs.update({ where: { id: "u_acc_e2e" }, data: { platforms: "[]", mode: "all", includeWatchlist: false } }).catch(() => undefined);

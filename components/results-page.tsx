@@ -74,6 +74,8 @@ export async function ResultsPage({
   const watchlistCount = (await loadWatchlist(viewer?.ownerId ?? null, kind)).length;
   const visible = withoutExcluded(excludeGenres(applyPlatformFilter(all, prefs), exclude), excludedIds);
   const sorted = sortSuggestions(visible, sort);
+  // Change dès que la liste ou les préférences rendues par le serveur changent.
+  const platformVersion = `${prefs.mode}:${prefs.platforms.join(",")}:${sorted.length}:${sorted[0]?.id ?? ""}:${new Date(profile.fetchedAt).getTime()}`;
   const stats = computeStats(profile.entries);
   const genres = await loadGenres(kind, visible);
   // Séries : le créateur (champ réalisateur) ne compte pas dans le score.
@@ -162,7 +164,7 @@ export async function ResultsPage({
             compactExtras
             accountName={viewer?.kind === "account" ? viewer.displayName ?? null : null}
           />
-          <PlatformControls options={options} prefs={prefs} />
+          <PlatformControls options={options} prefs={prefs} kind={kind} version={platformVersion} />
         </div>
 
         <div className="min-w-0 space-y-6">

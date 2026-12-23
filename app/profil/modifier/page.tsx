@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountSettingsForm } from "@/components/account-settings";
+import { PlatformSettings } from "@/components/platform-settings";
 import { BackdropPicker, FavouritesEditor } from "@/components/profile-controls";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
-import { getPrefs } from "@/lib/prefs";
+import { getPrefs, platformOptionsAll } from "@/lib/prefs";
 import { parseFavourites, parseList } from "@/lib/profile";
 import { loadProfile } from "@/lib/results";
 import type { MediaKind } from "@/lib/types";
@@ -24,7 +25,7 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
   if (!viewer || viewer.kind !== "account" || !viewer.accountId) redirect("/compte");
   const accountId = viewer.accountId;
 
-  const [account, prefs] = await Promise.all([
+  const [account, prefs, platformList] = await Promise.all([
     db.account.findUnique({
       where: { id: accountId },
       select: {
@@ -39,6 +40,7 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
       },
     }),
     getPrefs(viewer.ownerId),
+    platformOptionsAll(),
   ]);
   const profile = await loadProfile(kind, prefs);
   const isFilm = kind === "film";
@@ -91,6 +93,23 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
           Pseudo, e-mail et mot de passe
         </h2>
         <AccountSettingsForm initialName={pseudo} initialEmail={email} />
+      </section>
+
+      <section id="plateformes" className="mt-12" aria-labelledby="plateformes-titre">
+        <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Recommandations</p>
+        <h2
+          id="plateformes-titre"
+          className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none"
+        >
+          Mes plateformes
+        </h2>
+        <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
+          Coche les plateformes que tu utilises. Elles servent au choix « Mes plateformes » sur tes
+          recommandations de films et de séries.
+        </p>
+        <div className="mt-4">
+          <PlatformSettings options={platformList} initial={prefs.platforms} />
+        </div>
       </section>
 
       <section className="mt-12" aria-labelledby="favoris-titre">
