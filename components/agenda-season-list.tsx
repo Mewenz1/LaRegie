@@ -5,13 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
-import {
-  formatShortDay,
-  formatWatchWeek,
-  watchDateKey,
-  type AgendaSeason,
-  type AgendaWeek,
-} from "@/lib/agenda";
+import { formatWatchWeek, watchDateKey, type AgendaSeason, type AgendaWeek } from "@/lib/agenda";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 
 type Row = AgendaSeason;
@@ -95,8 +89,7 @@ export function AgendaSeasonList({ weeks }: { weeks: AgendaWeek<Row>[] }) {
           aria-label={formatWatchWeek(week.start, week.end)}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-3">
-            <h2 className="flex items-center gap-2 font-display text-lg uppercase leading-none tracking-wide text-fg sm:text-xl">
-              <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-accent" />
+            <h2 className="font-display text-[15px] uppercase leading-none tracking-wide text-muted sm:text-base">
               {formatWatchWeek(week.start, week.end)}
             </h2>
             <span className="chip px-2.5 py-1 text-[10px] text-muted">
@@ -107,19 +100,12 @@ export function AgendaSeasonList({ weeks }: { weeks: AgendaWeek<Row>[] }) {
             {week.entries.map((row) => {
               const key = keyOf(row);
               const rating = ratingOf(row);
-              const day = dateOf(row);
               const label = `Saison ${row.season} de ${row.title}`;
               return (
                 <li
                   key={key}
                   className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap"
                 >
-                  <span
-                    className="hidden w-[72px] shrink-0 flex-col items-center justify-center rounded-[6px] border border-line bg-inset px-1 py-1.5 text-center text-[10px] uppercase leading-tight tracking-wide text-muted sm:flex"
-                    aria-hidden="true"
-                  >
-                    {day ? formatShortDay(day) : "—"}
-                  </span>
                   <Link
                     href={`/series/${row.tmdbId}`}
                     className="flex min-w-0 flex-1 items-center gap-3"
@@ -138,7 +124,7 @@ export function AgendaSeasonList({ weeks }: { weeks: AgendaWeek<Row>[] }) {
                       </span>
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate font-display text-[17px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
+                      <span className="block truncate font-display text-[15px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
                         {label}
                       </span>
                       <span className="label mt-1 block text-faint">{row.year ?? "—"}</span>
