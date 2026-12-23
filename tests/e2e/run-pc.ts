@@ -1329,6 +1329,42 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       return "8/10 → 7/10 → 10/10 → non vu";
     });
 
+    await testCase("PC-44", "Panneau détail : noter une suggestion puis choisir le jour de visionnage", async () => {
+      await cdp.goto("/films", `${cardTitlesExpr}.length > 0`, 30000);
+      const title = await cdp.eval<string>(`${cardTitlesExpr}[0]`);
+      const row = dbFilmSuggestions.find((s) => s.title === title);
+      assert(Boolean(row), `Suggestion ${title} absente de la base de test.`);
+      await cdp.eval(`[...document.querySelectorAll("article.suggestion-card button[aria-label^='Voir la fiche de ']")][0].click()`);
+      assert(await cdp.waitFor(`!!document.querySelector('[role="dialog"] #detail-titre')`, 4000), "Panneau non ouvert.");
+      const dateInput = `document.querySelector('[role="dialog"] input[type="date"][aria-label="Jour de visionnage"]')`;
+      assert(!(await cdp.eval<boolean>(`Boolean(${dateInput})`)), "Champ de date affiché avant la note.");
+      const pickerExpr = `document.querySelector('[role="dialog"] .star-picker[data-size="xl"]')`;
+      const p = await starPointStable(pickerExpr, 3, "right");
+      await cdp.mouseClick(p.x, p.y);
+      const entryRow = () =>
+        prisma.entry.findUnique({ where: { profileId_tmdbId: { profileId: "e2e-film", tmdbId: row.tmdbId } }, select: { rating: true, watchedAt: true } });
+      await waitDb(entryRow, (e: any) => e?.rating === 8, "suggestion notée 8/10 depuis le panneau");
+      await resetDirty("film");
+      assert(await cdp.waitFor(`Boolean(${dateInput})`, 6000), "Champ de date absent après la note.");
+      const today = await cdp.eval<string>(`(() => { const d = new Date(); return \`\${d.getFullYear()}-\${String(d.getMonth() + 1).padStart(2, "0")}-\${String(d.getDate()).padStart(2, "0")}\`; })()`);
+      assert(await cdp.waitFor(`${dateInput}?.value === ${JSON.stringify(today)}`, 6000), `Date par défaut : ${await cdp.eval<string>(`${dateInput}?.value ?? ""`)}`);
+      assert(await cdp.waitFor(`(${dateInput} && !${dateInput}.disabled) ?? false`, 6000), "Champ de date encore occupé.");
+      await cdp.eval(`(() => {
+        const input = ${dateInput};
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(input, "2024-03-15");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await waitDb(entryRow, (e: any) => e?.watchedAt === "2024-03-15", "jour de visionnage 2024-03-15 enregistré");
+      assert(await cdp.waitFor(`${dateInput}?.value === "2024-03-15"`, 4000), `Date affichée : ${await cdp.eval<string>(`${dateInput}?.value ?? ""`)}`);
+      // Retire le titre des vus pour laisser l'historique de test comme avant.
+      await cdp.eval(`fetch("/api/seen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "film", tmdbId: ${row.tmdbId}, seen: false }) }).then((r) => r.status)`);
+      await waitDb(entryRow, (e: any) => e === null, "suggestion retirée des vus après le test");
+      await resetDirty("film");
+      return `${title} · 4★ · 2024-03-15`;
+    });
+
     /* ================================= Séries =============================== */
 
     await testCase("PC-34", "Espace séries : recommandations, thème rose, sélecteur d'espace vers Films", async () => {

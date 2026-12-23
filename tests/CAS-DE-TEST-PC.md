@@ -5,7 +5,7 @@ Deux niveaux de tests :
 | Niveau | Commande | Ce qui est testé | Nombre |
 | --- | --- | --- | --- |
 | Calculs et fonctionnalités | `bun test tests/logic.test.ts` | analyse d'une fiche, score par genre, filtres et tri, pays et plateformes, compte et préférences, recommandations | 26 tests (141 vérifications) |
-| Affichage navigateur PC | `bun tests/e2e/run-pc.ts` | parcours complet dans Chrome au format ordinateur (1440 × 900), avec une vraie base SQLite de test | 43 cas (PC-01 à PC-43) |
+| Affichage navigateur PC | `bun tests/e2e/run-pc.ts` | parcours complet dans Chrome au format ordinateur (1440 × 900), avec une vraie base SQLite de test | 44 cas (PC-01 à PC-44) |
 
 Résultat du dernier passage : **26/26** tests logiques et **43/43** cas navigateur réussis.
 
@@ -77,6 +77,7 @@ Note sur PC-17 et PC-18 : sur le serveur local, la transition React (navigation 
 | PC-31 | Exclus films | `/exclues?type=film` sans exclusion | État vide affiché | Réussi |
 | PC-32 | Fiche film | `/films/900001` : en-tête, note, analyse, repères, liens ; ajout à la watchlist puis page `/watchlist` (Films et Séries séparés, choix Films/Séries en bas, couleurs de l'espace films puis de l'espace séries, clic sur Séries vers `/watchlist/series` avec chargement « Chargement des séries de ta watchlist… ») et retraits | Verdict, 7 repères, liens TMDB et Letterboxd ; film seul dans l'onglet Films, série seule dans l'onglet Séries, pastille en bas, thème films puis thème séries, lien Watchlist du menu vers `/watchlist/series` en espace séries, ancien lien `?type=tv` redirigé, puis retirés | Réussi |
 | PC-33 | Noter une fiche | 4★ → 3,5★ → 5★ puis retirer des vus | 8/10 → 7/10 → 10/10 puis non vu | Réussi |
+| PC-44 | Jour de visionnage dans le panneau détail | Ouvrir la fiche d'une suggestion, mettre des étoiles puis choisir une date | Champ de date absent avant la note, date du jour après la note, date choisie enregistrée en base | Réussi |
 | PC-34 | Espace séries | `/series` : suggestions, thème rose, sélecteur d'espace | 22 suggestions, thème rose, retour vers Films | Réussi |
 | PC-35 | Vus séries | `/vus?type=tv` | Compteur et 16 cartes | Réussi |
 | PC-36 | Noter séries | `/notes?type=tv` : recherche, derniers titres, actualisation | Page et bouton conformes | Réussi |

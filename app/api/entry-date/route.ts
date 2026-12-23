@@ -8,6 +8,33 @@ import { getPrefs } from "@/lib/prefs";
 
 export const runtime = "nodejs";
 
+/** Jour de visionnage actuel d'un titre dans le profil actif (null s'il n'y est pas). */
+export async function GET(request: Request) {
+  try {
+    const url = new URL(request.url);
+    const rawKind = url.searchParams.get("kind");
+    const kind = rawKind === "film" || rawKind === "tv" ? rawKind : null;
+    const tmdbId = Number(url.searchParams.get("tmdbId"));
+    if (!kind) return NextResponse.json({ error: "Type de titre inconnu." }, { status: 400 });
+    if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
+      return NextResponse.json({ error: "Titre invalide." }, { status: 400 });
+    }
+    const { ownerId } = await requireOwner();
+    const prefs = await getPrefs(ownerId);
+    const profileId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+    if (!profileId) return NextResponse.json({ ok: true, date: null });
+    const entry = await db.entry.findUnique({
+      where: { profileId_tmdbId: { profileId, tmdbId } },
+      select: { watchedAt: true },
+    });
+    const date = entry?.watchedAt ? entry.watchedAt.slice(0, 10) : null;
+    return NextResponse.json({ ok: true, date });
+  } catch (err) {
+    console.error("[entry-date:get]", err);
+    return NextResponse.json({ error: userMessage(err) }, { status: 500 });
+  }
+}
+
 /** Change le jour de visionnage d'un titre déjà vu (profil actif de l'espace films ou séries). */
 export async function POST(request: Request) {
   try {

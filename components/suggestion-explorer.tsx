@@ -197,6 +197,9 @@ function DetailPanel({
   onRate,
   seen,
   onToggleSeen,
+  date,
+  onDateChange,
+  error,
   onWatchlistChange,
 }: {
   item: SuggestionView;
@@ -207,6 +210,10 @@ function DetailPanel({
   onRate: (stars: number) => void;
   seen: boolean;
   onToggleSeen: () => void;
+  /** Jour de visionnage « AAAA-MM-JJ » (null : aucun), undefined tant qu'il n'est pas connu. */
+  date: string | null | undefined;
+  onDateChange: (date: string) => void;
+  error?: string | null;
   /** Garde la carte à l'écran quand le titre est ajouté à la watchlist. */
   onWatchlistChange?: (inWatchlist: boolean) => void;
 }) {
@@ -379,6 +386,24 @@ function DetailPanel({
                   />
                 </div>
               )}
+              {(stars > 0 || seen) && (
+                <label className="mt-3 flex items-center justify-between gap-3 border-t border-line-soft pt-3 text-xs text-muted">
+                  <span>Vu le</span>
+                  <input
+                    type="date"
+                    value={date ?? ""}
+                    disabled={busy}
+                    onChange={(e) => onDateChange(e.target.value)}
+                    aria-label="Jour de visionnage"
+                    className="rounded-[4px] border border-line bg-panel px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
+                  />
+                </label>
+              )}
+              {error && (
+                <p className="mt-2 text-[11px] text-accent-2" role="alert">
+                  {error}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">
                 <span className="text-xs text-muted">À voir plus tard</span>
                 <WatchlistButton
@@ -513,6 +538,8 @@ export function SuggestionExplorer({
   // Notes et statut « vu » modifiés sur place : la carte reste visible pour changer les étoiles.
   const [starsById, setStarsById] = useState<Record<number, number>>(() => ({ ...ratings }));
   const [seenIds, setSeenIds] = useState<Set<number>>(() => new Set());
+  // Jour de visionnage par titre (fiche détail), quand il est connu.
+  const [dateById, setDateById] = useState<Record<number, string | null>>({});
   // Titres gardés à l'écran même quand le recalcul les retire de la liste du serveur.
   const [keptItems, setKeptItems] = useState<SuggestionView[]>([]);
   const visible = useMemo(() => {
@@ -583,6 +610,43 @@ export function SuggestionExplorer({
     if (selected && !visible.some((i) => i.id === selected.id)) setSelected(null);
   }, [visible, selected]);
 
+  // Jour de visionnage enregistré d'un titre (forcé : relu après une note).
+  const loadDate = useCallback(async (item: SuggestionView, force = false) => {
+    try {
+      const res = await fetch(`/api/entry-date?kind=${item.mediaKind}&tmdbId=${item.tmdbId}`);
+      if (!res.ok) return;
+      const json = (await res.json().catch(() => ({}))) as { date?: string | null };
+      const value = typeof json.date === "string" ? json.date.slice(0, 10) : null;
+      setDateById((prev) => (!force && item.tmdbId in prev ? prev : { ...prev, [item.tmdbId]: value }));
+    } catch {
+      // Le champ de date reste vide ; la note seule est enregistrée.
+    }
+  }, []);
+
+  const changeDate = useCallback(
+    async (item: SuggestionView, date: string) => {
+      const previous = dateById[item.tmdbId] ?? null;
+      setBusyId(item.tmdbId);
+      setRateError(null);
+      setDateById((prev) => ({ ...prev, [item.tmdbId]: date || null }));
+      try {
+        const res = await fetch("/api/entry-date", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: item.mediaKind, tmdbId: item.tmdbId, date: date || null }),
+        });
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) throw new Error(json.error || "Date impossible à enregistrer.");
+      } catch (err) {
+        setDateById((prev) => ({ ...prev, [item.tmdbId]: previous }));
+        setRateError(err instanceof Error ? err.message : "Date impossible à enregistrer.");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [dateById],
+  );
+
   // Enregistre la note. La carte reste à l'écran avec ses étoiles pour pouvoir
   // les modifier ; les recommandations se recalculent en arrière-plan.
   const rate = useCallback(
@@ -600,6 +664,8 @@ export function SuggestionExplorer({
         });
         const json = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
+        // Le titre vient d'entrer dans les vus : on relit son jour de visionnage.
+        void loadDate(item, true);
         // Recalcule les recommandations pour tenir compte de la nouvelle note.
         schedule();
         // Prévient la liste « Mes titres notés » et le bouton « Actualiser les préférences ».
@@ -623,7 +689,7 @@ export function SuggestionExplorer({
         setBusyId(null);
       }
     },
-    [keepItem, schedule, starsOf],
+    [keepItem, loadDate, schedule, starsOf],
   );
 
   // Enlève un titre des vus (sa note est supprimée) ou le marque vu sans note.
@@ -705,6 +771,13 @@ export function SuggestionExplorer({
       setExcludeBusy(false);
     }
   }
+
+  // Fiche ouverte : on lit le jour de visionnage déjà enregistré pour ce titre.
+  useEffect(() => {
+    if (!selected || !rateable || selected.tmdbId >= 900000) return;
+    if (selected.tmdbId in dateById) return;
+    void loadDate(selected);
+  }, [selected, rateable, dateById, loadDate]);
 
   if (!visible.length) {
     return (
@@ -830,6 +903,9 @@ export function SuggestionExplorer({
           onRate={(stars) => void rate(selected, stars)}
           seen={seenOf(selected)}
           onToggleSeen={() => void toggleSeen(selected)}
+          date={dateById[selected.tmdbId]}
+          onDateChange={(date) => void changeDate(selected, date)}
+          error={rateError}
           onWatchlistChange={(inWatchlist) => {
             if (inWatchlist) keepItem(selected);
           }}
