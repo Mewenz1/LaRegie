@@ -71,7 +71,7 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {error && (
         <p className="rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-xs text-accent-2" role="alert">
           {error}
@@ -96,13 +96,16 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
             {day.entries.map((entry) => {
               const rating = ratingOf(entry);
               return (
-                <li key={entry.tmdbId} className="px-4 py-3 sm:flex sm:flex-nowrap sm:items-center sm:gap-x-3">
+                <li
+                  key={entry.tmdbId}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap"
+                >
                   <Link
                     href={`${base}/${entry.tmdbId}`}
-                    className="flex min-w-0 items-center gap-3 sm:flex-1"
+                    className="flex min-w-0 flex-1 items-center gap-3"
                     aria-label={`Voir la fiche de ${entry.title}`}
                   >
-                    <span className="block w-10 shrink-0 overflow-hidden rounded-[4px] border border-line bg-raised">
+                    <span className="block w-12 shrink-0 overflow-hidden rounded-[4px] border border-line bg-raised">
                       <span className="block aspect-[2/3]">
                         <Poster
                           title={entry.title}
@@ -121,7 +124,7 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
                       <span className="label mt-1 block text-faint">{entry.year ?? "—"}</span>
                     </span>
                   </Link>
-                  <div className="mt-2 flex flex-col gap-2 pl-[52px] sm:mt-0 sm:flex-row sm:items-center sm:gap-3 sm:pl-0">
+                  <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 pl-[60px] sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
                     <StarPicker
                       value={(rating ?? 0) / 2}
                       disabled={busyId === entry.tmdbId}
@@ -129,11 +132,8 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
                       label={`Changer la note de ${entry.title}`}
                       size="sm"
                     />
-                    <label className="hidden shrink-0 items-center gap-2 text-[11px] text-muted sm:flex">
-                      <span className="sr-only">Jour de visionnage de {entry.title}</span>
-                      <span aria-hidden="true" className="hidden sm:inline">
-                        Vu le
-                      </span>
+                    <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+                      <span aria-hidden="true">Vu le</span>
                       <input
                         type="date"
                         value={dateOf(entry)}
