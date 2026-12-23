@@ -6,7 +6,7 @@ import type { MouseEvent } from "react";
 
 export type SpaceKey = "film" | "tv";
 
-const SPACE_PAGES = ["/vus", "/notes", "/sans-compte", "/exclues", "/profil"];
+const SPACE_PAGES = ["/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"];
 
 function activeSpace(pathname: string, type: string | null): SpaceKey | null {
   if (pathname.startsWith("/series")) return "tv";
@@ -38,6 +38,14 @@ function targetHref(space: SpaceKey, pathname: string, params: URLSearchParams):
     if (space === "tv") q.set("type", "tv");
     const s = q.toString();
     return s ? `/vus?${s}` : "/vus";
+  }
+  if (pathname.startsWith("/agenda")) {
+    const q = new URLSearchParams();
+    if (space === "tv") q.set("type", "tv");
+    const mois = params.get("mois");
+    if (mois) q.set("mois", mois);
+    const s = q.toString();
+    return s ? `/agenda?${s}` : "/agenda";
   }
   if (pathname.startsWith("/notes")) return `/notes?type=${type}`;
   if (pathname.startsWith("/sans-compte")) return `/sans-compte?type=${type}`;

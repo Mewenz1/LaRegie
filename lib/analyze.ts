@@ -1023,7 +1023,7 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
   };
   await db.entry.upsert({
     where: { profileId_tmdbId: { profileId, tmdbId } },
-    create: { profileId, tmdbId, ...data },
+    create: { profileId, tmdbId, ...data, watchedAt: todayIso() },
     update: data,
   });
   await syncNotesProfile(profileId, true);
@@ -1046,7 +1046,7 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
       });
       await db.entry.upsert({
         where: { profileId_tmdbId: { profileId: active.id, tmdbId } },
-        create: { profileId: active.id, tmdbId, ...data },
+        create: { profileId: active.id, tmdbId, ...data, watchedAt: todayIso() },
         update: data,
       });
       const keys = parseWatchedKeys(active.watchedKeys);

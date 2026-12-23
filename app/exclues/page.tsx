@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ExcludedBoard } from "@/components/excluded-board";
 import { SpaceNav } from "@/components/space-nav";
+import { SpaceTabs } from "@/components/space-tabs";
 import { loadExcluded } from "@/lib/excluded";
 import { getViewer } from "@/lib/owner";
 import type { MediaKind } from "@/lib/types";
@@ -23,8 +24,9 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="mx-auto max-w-4xl px-5 pb-24 pt-10">
-      <div className="mb-6">
-        <SpaceNav kind={kind} active="exclus" />
+      <div className="mb-6 space-y-3">
+        <SpaceNav kind={kind} />
+        <SpaceTabs kind={kind} active="exclus" />
       </div>
       <p className="label text-accent">Espace {kind === "film" ? "films" : "séries"}</p>
       <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">

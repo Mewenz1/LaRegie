@@ -31,6 +31,18 @@ const BASE = "https://letterboxd.com";
 /** Un compte de 7000 films tient en ~100 pages de 72 affiches. */
 const MAX_PAGES = 100;
 const MAX_WATCHLIST_PAGES = 20;
+/** Le diary montre 50 entrées par page. */
+const MAX_DIARY_PAGES = 100;
+const DIARY_PAGE_SIZE = 50;
+
+/** Sélecteurs du diary (/films/diary/). */
+export const DIARY_SELECTORS = {
+  row: /<tr[^>]*\bdata-viewing-id="[^"]*"[^>]*>([\s\S]*?)<\/tr>/g,
+  dateHref: /href="[^"]*\/diary\/(?:films\/)?for\/(\d{4})\/(\d{1,2})\/(\d{1,2})\/?"/,
+  slug: /data-(?:film|item)-slug="([^"]+)"/,
+  name: /data-(?:film|item)-(?:full-display-)?name="([^"]+)"/,
+  year: /data-(?:film|item)-(?:release-year|year)="(\d{4})"/,
+} as const;
 
 /**
  * Décode les entités HTML, y compris numériques et doublement encodées
@@ -111,6 +123,39 @@ export function parseFilmsPage(html: string): {
     // ou un message « aucun film » explicite.
     looksValid: blocks > 0 || /no films|aucun film|nothing to see/i.test(html),
   };
+}
+
+export type DiaryEntry = {
+  slug: string | null;
+  title: string;
+  year: number | null;
+  /** Jour de visionnage « AAAA-MM-JJ ». */
+  date: string;
+};
+
+/** Parse une page du diary (/films/diary/). Exporté pour les tests. */
+export function parseDiaryPage(html: string): { entries: DiaryEntry[]; hasMore: boolean } {
+  const entries: DiaryEntry[] = [];
+  let rows = 0;
+  for (const match of html.matchAll(DIARY_SELECTORS.row)) {
+    rows++;
+    const chunk = match[1];
+    const dateMatch = chunk.match(DIARY_SELECTORS.dateHref);
+    if (!dateMatch) continue;
+    const date = `${dateMatch[1]}-${dateMatch[2].padStart(2, "0")}-${dateMatch[3].padStart(2, "0")}`;
+    const slug = chunk.match(DIARY_SELECTORS.slug)?.[1] ?? null;
+    const name = chunk.match(DIARY_SELECTORS.name);
+    let title = name ? decodeEntities(name[1]).trim() : "";
+    let year = Number(chunk.match(DIARY_SELECTORS.year)?.[1] ?? 0) || null;
+    // Le HTML actuel met l'année dans le nom : "Parasite (2019)".
+    const yearInTitle = title.match(/\s*\((\d{4})\)\s*$/);
+    if (yearInTitle) {
+      year = year ?? Number(yearInTitle[1]);
+      title = title.replace(/\s*\(\d{4}\)\s*$/, "").trim();
+    }
+    entries.push({ slug, title, year, date });
+  }
+  return { entries, hasMore: rows >= DIARY_PAGE_SIZE };
 }
 
 export function parseProfilePage(html: string) {
@@ -208,6 +253,36 @@ export async function fetchLetterboxdProfile(
     }
     visited.add(next);
     url = next;
+  }
+
+  // Diary : jour de visionnage de chaque film (le plus récent si vu plusieurs fois).
+  // Optionnel : en cas d'échec, l'historique est gardé sans dates.
+  const diaryBySlug = new Map<string, string>();
+  const diaryByTitle = new Map<string, string>();
+  for (let page = 1; page <= MAX_DIARY_PAGES; page++) {
+    const diaryUrl = page === 1 ? `${BASE}/${user}/films/diary/` : `${BASE}/${user}/films/diary/page/${page}/`;
+    let diaryHtml: string;
+    try {
+      diaryHtml = await politeFetchText(diaryUrl);
+    } catch {
+      break;
+    }
+    const parsed = parseDiaryPage(diaryHtml);
+    for (const entry of parsed.entries) {
+      if (entry.slug && (!diaryBySlug.has(entry.slug) || diaryBySlug.get(entry.slug)! < entry.date)) {
+        diaryBySlug.set(entry.slug, entry.date);
+      }
+      if (entry.title) {
+        const key = entry.title.toLowerCase();
+        if (!diaryByTitle.has(key) || diaryByTitle.get(key)! < entry.date) diaryByTitle.set(key, entry.date);
+      }
+    }
+    if (!parsed.hasMore) break;
+  }
+  for (const t of collected.values()) {
+    const date =
+      (t.sourceId ? diaryBySlug.get(t.sourceId) : undefined) ?? diaryByTitle.get(t.title.toLowerCase());
+    if (date) t.watchedAt = date;
   }
 
   // Le profil annonce un nombre de films : si on en lit moins, l'historique est partiel.

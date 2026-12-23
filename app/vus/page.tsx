@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
+import { SpaceTabs } from "@/components/space-tabs";
 import { WatchedList } from "@/components/watched-list";
 import { profileOwnerName } from "@/lib/profile";
 import { getViewer } from "@/lib/owner";
@@ -111,8 +112,9 @@ export default async function WatchedPage({
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
-      <div className="mb-6">
-        <SpaceNav kind={kind} active="vus" />
+      <div className="mb-6 space-y-3">
+        <SpaceNav kind={kind} />
+        <SpaceTabs kind={kind} active="vus" />
       </div>
 
       <nav aria-label="Fil d'Ariane" className="text-xs text-faint">

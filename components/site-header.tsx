@@ -81,17 +81,11 @@ export function SiteHeader() {
   }
 
   const profileHref = currentSpaceType() === "tv" ? "/profil?type=tv" : "/profil";
-  const watchlistHref = currentSpaceType() === "tv" ? "/watchlist/series" : "/watchlist";
 
   function goEdit() {
     const suffix = currentSpaceType() === "tv" ? "?type=tv" : "";
     setMenuOpen(false);
     router.push(`/profil/modifier${suffix}`);
-  }
-
-  function goRecommendations() {
-    setMenuOpen(false);
-    router.push(currentSpaceType() === "tv" ? "/series" : "/films");
   }
 
   async function logout() {
@@ -145,27 +139,26 @@ export function SiteHeader() {
                 className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-panel border border-line bg-panel-solid p-1.5 shadow-2xl"
               >
                 <Link
+                  href="/vus"
+                  role="menuitem"
+                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                >
+                  Mes films
+                </Link>
+                <Link
+                  href="/vus?type=tv"
+                  role="menuitem"
+                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                >
+                  Mes séries
+                </Link>
+                <Link
                   href={profileHref}
                   role="menuitem"
                   className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
                 >
                   Mon profil
                 </Link>
-                <Link
-                  href={watchlistHref}
-                  role="menuitem"
-                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
-                >
-                  Watchlist
-                </Link>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={goRecommendations}
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
-                >
-                  Recommandations
-                </button>
                 <button
                   type="button"
                   role="menuitem"

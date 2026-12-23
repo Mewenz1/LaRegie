@@ -6,6 +6,7 @@ import { NoProfile } from "@/components/empty-state";
 import { ImageGallery } from "@/components/image-gallery";
 import { Poster } from "@/components/poster";
 import { PosterPicker } from "@/components/poster-picker";
+import { SpaceNav } from "@/components/space-nav";
 import { TitleRating } from "@/components/title-rating";
 import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
@@ -183,6 +184,9 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
+      <div className="mb-6">
+        <SpaceNav kind={kind} />
+      </div>
       <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
         <BackButton fallbackHref={isFilm ? "/films" : "/series"} />
       </nav>

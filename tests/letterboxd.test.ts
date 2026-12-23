@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseFilmsPage, parseProfilePage } from "../lib/letterboxd";
+import { parseDiaryPage, parseFilmsPage, parseProfilePage } from "../lib/letterboxd";
 
 const html = readFileSync(join(import.meta.dir, "../fixtures/letterboxd-films.html"), "utf8");
 
@@ -25,6 +25,28 @@ describe("Letterboxd — parsing de la grille /films/", () => {
     const { titles, looksValid } = parseFilmsPage("<html><body>Erreur</body></html>");
     expect(titles).toHaveLength(0);
     expect(looksValid).toBe(false);
+  });
+
+  test("parse le diary : jour de visionnage et slug", () => {
+    const diary = `
+      <table id="diary-table"><tbody>
+        <tr class="diary-entry-row" data-viewing-id="1">
+          <td class="col-daydate"><a href="/camille/diary/films/for/2026/12/22/">22</a></td>
+          <td class="col-production"><div class="react-component" data-item-slug="parasite" data-item-name="Parasite (2019)" data-item-year="2019"></div></td>
+          <td class="col-actions" data-film-slug="parasite" data-film-name="Parasite" data-film-release-year="2019"></td>
+        </tr>
+        <tr class="diary-entry-row" data-viewing-id="2">
+          <td class="col-daydate"><a href="/camille/diary/films/for/2025/01/05/">5</a></td>
+          <td class="col-production"><div class="react-component" data-item-slug="heat-1995" data-item-name="Heat (1995)"></div></td>
+        </tr>
+      </tbody></table>`;
+    const { entries, hasMore } = parseDiaryPage(diary);
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({ slug: "parasite", title: "Parasite", year: 2019, date: "2026-12-22" });
+    expect(entries[1]).toMatchObject({ slug: "heat-1995", title: "Heat", year: 1995, date: "2025-01-05" });
+    expect(hasMore).toBe(false);
+    expect(parseDiaryPage("<html><body>Rien</body></html>")
+  .entries).toHaveLength(0);
   });
 
   test("parse le profil (nom, bio, avatar)", () => {

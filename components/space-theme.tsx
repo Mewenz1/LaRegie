@@ -21,6 +21,7 @@ export function SpaceTheme() {
       space = "film";
     } else if (
       pathname.startsWith("/vus") ||
+      pathname.startsWith("/agenda") ||
       pathname.startsWith("/notes") ||
       pathname.startsWith("/exclues") ||
       pathname.startsWith("/sans-compte") ||

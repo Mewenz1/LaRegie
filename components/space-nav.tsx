@@ -4,17 +4,17 @@ import type { MediaKind } from "@/lib/types";
 /** Liens vers toutes les pages d'un espace (films ou séries). */
 export function SpaceNav({ kind, active }: { kind: MediaKind; active?: string }) {
   const base = kind === "film" ? "/films" : "/series";
+  const watchlistHref = kind === "film" ? "/watchlist" : "/watchlist/series";
   const items = [
     { key: "reco", href: base, label: "Recommandations" },
-    { key: "vus", href: `/vus?type=${kind}`, label: "Vus" },
     { key: "agenda", href: `/agenda?type=${kind}`, label: "Agenda" },
     { key: "notes", href: `/notes?type=${kind}`, label: "Noter" },
     { key: "genres", href: `/sans-compte?type=${kind}`, label: "Par genre" },
-    { key: "exclus", href: `/exclues?type=${kind}`, label: "Exclus" },
+    { key: "watchlist", href: watchlistHref, label: "Watchlist" },
   ];
   return (
     <nav
-      className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5"
+      className="flex flex-nowrap gap-1 overflow-x-auto sm:flex-wrap sm:gap-1.5 sm:overflow-visible"
       aria-label={kind === "film" ? "Espace films" : "Espace séries"}
     >
       {items.map((item) => (
