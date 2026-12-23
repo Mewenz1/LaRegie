@@ -7,6 +7,7 @@ export function SpaceNav({ kind, active }: { kind: MediaKind; active?: string })
   const items = [
     { key: "reco", href: base, label: "Recommandations" },
     { key: "vus", href: `/vus?type=${kind}`, label: "Vus" },
+    { key: "agenda", href: `/agenda?type=${kind}`, label: "Agenda" },
     { key: "notes", href: `/notes?type=${kind}`, label: "Noter" },
     { key: "genres", href: `/sans-compte?type=${kind}`, label: "Par genre" },
     { key: "exclus", href: `/exclues?type=${kind}`, label: "Exclus" },

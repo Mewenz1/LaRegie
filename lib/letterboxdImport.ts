@@ -34,6 +34,7 @@ function rowsOf(text: string) {
     nameIdx,
     yearIdx: column(header, ["year"]),
     ratingIdx: column(header, ["rating"]),
+    watchedIdx: column(header, ["watched date", "watched"]),
   };
 }
 
@@ -112,16 +113,20 @@ export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): Letter
       if (!title) continue;
       const year = parsed.yearIdx >= 0 ? Number((row[parsed.yearIdx] ?? "").slice(0, 4)) : NaN;
       const rating = NOTE_FILES.has(name) && parsed.ratingIdx >= 0 ? toRating(row[parsed.ratingIdx]) : null;
+      const rawDate = parsed.watchedIdx >= 0 ? (row[parsed.watchedIdx] ?? "").trim() : "";
+      const watchedAt = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : null;
       const key = `${normalizeTitle(title)}|${Number.isFinite(year) ? year : ""}`;
       const prev = byKey.get(key);
       if (prev) {
         if (rating != null && (prev.rating ?? 0) < rating) prev.rating = rating;
+        if (watchedAt && (!prev.watchedAt || watchedAt > prev.watchedAt)) prev.watchedAt = watchedAt;
         continue;
       }
       byKey.set(key, {
         title,
         year: Number.isFinite(year) ? year : null,
         rating,
+        watchedAt,
         sourceId: key,
       });
       // Un fichier unique sans colonne de note est traité comme un historique complet.

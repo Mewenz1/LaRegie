@@ -13,15 +13,19 @@ export function TitleRating({
   kind,
   tmdbId,
   initialRating,
+  initialWatchedAt = null,
   seen = true,
 }: {
   kind: MediaKind;
   tmdbId: number;
   initialRating: number | null;
+  /** Jour de visionnage « AAAA-MM-JJ », si connu. */
+  initialWatchedAt?: string | null;
   seen?: boolean;
 }) {
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(initialRating);
+  const [watchedAt, setWatchedAt] = useState<string | null>(initialWatchedAt);
   const [isSeen, setIsSeen] = useState(seen);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +38,33 @@ export function TitleRating({
   useEffect(() => {
     setIsSeen(seen);
   }, [seen]);
+
+  useEffect(() => {
+    setWatchedAt(initialWatchedAt);
+  }, [initialWatchedAt]);
+
+  async function changeDate(date: string) {
+    if (busy) return;
+    const previous = watchedAt;
+    setBusy(true);
+    setError(null);
+    setWatchedAt(date || null);
+    try {
+      const res = await fetch("/api/entry-date", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, tmdbId, date: date || null }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Date impossible à enregistrer.");
+      router.refresh();
+    } catch (err) {
+      setWatchedAt(previous);
+      setError(err instanceof Error ? err.message : "Date impossible à enregistrer.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function rate(stars: number) {
     const previous = rating;
@@ -106,6 +137,19 @@ export function TitleRating({
         size="lg"
       />
       <span className="text-xs tabular-nums text-muted">{status}</span>
+      {isSeen && (
+        <label className="flex items-center gap-1.5 text-[11px] text-muted">
+          <span aria-hidden="true">Vu le</span>
+          <input
+            type="date"
+            value={watchedAt ? watchedAt.slice(0, 10) : ""}
+            disabled={busy}
+            onChange={(e) => void changeDate(e.target.value)}
+            aria-label={rating != null ? "Jour de visionnage" : "Jour de visionnage (vu sans note)"}
+            className="rounded-[4px] border border-line bg-panel px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
+          />
+        </label>
+      )}
       <SeenToggle
         seen={isSeen}
         disabled={busy}

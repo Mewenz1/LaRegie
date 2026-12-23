@@ -62,6 +62,7 @@ export async function loadProfile(kind: MediaKind, prefs?: PrefsView): Promise<P
       title: e.title,
       year: e.year,
       rating: e.rating,
+      watchedAt: e.watchedAt,
       poster: e.poster,
       genres: parseJson<string[]>(e.genres, []),
       countryCode: e.countryCode,
@@ -358,14 +359,11 @@ export async function loadCollection(
   return { items, pool, removed, historyComplete, label, extended: items.length > stored.length };
 }
 
-/** Filtre plateformes : « Sur mes plateformes uniquement » / « Toutes » / « Masquer ». */
+/** Filtre plateformes : « Toutes » ou « Mes plateformes » (titres sur une plateforme choisie). */
 export function applyPlatformFilter(items: SuggestionView[], prefs: PrefsView): SuggestionView[] {
-  if (prefs.mode === "all") return items;
+  if (prefs.mode !== "only") return items;
   const selected = new Set(prefs.platforms);
-  if (prefs.mode === "only") {
-    return items.filter((i) => i.providers.some((p) => selected.has(p.code)));
-  }
-  return items.filter((i) => !i.providers.some((p) => selected.has(p.code)));
+  return items.filter((i) => i.providers.some((p) => selected.has(p.code)));
 }
 
 export function sortSuggestions(items: SuggestionView[], sort: SortKey): SuggestionView[] {

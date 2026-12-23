@@ -233,7 +233,13 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <TitleRating kind={kind} tmdbId={tmdbId} initialRating={view.rating} seen={Boolean(entry)} />
+              <TitleRating
+                kind={kind}
+                tmdbId={tmdbId}
+                initialRating={view.rating}
+                initialWatchedAt={entry?.watchedAt ?? null}
+                seen={Boolean(entry)}
+              />
               <WatchlistButton
                 kind={kind}
                 tmdbId={tmdbId}
