@@ -521,8 +521,6 @@ type BuildOptions = {
    * pour un remplacement atomique (l'ancienne liste reste visible pendant le calcul).
    */
   deferWrite?: boolean;
-  /** Plateformes choisies (mode « Mes plateformes ») : ne garde que les titres disponibles dessus. */
-  platformCodes?: string[];
 };
 
 type BuiltSuggestions = {
@@ -754,38 +752,24 @@ async function buildSuggestions(
 
   // La watchlist n'est pas exclue ici : elle est stockée avec un drapeau,
   // pour que l'option « Inclure ma watchlist » fonctionne sans refaire l'analyse.
-  const eligibleRanked = rankCandidates(candidates, entries, {
+  const ranked = rankCandidates(candidates, entries, {
     watched,
     watchlist: new Set<number>(),
     minVotes: 20,
-  }).filter((c) => c.score >= MIN_SCORE);
-  const SUGGESTION_LIMIT = 60;
+  })
+    .filter((c) => c.score >= MIN_SCORE)
+    .slice(0, 60);
+
+  // Les disponibilités sont indépendantes : six requêtes à la fois.
   const providerMap = new Map<number, ReturnType<typeof parseFrProviders>>();
-  const platformSet = options.platformCodes?.length ? new Set(options.platformCodes) : null;
-  const ranked: typeof eligibleRanked = [];
-  async function loadProviders(chunk: typeof eligibleRanked) {
+  for (let i = 0; i < ranked.length; i += 6) {
+    const chunk = ranked.slice(i, i + 6);
     await Promise.all(
       chunk.map(async (item) => {
-        const raw = await watchProvidersFr(kind, item.tmdbId).catch(() => null);
+        const raw = await watchProvidersFr(kind, item.tmdbId);
         providerMap.set(item.tmdbId, parseFrProviders(raw));
       }),
     );
-  }
-  if (platformSet) {
-    // Nouvelles propositions sur les plateformes choisies : on garde les 60
-    // premiers titres disponibles dessus (six requêtes de disponibilités à la fois).
-    for (let i = 0; i < eligibleRanked.length && ranked.length < SUGGESTION_LIMIT; i += 6) {
-      const chunk = eligibleRanked.slice(i, i + 6);
-      await loadProviders(chunk);
-      for (const item of chunk) {
-        if (ranked.length >= SUGGESTION_LIMIT) break;
-        if ((providerMap.get(item.tmdbId) ?? []).some((p) => platformSet.has(p.code))) ranked.push(item);
-      }
-    }
-  } else {
-    ranked.push(...eligibleRanked.slice(0, SUGGESTION_LIMIT));
-    // Les disponibilités sont indépendantes : six requêtes à la fois.
-    for (let i = 0; i < ranked.length; i += 6) await loadProviders(ranked.slice(i, i + 6));
   }
 
   const rows: Prisma.SuggestionCreateManyInput[] = [];
@@ -855,13 +839,7 @@ function parseGenres(raw: string): string[] {
  * Recalcule les recommandations d'un profil déjà stocké, sans nouvelle collecte.
  * Sert aux imports CSV/ZIP, dont la première analyse a pu s'arrêter en chemin.
  */
-export async function rebuildProfile(
-  kind: MediaKind,
-  profileId: string,
-  ownerId?: string,
-  activateProfile = true,
-  platformCodes?: string[],
-) {
+export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId?: string, activateProfile = true) {
   const profile = await db.profile.findUnique({ where: { id: profileId } });
   if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Réimporte ton fichier depuis l'accueil.");
   if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
@@ -891,7 +869,6 @@ export async function rebuildProfile(
   const result = await buildSuggestions(kind, profileId, entries, watchlistIds, watchedKeys, {
     ...buildOptions,
     deferWrite: true,
-    platformCodes,
   });
   await db.$transaction([
     db.suggestion.deleteMany({ where: { profileId } }),
@@ -920,14 +897,13 @@ export async function refreshProfile(kind: MediaKind) {
   if (!profile) throw new AnalyzeError("Ce profil n'existe plus. Relance une analyse depuis l'accueil.");
   if (profile.source === "demo") throw new AnalyzeError("La démo ne se met pas à jour.");
   // Import CSV/ZIP ou notes : pas de collecte à refaire, on recalcule depuis la base.
-  const platformCodes = prefs.mode === "only" && prefs.platforms.length ? prefs.platforms : undefined;
   if (
     profile.source === "letterboxd-csv" ||
     profile.source === "tvtime" ||
     profile.source === "trakt" ||
     profile.source === NOTES_SOURCE
   ) {
-    return rebuildProfile(kind, profile.id, ownerId, true, platformCodes);
+    return rebuildProfile(kind, profile.id, ownerId);
   }
   if (profile.source === "letterboxd") return analyzeUser(kind, "letterboxd", profile.username, true);
   throw new AnalyzeError(
@@ -1269,9 +1245,8 @@ export async function refreshDirtyProfiles(ownerId: string, kind: MediaKind): Pr
   if (!target || !target.prefsDirty) return { rebuilt: 0 };
   // La démo et les anciens profils Letterboxd ne se recalculent pas depuis la base.
   if (target.source === "demo" || target.source === "letterboxd") return { rebuilt: 0 };
-  const platformCodes = prefs.mode === "only" && prefs.platforms.length ? prefs.platforms : undefined;
   try {
-    await rebuildProfile(kind, target.id, ownerId, false, platformCodes);
+    await rebuildProfile(kind, target.id, ownerId, false);
     return { rebuilt: 1 };
   } catch (err) {
     console.error("[refresh-dirty]", target.id, err);
@@ -1299,8 +1274,7 @@ export async function refreshNotes(kind: MediaKind, ownerId: string) {
     const activateNotes = await shouldActivateNotes(ownerId, kind, target.id);
     if (activateNotes) await activate(kind, target.id, ownerId);
   }
-  const platformCodes = prefs.mode === "only" && prefs.platforms.length ? prefs.platforms : undefined;
-  return rebuildProfile(kind, target.id, ownerId, false, platformCodes);
+  return rebuildProfile(kind, target.id, ownerId, false);
 }
 
 export { TmdbError };

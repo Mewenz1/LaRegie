@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
+import { PageLoading } from "./page-loading";
 import type { PlatformMode, PrefsView } from "@/lib/prefs";
 import type { MediaKind } from "@/lib/types";
 
@@ -16,7 +18,8 @@ const MODES: { value: PlatformMode; label: string; hint: string }[] = [
 /**
  * Bloc Plateformes des recommandations : « Toutes » ou « Mes plateformes ».
  * Les plateformes se choisissent dans Modifier mon profil. Un clic sur
- * « Mes plateformes » recalcule jusqu'à 60 suggestions sur ces plateformes.
+ * « Mes plateformes » recalcule les 60 propositions de base, puis la liste
+ * est filtrée sur les plateformes choisies.
  */
 export function PlatformControls({
   options,
@@ -91,7 +94,7 @@ export function PlatformControls({
       return;
     }
     try {
-      // Recalcule jusqu'à 60 nouvelles suggestions sur les plateformes choisies.
+      // Recalcule les 60 propositions de base ; l'affichage les filtre ensuite sur les plateformes choisies.
       const res = await fetch("/api/refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -172,24 +175,17 @@ export function PlatformControls({
           </p>
         )}
       </details>
-      {refreshing && (
-        <div
-          className="fixed inset-0 z-[70] grid place-items-center bg-night"
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          <div className="flex items-center gap-3 text-[13px] text-muted">
-            <span
-              aria-hidden="true"
-              className={`h-5 w-5 animate-spin rounded-full border-2 border-line-strong ${
-                isFilm ? "border-t-loading" : "border-t-loading-tv"
-              }`}
+      {refreshing &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[70] overflow-y-auto bg-night">
+            <PageLoading
+              label={isFilm ? "Chargement des films…" : "Chargement des séries…"}
+              tone={isFilm ? "film" : "tv"}
             />
-            <span>{isFilm ? "Chargement des films…" : "Chargement des séries…"}</span>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
