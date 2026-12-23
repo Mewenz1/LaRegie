@@ -10,13 +10,9 @@ import type { MediaKind } from "@/lib/types";
 
 type Option = { code: string; name: string };
 
-const MODES: { value: PlatformMode; label: string; hint: string }[] = [
-  { value: "all", label: "Toutes", hint: "Toutes les plateformes" },
-  { value: "only", label: "Mes plateformes", hint: "Sur mes plateformes uniquement" },
-];
-
 /**
- * Bloc Plateformes des recommandations : « Toutes » ou « Mes plateformes ».
+ * Bloc Plateformes des recommandations : « Afficher tous les films » (ou toutes
+ * les séries), même hors de tes plateformes, ou « Mes plateformes ».
  * Les plateformes se choisissent dans Modifier mon profil. Un clic sur
  * « Mes plateformes » recalcule les 60 propositions de base, puis la liste
  * est filtrée sur les plateformes choisies.
@@ -42,6 +38,16 @@ export function PlatformControls({
   const [, startTransition] = useTransition();
   const editHref = isFilm ? "/profil/modifier#plateformes" : "/profil/modifier?type=tv#plateformes";
   const names = prefs.platforms.map((code) => options.find((o) => o.code === code)?.name ?? code);
+  const modes: { value: PlatformMode; label: string; hint: string }[] = [
+    {
+      value: "all",
+      label: isFilm ? "Afficher tous les films" : "Afficher toutes les séries",
+      hint: isFilm
+        ? "Afficher tous les films, même ceux qui ne sont pas sur mes plateformes"
+        : "Afficher toutes les séries, même celles qui ne sont pas sur mes plateformes",
+    },
+    { value: "only", label: "Mes plateformes", hint: "Sur mes plateformes uniquement" },
+  ];
 
   // La nouvelle liste est arrivée : on retire l'écran de chargement.
   useEffect(() => {
@@ -115,7 +121,9 @@ export function PlatformControls({
     ? "Aucune plateforme choisie pour l'instant."
     : mode === "only"
       ? `Seuls les titres disponibles sur tes plateformes (${names.join(", ")}) sont affichés.`
-      : `Toutes les disponibilités françaises sont affichées. Tes plateformes : ${names.join(", ")}.`;
+      : isFilm
+        ? `Tous les films sont affichés, même ceux qui ne sont pas sur tes plateformes (${names.join(", ")}).`
+        : `Toutes les séries sont affichées, même celles qui ne sont pas sur tes plateformes (${names.join(", ")}).`;
 
   return (
     <>
@@ -136,7 +144,7 @@ export function PlatformControls({
           </svg>
         </summary>
         <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Mode de filtrage">
-          {MODES.map((m) => (
+          {modes.map((m) => (
             <button
               key={m.value}
               type="button"
