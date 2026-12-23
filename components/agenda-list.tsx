@@ -84,17 +84,20 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
       )}
       {days.map((day) => (
         <section key={day.date} className="rounded-card border border-line bg-panel">
-          <h2 className="border-b border-line-soft px-4 py-3 font-display text-lg uppercase tracking-wide text-fg">
-            {formatWatchDay(day.date)}
-          </h2>
+          {/* Sur mobile, la date est dans chaque ligne (avec le titre et les étoiles) : le titre du jour est masqué. */}
+          <div className="hidden border-b border-line-soft sm:block">
+            <h2 className="px-4 py-3 font-display text-lg uppercase tracking-wide text-fg">
+              {formatWatchDay(day.date)}
+            </h2>
+          </div>
           <ul className="divide-y divide-line-soft">
             {day.entries.map((entry) => {
               const rating = ratingOf(entry);
               return (
-                <li key={entry.tmdbId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
+                <li key={entry.tmdbId} className="px-4 py-3 sm:flex sm:flex-nowrap sm:items-center sm:gap-x-3">
                   <Link
                     href={`${base}/${entry.tmdbId}`}
-                    className="flex min-w-0 flex-1 items-center gap-3"
+                    className="flex min-w-0 items-center gap-3 sm:flex-1"
                     aria-label={`Voir la fiche de ${entry.title}`}
                   >
                     <span className="block w-10 shrink-0 overflow-hidden rounded-[4px] border border-line bg-raised">
@@ -116,27 +119,29 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
                       <span className="label mt-1 block text-faint">{entry.year ?? "—"}</span>
                     </span>
                   </Link>
-                  <StarPicker
-                    value={(rating ?? 0) / 2}
-                    disabled={busyId === entry.tmdbId}
-                    onSelect={(n) => void rate(entry, n)}
-                    label={`Changer la note de ${entry.title}`}
-                    size="sm"
-                  />
-                  <label className="flex shrink-0 items-center gap-2 text-[11px] text-muted">
-                    <span className="sr-only">Jour de visionnage de {entry.title}</span>
-                    <span aria-hidden="true" className="hidden sm:inline">
-                      Vu le
-                    </span>
-                    <input
-                      type="date"
-                      value={dateOf(entry)}
+                  <div className="mt-2 flex flex-col gap-2 pl-[52px] sm:mt-0 sm:flex-row sm:items-center sm:gap-3 sm:pl-0">
+                    <StarPicker
+                      value={(rating ?? 0) / 2}
                       disabled={busyId === entry.tmdbId}
-                      onChange={(e) => void changeDate(entry, e.target.value)}
-                      aria-label={`Jour de visionnage de ${entry.title}`}
-                      className="rounded-[4px] border border-line bg-inset px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
+                      onSelect={(n) => void rate(entry, n)}
+                      label={`Changer la note de ${entry.title}`}
+                      size="sm"
                     />
-                  </label>
+                    <label className="flex shrink-0 items-center gap-2 text-[11px] text-muted">
+                      <span className="sr-only">Jour de visionnage de {entry.title}</span>
+                      <span aria-hidden="true" className="hidden sm:inline">
+                        Vu le
+                      </span>
+                      <input
+                        type="date"
+                        value={dateOf(entry)}
+                        disabled={busyId === entry.tmdbId}
+                        onChange={(e) => void changeDate(entry, e.target.value)}
+                        aria-label={`Jour de visionnage de ${entry.title}`}
+                        className="rounded-[4px] border border-line bg-inset px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
+                      />
+                    </label>
+                  </div>
                 </li>
               );
             })}
