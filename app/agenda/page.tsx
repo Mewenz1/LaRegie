@@ -61,10 +61,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       </nav>
 
       <header className="mt-6">
-        <p className="label text-accent">Agenda · {profileOwnerName(profile, kind, accountName)}</p>
-        <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,9vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-          {isFilm ? "Mes films, jour par jour" : "Mes séries, jour par jour"}
-        </h1>
+        <h1 className="label text-accent">Agenda · {profileOwnerName(profile, kind, accountName)}</h1>
       </header>
 
       {wanted && (

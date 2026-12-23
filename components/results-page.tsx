@@ -248,17 +248,15 @@ export async function ResultsPage({
           </div>
 
           <SuggestionExplorer items={sorted} rateable needsSync={profile.prefsDirty} />
+          <p className="max-w-3xl text-[11px] leading-relaxed text-faint">
+            Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
+            Une croix sur une carte exclut le titre des propositions.
+            {current ? " Un genre est exclu de cette liste." : ""}
+          </p>
             </>
           )}
         </div>
       </div>
-      {historyComplete && (
-        <p className="mt-10 max-w-3xl text-[11px] leading-relaxed text-faint">
-          Comment c&apos;est calculé : {weights}. Le total est converti en % (50 % = correspondance moyenne).
-          Une croix sur une carte exclut le titre des propositions.
-          {current ? " Un genre est exclu de cette liste." : ""}
-        </p>
-      )}
       {historyComplete && sorted.length > 0 && <GuestNotice />}
       <div className="mt-8 flex flex-nowrap items-center gap-x-2.5 sm:hidden">
         <Link

@@ -114,10 +114,6 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
     <div className="card-surface space-y-5 p-5 sm:p-6">
       <div>
         <h2 className="label text-faint">{kind === "film" ? "Ajouter un film vu" : "Ajouter une série vue"}</h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          Cherche {kind === "film" ? "un film" : "une série"}, puis donne-lui de 0,5 à 5 étoiles (par demi-étoile). Ensuite,
-          « Actualiser les propositions » recalcule la liste à partir de toutes tes notes.
-        </p>
         <form onSubmit={onSearch} className="mt-3 flex gap-2">
           <input
             value={query}
