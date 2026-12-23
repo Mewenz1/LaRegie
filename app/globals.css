@@ -804,3 +804,10 @@ html[data-space="tv"] {
     height: 24px;
   }
 }
+
+/* Mobile : place en bas de page pour la barre d'onglets fixée en bas de l'écran. */
+@media (max-width: 639.98px) {
+  body {
+    padding-bottom: 7rem;
+  }
+}

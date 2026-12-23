@@ -69,6 +69,7 @@ export function WatchlistView({ kind, items }: { kind: MediaKind; items: Watchli
         filmHref="/watchlist"
         tvHref="/watchlist/series"
         ariaLabel="Choisir le type de la watchlist"
+        activeTab="watchlist"
         onSelect={(key, e) => {
           if (key === kind) e.preventDefault();
           else setPendingKind(key);

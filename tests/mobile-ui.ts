@@ -405,6 +405,80 @@ async function main() {
         }
       });
 
+      await caseRun("M13", "Barre du bas mobile : onglets + Films / Séries fixés en bas, contenu non masqué", async () => {
+        for (const viewport of [MOBILE, MOBILE_SMALL, MOBILE_TINY]) {
+          await page.setViewportSize(viewport);
+          await visit(page, "/films");
+          const info = await page.evaluate(() => {
+            const visible = (el: Element) => {
+              const r = el.getBoundingClientRect();
+              const s = getComputedStyle(el);
+              return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
+            };
+            const tabsNav = Array.from(document.querySelectorAll('nav[aria-label^="Espace "]')).find(visible);
+            const switchNav = Array.from(document.querySelectorAll("nav")).find(
+              (n) => visible(n) && n.textContent?.includes("Films") && n.textContent?.includes("Séries"),
+            );
+            const dock = tabsNav?.closest("div.fixed") ?? null;
+            const dr = dock?.getBoundingClientRect();
+            const tabs = tabsNav
+              ? Array.from(tabsNav.querySelectorAll("a")).map((a) => ({
+                  text: (a.textContent ?? "").trim(),
+                  active: a.getAttribute("aria-current"),
+                  top: Math.round(a.getBoundingClientRect().top),
+                  right: Math.round(a.getBoundingClientRect().right),
+                }))
+              : [];
+            const sr = switchNav?.getBoundingClientRect();
+            const topNav = Array.from(document.querySelectorAll('nav[aria-label^="Espace "]')).find((n) => visible(n) && !n.closest("div.fixed"));
+            return {
+              hasDock: Boolean(dock),
+              dockBottom: dr ? Math.round(dr.bottom) : null,
+              dockTop: dr ? Math.round(dr.top) : null,
+              innerHeight: window.innerHeight,
+              tabs,
+              hasSwitch: Boolean(switchNav),
+              switchInDock: Boolean(switchNav && dock && dock.contains(switchNav)),
+              switchAboveTabs: Boolean(sr && tabsNav && sr.bottom <= tabsNav.getBoundingClientRect().top + 1),
+              topNavVisible: Boolean(topNav),
+              overflow: document.documentElement.scrollWidth > window.innerWidth,
+            };
+          });
+          assert(info.hasDock, `pas de barre fixée à ${viewport.width}px`);
+          assert(
+            info.dockBottom != null && Math.abs(info.dockBottom - info.innerHeight) <= 1,
+            `barre pas collée en bas à ${viewport.width}px (bas ${info.dockBottom}, écran ${info.innerHeight})`,
+          );
+          assert(!info.topNavVisible, `l'ancienne barre du haut est encore visible à ${viewport.width}px`);
+          assert(info.hasSwitch && info.switchInDock, `choix Films / Séries absent de la barre à ${viewport.width}px`);
+          assert(info.switchAboveTabs, `Films / Séries n'est pas au-dessus des onglets à ${viewport.width}px`);
+          const texts = info.tabs.map((t) => t.text);
+          assert(
+            texts.join("|") === "Recos|Agenda|Noter|Genres|À voir",
+            `onglets à ${viewport.width}px : ${texts.join("|")}`,
+          );
+          assert(info.tabs.every((t) => t.top === info.tabs[0].top), `onglets sur plusieurs lignes à ${viewport.width}px`);
+          assert(Math.max(...info.tabs.map((t) => t.right)) <= viewport.width + 0.5, `onglets hors écran à ${viewport.width}px`);
+          const activeTabs = info.tabs.filter((t) => t.active === "page").map((t) => t.text);
+          assert(activeTabs.join("|") === "Recos", `onglet actif à ${viewport.width}px : ${activeTabs.join("|") || "aucun"}`);
+          assert(!info.overflow, `débordement horizontal à ${viewport.width}px`);
+          // En bas de page, le contenu du pied de page reste au-dessus de la barre.
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await page.waitForTimeout(200);
+          const gap = await page.evaluate(() => {
+            const footer = document.querySelector("footer");
+            const last = footer?.lastElementChild?.getBoundingClientRect().bottom ?? 0;
+            const dock = Array.from(document.querySelectorAll("div.fixed")).find((d) => {
+              const r = d.getBoundingClientRect();
+              return r.width > 0 && getComputedStyle(d).display !== "none" && d.querySelector('nav[aria-label^="Espace "]');
+            });
+            return { last, dockTop: dock?.getBoundingClientRect().top ?? 0 };
+          });
+          assert(gap.last <= gap.dockTop + 1, `pied de page masqué par la barre à ${viewport.width}px (${Math.round(gap.last)} > ${Math.round(gap.dockTop)})`);
+        }
+        await page.setViewportSize(MOBILE);
+      });
+
       await context.close();
     }
 
@@ -494,6 +568,35 @@ async function main() {
         assert(info.count === 1, `${info.count} bouton(s) « Détail » visible(s)`);
         assert(info.inside, "« Détail » n'est plus dans le bloc des étoiles sur ordinateur");
         await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
+      });
+
+      await caseRun("D04", "Ordinateur : liens en haut, pastille Films / Séries flottante en bas, pas de barre mobile", async () => {
+        await visit(page, "/films");
+        const info = await page.evaluate(() => {
+          const visible = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none";
+          };
+          const navs = Array.from(document.querySelectorAll('nav[aria-label^="Espace "]')).filter(visible);
+          const top = navs.find((n) => !n.closest("div.fixed"));
+          const inFixed = navs.find((n) => n.closest("div.fixed"));
+          const pill = Array.from(document.querySelectorAll("nav")).find(
+            (n) => visible(n) && n.closest("div.fixed") && n.textContent?.includes("Films") && n.textContent?.includes("Séries"),
+          );
+          return {
+            topChips: top ? top.querySelectorAll("a").length : 0,
+            topText: top ? (top.textContent ?? "") : "",
+            fixedTabs: Boolean(inFixed),
+            pill: pill ? visible(pill) : false,
+          };
+        });
+        assert(info.topChips === 5, `${info.topChips} lien(s) en haut, 5 attendus`);
+        assert(
+          info.topText.includes("Recommandations") && info.topText.includes("Par genre"),
+          `liens du haut : ${info.topText}`,
+        );
+        assert(!info.fixedTabs, "la barre d'onglets mobile est visible sur ordinateur");
+        assert(info.pill, "pastille Films / Séries absente sur ordinateur");
       });
 
       await context.close();

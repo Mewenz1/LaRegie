@@ -1,10 +1,25 @@
 import Link from "next/link";
 import type { MediaKind } from "@/lib/types";
 
-type ItemKey = "reco" | "agenda" | "notes" | "genres" | "watchlist";
+export type SpaceTabKey = "reco" | "agenda" | "notes" | "genres" | "watchlist";
 
-/** Icônes des onglets de la barre mobile (même trait que le reste du site). */
-function TabIcon({ name }: { name: ItemKey }) {
+export type SpaceTab = { key: SpaceTabKey; href: string; label: string; short: string };
+
+/** Pages d'un espace (films ou séries) : nom complet pour l'ordinateur, mot court pour le mobile. */
+export function spaceTabs(kind: MediaKind): SpaceTab[] {
+  const base = kind === "film" ? "/films" : "/series";
+  const watchlistHref = kind === "film" ? "/watchlist" : "/watchlist/series";
+  return [
+    { key: "reco", href: base, label: "Recommandations", short: "Recos" },
+    { key: "agenda", href: `/agenda?type=${kind}`, label: "Agenda", short: "Agenda" },
+    { key: "notes", href: `/notes?type=${kind}`, label: "Noter", short: "Noter" },
+    { key: "genres", href: `/sans-compte?type=${kind}`, label: "Par genre", short: "Genres" },
+    { key: "watchlist", href: watchlistHref, label: "Watchlist", short: "À voir" },
+  ];
+}
+
+/** Icônes des onglets de la barre du bas sur mobile (même trait que le reste du site). */
+export function SpaceTabIcon({ name }: { name: SpaceTabKey }) {
   const common = {
     viewBox: "0 0 24 24",
     className: "h-[18px] w-[18px]",
@@ -53,55 +68,23 @@ function TabIcon({ name }: { name: ItemKey }) {
   );
 }
 
-/** Liens vers toutes les pages d'un espace (films ou séries). */
+/** Liens vers toutes les pages d'un espace (films ou séries), sur ordinateur. Sur mobile, ils sont dans la barre du bas. */
 export function SpaceNav({ kind, active }: { kind: MediaKind; active?: string }) {
-  const base = kind === "film" ? "/films" : "/series";
-  const watchlistHref = kind === "film" ? "/watchlist" : "/watchlist/series";
   const label = kind === "film" ? "Espace films" : "Espace séries";
-  const items: { key: ItemKey; href: string; label: string; short: string }[] = [
-    { key: "reco", href: base, label: "Recommandations", short: "Recos" },
-    { key: "agenda", href: `/agenda?type=${kind}`, label: "Agenda", short: "Agenda" },
-    { key: "notes", href: `/notes?type=${kind}`, label: "Noter", short: "Noter" },
-    { key: "genres", href: `/sans-compte?type=${kind}`, label: "Par genre", short: "Genres" },
-    { key: "watchlist", href: watchlistHref, label: "Watchlist", short: "À voir" },
-  ];
   return (
-    <>
-      {/* Mobile : barre d'onglets pleine largeur, une icône et un mot court par page. */}
-      <nav
-        className="flex items-stretch gap-1 rounded-pill border border-line bg-panel p-1 sm:hidden"
-        aria-label={label}
-      >
-        {items.map((item) => (
-          <Link
-            key={item.key}
-            href={item.href}
-            aria-current={active === item.key ? "page" : undefined}
-            aria-label={item.label}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 py-1.5 text-[10px] leading-none transition-colors duration-200 ${
-              active === item.key ? "chip-active" : "text-muted hover:text-fg"
-            }`}
-          >
-            <TabIcon name={item.key} />
-            <span className="max-w-full truncate">{item.short}</span>
-          </Link>
-        ))}
-      </nav>
-      {/* Ordinateur : les liens en pastilles, comme avant. */}
-      <nav className={`hidden flex-nowrap gap-1.5 sm:flex sm:flex-wrap`} aria-label={label}>
-        {items.map((item) => (
-          <Link
-            key={item.key}
-            href={item.href}
-            aria-current={active === item.key ? "page" : undefined}
-            className={`whitespace-nowrap px-3 py-1.5 text-xs transition-colors duration-200 ${
-              active === item.key ? "chip chip-active" : "chip"
-            }`}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-    </>
+    <nav className="hidden flex-nowrap gap-1.5 sm:flex sm:flex-wrap" aria-label={label}>
+      {spaceTabs(kind).map((item) => (
+        <Link
+          key={item.key}
+          href={item.href}
+          aria-current={active === item.key ? "page" : undefined}
+          className={`whitespace-nowrap px-3 py-1.5 text-xs transition-colors duration-200 ${
+            active === item.key ? "chip chip-active" : "chip"
+          }`}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

@@ -101,7 +101,8 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-5">
         <Link href="/" className="flex shrink-0 items-center gap-2 sm:gap-2.5" aria-label="La Régie, accueil">
           <LogoMark className="h-5 w-5 shrink-0 sm:h-7 sm:w-7" />
-          <span className="whitespace-nowrap font-display text-[19px] uppercase leading-none tracking-[0.01em] text-fg sm:text-[25px]">
+          {/* Sous 360 px, seul le logo reste : la place manque pour le nom et les deux boutons de compte. */}
+          <span className="hidden whitespace-nowrap font-display text-[19px] uppercase leading-none tracking-[0.01em] text-fg min-[360px]:inline sm:text-[25px]">
             La Régie
           </span>
           <span className="hidden text-[10px] uppercase tracking-[0.14em] text-faint sm:inline">
