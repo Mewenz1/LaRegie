@@ -70,14 +70,19 @@ export function PlatformControls({
     setError(null);
     if (mode === "all") return;
     const previous = mode;
-    setMode("all");
+    setRefreshing(true);
     try {
       await save({ mode: "all" });
-      startTransition(() => router.refresh());
+      setMode("all");
     } catch (err) {
+      setRefreshing(false);
       setMode(previous);
       setError(err instanceof Error ? err.message : "Enregistrement impossible.");
+      return;
     }
+    startTransition(() => router.refresh());
+    // Filet de sécurité si la liste rendue ne change pas (démo, erreur).
+    window.setTimeout(() => setRefreshing(false), 1500);
   }
 
   async function chooseMine() {

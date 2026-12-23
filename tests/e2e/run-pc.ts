@@ -826,9 +826,12 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       await expectCards(filmMine, `Mes plateformes (films) : ${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${filmMine}.`);
       assert(await cdp.eval<boolean>(cardsOn(["Netflix", "Canal+"])), "Des films affichés hors des plateformes choisies.");
 
-      // « Afficher tous les films » : la liste complète revient, même hors plateformes, sans chargement.
+      // « Afficher tous les films » : la liste complète revient, même hors plateformes, avec chargement.
       await openDetails();
+      await slowRefresh();
       assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Afficher tous les films"), "Bouton Afficher tous les films absent.");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des films…")`, 2500), "Indicateur de chargement absent pour Afficher tous les films.");
+      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des films…")`, 10000), "Indicateur de chargement resté affiché pour Afficher tous les films.");
       await waitDb(modeRow, (p: any) => p?.mode === "all", "mode tous les films enregistré");
       await expectCards(dbFilmSuggestions.length, `Retour à tous les films incorrect (${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes).`);
 
@@ -846,9 +849,12 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       await expectCards(tvMine, `Mes plateformes (séries) : ${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${tvMine}.`, "/series");
       assert(await cdp.eval<boolean>(cardsOn(["Netflix", "Canal+"])), "Des séries affichées hors des plateformes choisies.");
 
-      // « Afficher toutes les séries » côté séries, puis retour sur les recommandations films.
+      // « Afficher toutes les séries » côté séries, avec chargement, puis retour sur les recommandations films.
       await openDetails();
+      await slowRefresh();
       assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Afficher toutes les séries"), "Bouton Afficher toutes les séries absent.");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des séries…")`, 2500), "Indicateur de chargement absent pour Afficher toutes les séries.");
+      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des séries…")`, 10000), "Indicateur de chargement resté affiché pour Afficher toutes les séries.");
       await waitDb(modeRow, (p: any) => p?.mode === "all", "mode toutes les séries enregistré");
       await expectCards(dbTvSuggestions.length, `Retour à toutes les séries incorrect (${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes).`, "/series");
       await cdp.goto("/films?tri=score", `${cardTitlesExpr}.length === ${dbFilmSuggestions.length}`, 20000);
