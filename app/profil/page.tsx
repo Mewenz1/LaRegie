@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProfileHero } from "@/components/profile-hero";
+import { SpaceSwitchInline } from "@/components/space-switch-inline";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
 import { effectivePoster } from "@/lib/poster-key";
@@ -55,6 +56,9 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
 
   return (
     <main className="pb-24">
+      <div className="mx-auto max-w-6xl px-5 pt-4">
+        <SpaceSwitchInline kind={kind} />
+      </div>
       <ProfileHero kind={kind} pseudo={pseudo} backdrop={backdrop} favourites={favourites} />
 
       <div className="mx-auto max-w-6xl px-5">

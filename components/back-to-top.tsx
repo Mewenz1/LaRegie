@@ -29,7 +29,7 @@ export function BackToTop() {
       title="Remonter en haut"
       tabIndex={shown ? 0 : -1}
       aria-hidden={!shown}
-      className={`group fixed bottom-32 left-4 z-30 grid h-10 w-10 sm:bottom-5 cursor-pointer place-items-center rounded-full border border-line bg-panel-solid/85 text-fg shadow-lg backdrop-blur-lg transition-all duration-300 hover:border-accent/70 hover:text-accent focus-visible:outline-offset-2 sm:left-6 ${
+      className={`group fixed bottom-24 left-4 z-30 grid h-10 w-10 sm:bottom-5 cursor-pointer place-items-center rounded-full border border-line bg-panel-solid/85 text-fg shadow-lg backdrop-blur-lg transition-all duration-300 hover:border-accent/70 hover:text-accent focus-visible:outline-offset-2 sm:left-6 ${
         shown ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
       }`}
     >

@@ -39,7 +39,7 @@ export function GuestNotice() {
 
   return (
     <aside
-      className={`fixed right-4 z-30 w-[min(20rem,calc(100vw-2rem))] ${withDock ? "bottom-32 sm:bottom-20" : "bottom-4"}`}
+      className={`fixed right-4 z-30 w-[min(20rem,calc(100vw-2rem))] ${withDock ? "bottom-24 sm:bottom-20" : "bottom-4"}`}
       aria-label="Compte et sauvegarde"
     >
       <div className="card-surface relative border-accent/40 p-4 pr-9 text-xs leading-relaxed text-muted">

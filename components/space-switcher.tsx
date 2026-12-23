@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { MouseEvent } from "react";
-import { SpaceTabIcon, spaceTabs } from "./space-nav";
+import { SpaceTabIcon, spaceTabs } from "./space-tab-items";
 
 export type SpaceKey = "film" | "tv";
 
@@ -63,6 +63,11 @@ function targetHref(space: SpaceKey, pathname: string, params: URLSearchParams):
   if (pathname.startsWith("/exclues")) return `/exclues?type=${type}`;
   if (pathname.startsWith("/profil")) return type === "tv" ? "/profil?type=tv" : "/profil";
   return base;
+}
+
+/** Même page dans l'autre espace, sans les paramètres de la page (choix du haut sur mobile). */
+export function spaceSwitchTarget(space: SpaceKey, pathname: string): string {
+  return targetHref(space, pathname, new URLSearchParams());
 }
 
 function Icon({ kind }: { kind: SpaceKey }) {
@@ -145,56 +150,27 @@ export function SpaceSwitchPill({
         })}
       </nav>
     </div>
-    {/* Mobile : barre fixée en bas, avec le choix Films / Séries au-dessus des onglets de l'espace. */}
+    {/* Mobile : barre d'onglets fixée en bas de l'écran. */}
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
-      <div className="pointer-events-auto mx-auto flex w-full max-w-md flex-col gap-1.5 rounded-panel border border-line bg-nav p-1.5 shadow-[0_-10px_36px_rgba(0,0,0,0.5)] backdrop-blur-xl">
-        <nav
-          aria-label={ariaLabel}
-          className="mx-auto flex items-center gap-0.5 rounded-pill border border-line bg-panel p-0.5"
-        >
-          {(
-            [
-              ["film", "Films", filmHref],
-              ["tv", "Séries", tvHref],
-            ] as const
-          ).map(([key, label, href]) => {
-            const isActive = active === key;
-            return (
-              <Link
-                key={key}
-                href={href}
-                aria-current={isActive ? "page" : undefined}
-                onClick={(e) => onSelect?.(key, e)}
-                className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-[11px] font-semibold transition-colors duration-200 ${
-                  isActive ? "chip-active" : "text-muted hover:text-fg"
-                }`}
-              >
-                <Icon kind={key} />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-        <nav
-          aria-label={isTv ? "Espace séries" : "Espace films"}
-          className="flex items-stretch gap-1"
-        >
-          {spaceTabs(active).map((tab) => (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              aria-current={activeTab === tab.key ? "page" : undefined}
-              aria-label={tab.label}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 py-1.5 text-[10px] leading-none transition-colors duration-200 ${
-                activeTab === tab.key ? "chip-active" : "text-muted hover:text-fg"
-              }`}
-            >
-              <SpaceTabIcon name={tab.key} />
-              <span className="max-w-full truncate">{tab.short}</span>
-            </Link>
-          ))}
-        </nav>
-      </div>
+      <nav
+        aria-label={isTv ? "Espace séries" : "Espace films"}
+        className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-panel border border-line bg-nav p-1.5 shadow-[0_-10px_36px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+      >
+        {spaceTabs(active).map((tab) => (
+          <Link
+            key={tab.key}
+            href={tab.href}
+            aria-current={activeTab === tab.key ? "page" : undefined}
+            aria-label={tab.label}
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 py-1.5 text-[10px] leading-none transition-colors duration-200 ${
+              activeTab === tab.key ? "chip-active" : "text-muted hover:text-fg"
+            }`}
+          >
+            <SpaceTabIcon name={tab.key} />
+            <span className="max-w-full truncate">{tab.short}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
     </>
   );

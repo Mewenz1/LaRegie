@@ -405,7 +405,7 @@ async function main() {
         }
       });
 
-      await caseRun("M13", "Barre du bas mobile : onglets + Films / Séries fixés en bas, contenu non masqué", async () => {
+      await caseRun("M13", "Mobile : choix Films / Séries en haut, onglets fixés en bas, contenu non masqué", async () => {
         for (const viewport of [MOBILE, MOBILE_SMALL, MOBILE_TINY]) {
           await page.setViewportSize(viewport);
           await visit(page, "/films");
@@ -416,11 +416,17 @@ async function main() {
               return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
             };
             const tabsNav = Array.from(document.querySelectorAll('nav[aria-label^="Espace "]')).find(visible);
-            const switchNav = Array.from(document.querySelectorAll("nav")).find(
-              (n) => visible(n) && n.textContent?.includes("Films") && n.textContent?.includes("Séries"),
-            );
             const dock = tabsNav?.closest("div.fixed") ?? null;
             const dr = dock?.getBoundingClientRect();
+            const topSwitch = Array.from(document.querySelectorAll("nav")).find(
+              (n) =>
+                visible(n) &&
+                !n.closest("div.fixed") &&
+                n.textContent?.includes("Films") &&
+                n.textContent?.includes("Séries"),
+            );
+            const sw = topSwitch?.getBoundingClientRect();
+            const title = document.querySelector("main h1")?.getBoundingClientRect();
             const tabs = tabsNav
               ? Array.from(tabsNav.querySelectorAll("a")).map((a) => ({
                   text: (a.textContent ?? "").trim(),
@@ -429,18 +435,23 @@ async function main() {
                   right: Math.round(a.getBoundingClientRect().right),
                 }))
               : [];
-            const sr = switchNav?.getBoundingClientRect();
-            const topNav = Array.from(document.querySelectorAll('nav[aria-label^="Espace "]')).find((n) => visible(n) && !n.closest("div.fixed"));
             return {
               hasDock: Boolean(dock),
               dockBottom: dr ? Math.round(dr.bottom) : null,
               dockTop: dr ? Math.round(dr.top) : null,
               innerHeight: window.innerHeight,
               tabs,
-              hasSwitch: Boolean(switchNav),
-              switchInDock: Boolean(switchNav && dock && dock.contains(switchNav)),
-              switchAboveTabs: Boolean(sr && tabsNav && sr.bottom <= tabsNav.getBoundingClientRect().top + 1),
-              topNavVisible: Boolean(topNav),
+              hasTopSwitch: Boolean(topSwitch),
+              switchHrefs: topSwitch
+                ? Array.from(topSwitch.querySelectorAll("a")).map((a) => a.getAttribute("href"))
+                : [],
+              switchBottom: sw ? Math.round(sw.bottom) : null,
+              switchTop: sw ? Math.round(sw.top) : null,
+              titleTop: title ? Math.round(title.top) : null,
+              switchInDock: Boolean(topSwitch && dock && dock.contains(topSwitch)),
+              switchCount: Array.from(document.querySelectorAll("nav")).filter(
+                (n) => visible(n) && n.textContent?.includes("Films") && n.textContent?.includes("Séries"),
+              ).length,
               overflow: document.documentElement.scrollWidth > window.innerWidth,
             };
           });
@@ -449,9 +460,21 @@ async function main() {
             info.dockBottom != null && Math.abs(info.dockBottom - info.innerHeight) <= 1,
             `barre pas collée en bas à ${viewport.width}px (bas ${info.dockBottom}, écran ${info.innerHeight})`,
           );
-          assert(!info.topNavVisible, `l'ancienne barre du haut est encore visible à ${viewport.width}px`);
-          assert(info.hasSwitch && info.switchInDock, `choix Films / Séries absent de la barre à ${viewport.width}px`);
-          assert(info.switchAboveTabs, `Films / Séries n'est pas au-dessus des onglets à ${viewport.width}px`);
+          assert(info.hasTopSwitch, `choix Films / Séries absent en haut à ${viewport.width}px`);
+          assert(info.switchCount === 1, `${info.switchCount} choix Films / Séries visibles à ${viewport.width}px`);
+          assert(!info.switchInDock, `le choix Films / Séries est encore dans la barre du bas à ${viewport.width}px`);
+          assert(
+            info.titleTop != null && info.switchBottom != null && info.switchBottom <= info.titleTop + 1,
+            `le choix Films / Séries n'est pas au-dessus du titre à ${viewport.width}px (bas ${info.switchBottom}, titre ${info.titleTop})`,
+          );
+          assert(
+            info.switchTop != null && info.dockTop != null && info.switchTop < info.dockTop,
+            `le choix Films / Séries n'est pas en haut de l'écran à ${viewport.width}px`,
+          );
+          assert(
+            info.switchHrefs.join("|") === "/films|/series",
+            `liens Films / Séries à ${viewport.width}px : ${info.switchHrefs.join("|")}`,
+          );
           const texts = info.tabs.map((t) => t.text);
           assert(
             texts.join("|") === "Recos|Agenda|Noter|Genres|À voir",
@@ -476,9 +499,24 @@ async function main() {
           });
           assert(gap.last <= gap.dockTop + 1, `pied de page masqué par la barre à ${viewport.width}px (${Math.round(gap.last)} > ${Math.round(gap.dockTop)})`);
         }
+        // Sur l'agenda, l'onglet Agenda est actif et le choix du haut garde la page.
         await page.setViewportSize(MOBILE);
+        await visit(page, "/agenda?type=film");
+        const agenda = await page.evaluate(() => {
+          const visible = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none";
+          };
+          const nav = Array.from(document.querySelectorAll('nav[aria-label^="Espace "]')).find(visible);
+          const active = nav ? Array.from(nav.querySelectorAll("a")).filter((a) => a.getAttribute("aria-current") === "page").map((a) => (a.textContent ?? "").trim()) : [];
+          const sw = Array.from(document.querySelectorAll("nav")).find(
+            (n) => visible(n) && !n.closest("div.fixed") && n.textContent?.includes("Films") && n.textContent?.includes("Séries"),
+          );
+          return { active, hrefs: sw ? Array.from(sw.querySelectorAll("a")).map((a) => a.getAttribute("href")) : [] };
+        });
+        assert(agenda.active.join("|") === "Agenda", `onglet actif de l'agenda : ${agenda.active.join("|") || "aucun"}`);
+        assert(agenda.hrefs.join("|") === "/agenda|/agenda?type=tv", `liens Films / Séries sur l'agenda : ${agenda.hrefs.join("|")}`);
       });
-
       await context.close();
     }
 

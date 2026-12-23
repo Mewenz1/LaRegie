@@ -64,7 +64,7 @@ Le script lance Chrome installé sur la machine (via `playwright-core`). Il est 
 | M10 | Panneau Détail | 5 étoiles visibles ; bouton « Détail » visible une fois, **hors** du bloc des étoiles (pas dedans, au-dessus) ; « Fermer » referme. |
 | M11 | Séries, Vus, Noter, Par genre, Exclus | Statut correct, barre d'espace sur une ligne, aucun débordement horizontal. |
 | M12 | Profils démo films et séries | Profil Camille affiché, graphique présent, tri sur une ligne, aucun débordement. |
-| M13 | Barre fixée en bas (mobile) | Onglets Recos, Agenda, Noter, Genres, À voir et choix Films / Séries dans la même barre collée en bas ; Films / Séries au-dessus des onglets ; onglet de la page actif ; ancienne barre du haut absente ; pied de page au-dessus de la barre ; aux 3 largeurs. |
+| M13 | Navigation mobile | Choix Films / Séries en haut de page, au-dessus du titre (liens `/films` et `/series`) ; barre d'onglets Recos, Agenda, Noter, Genres, À voir fixée en bas, sans le choix Films / Séries ; onglet de la page actif ; sur l'agenda, onglet Agenda actif et liens vers `/agenda` et `/agenda?type=tv` ; pied de page au-dessus de la barre ; aux 3 largeurs. |
 
 ### Cas de non-régression ordinateur (1280 × 900)
 
@@ -73,7 +73,7 @@ Le script lance Chrome installé sur la machine (via `playwright-core`). Il est 
 | D01 | En-tête des recommandations | « Trier par : » visible au-dessus des boutons de tri ; liens import et Titres exclus visibles en haut, l'un sous l'autre. |
 | D02 | Bloc de statistiques | Taille d'origine : carte à 20 px, chiffres à 24 px, barres hautes de 80 px. |
 | D03 | Panneau Détail | Le bouton « Détail » reste **dans** le bloc des étoiles. |
-| D04 | Barre d'espace et pastille | Les 5 liens restent en haut ; la pastille Films / Séries reste seule en bas ; pas de barre d'onglets mobile. |
+| D04 | Barre d'espace et pastille | Les 5 liens restent en haut ; la pastille Films / Séries reste seule en bas ; pas de barre d'onglets mobile ; pas de choix Films / Séries en haut. |
 
 ## 3. Résultat de la dernière exécution
 

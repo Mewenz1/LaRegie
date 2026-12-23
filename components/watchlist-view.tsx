@@ -43,7 +43,7 @@ export function WatchlistView({ kind, items }: { kind: MediaKind; items: Watchli
     <>
       <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
         <div className="mb-6">
-          <SpaceNav kind={kind} active="watchlist" />
+          <SpaceNav kind={kind} active="watchlist" filmHref="/watchlist" tvHref="/watchlist/series" />
         </div>
         <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
           <Link href={base} className="transition-colors duration-200 hover:text-accent">
