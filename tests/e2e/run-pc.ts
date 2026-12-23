@@ -751,7 +751,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       const editHref = () =>
         cdp.eval<string | null>(`${detailsExpr}.querySelector('a[href^="/profil/modifier"]')?.getAttribute("href") ?? null`);
       // Le recalcul complet (60 suggestions sur les plateformes) dure : on le simule avec
-      // une réponse retardée pour contrôler l'écran de chargement et le filtrage.
+      // une réponse retardée pour contrôler l'indicateur de chargement et le filtrage.
       const slowRefresh = () =>
         cdp.eval(`(() => {
           const original = window.fetch.bind(window);
@@ -807,13 +807,15 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert((await editHref()) === "/profil/modifier#plateformes", `Lien Modifier mes plateformes (rempli) : ${await editHref()}`);
       assert(await cdp.eval<boolean>(`${detailsExpr}.innerText.includes("Netflix") && ${detailsExpr}.innerText.includes("Canal+")`), "Plateformes choisies non affichées dans le bloc.");
 
-      // Clic sur Mes plateformes : chargement des films, puis suggestions sur ces plateformes.
+      // Clic sur Mes plateformes : la page reste, un indicateur de chargement s'affiche, puis la liste se met à jour.
       const filmMine = dbFilmSuggestions.filter((s) => (JSON.parse(s.providers) as { code: string }[]).some((p) => p.code === "netflix" || p.code === "canal")).length;
+      const cardsBefore = await cdp.eval<number>(`${cardTitlesExpr}.length`);
       await slowRefresh();
       assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Mes plateformes"), "Bouton Mes plateformes absent.");
-      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des films…")`, 2500), "Écran de chargement des films absent.");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des films…")`, 2500), "Indicateur de chargement des films absent.");
+      assert((await cdp.eval<number>(`${cardTitlesExpr}.length`)) === cardsBefore, "La page a changé pendant le chargement des films.");
       await waitDb(modeRow, (p: any) => p?.mode === "only", "mode mes plateformes enregistré");
-      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des films…")`, 10000), "Écran de chargement des films resté affiché.");
+      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des films…")`, 10000), "Indicateur de chargement des films resté affiché.");
       await expectCards(filmMine, `Mes plateformes (films) : ${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${filmMine}.`);
       assert(await cdp.eval<boolean>(cardsOn(["Netflix", "Canal+"])), "Des films affichés hors des plateformes choisies.");
 
@@ -831,9 +833,9 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(JSON.stringify(await modeButtons()) === JSON.stringify(["Afficher toutes les séries", "Mes plateformes"]), `Boutons plateformes (séries) : ${(await modeButtons()).join(", ")}`);
       await slowRefresh();
       assert(await cdp.clickText('details[aria-label="Plateformes et filtres"] [role="group"] button', "Mes plateformes"), "Bouton Mes plateformes absent côté séries.");
-      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des séries…")`, 2500), "Écran de chargement des séries absent.");
+      assert(await cdp.waitFor(`document.body.innerText.includes("Chargement des séries…")`, 2500), "Indicateur de chargement des séries absent.");
       await waitDb(modeRow, (p: any) => p?.mode === "only", "mode mes plateformes enregistré côté séries");
-      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des séries…")`, 10000), "Écran de chargement des séries resté affiché.");
+      assert(await cdp.waitFor(`!document.body.innerText.includes("Chargement des séries…")`, 10000), "Indicateur de chargement des séries resté affiché.");
       await expectCards(tvMine, `Mes plateformes (séries) : ${await cdp.eval<number>(`${cardTitlesExpr}.length`)} cartes au lieu de ${tvMine}.`, "/series");
       assert(await cdp.eval<boolean>(cardsOn(["Netflix", "Canal+"])), "Des séries affichées hors des plateformes choisies.");
 

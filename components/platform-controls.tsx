@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
-import { PageLoading } from "./page-loading";
 import type { PlatformMode, PrefsView } from "@/lib/prefs";
 import type { MediaKind } from "@/lib/types";
 
@@ -126,8 +124,11 @@ export function PlatformControls({
         : `Toutes les séries sont affichées, même celles qui ne sont pas sur tes plateformes (${names.join(", ")}).`;
 
   return (
-    <>
-      <details className="collapsible card-surface p-5" aria-label="Plateformes et filtres">
+    <details
+      className="collapsible card-surface p-5"
+      aria-label="Plateformes et filtres"
+      aria-busy={refreshing || undefined}
+    >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-sm text-faint transition-colors duration-200 hover:text-fg">
           <span className="label">Plateformes</span>
           <svg
@@ -163,6 +164,21 @@ export function PlatformControls({
             </button>
           ))}
         </div>
+        {refreshing && (
+          <p
+            className="mt-3 flex items-center gap-2 text-[11px] leading-relaxed text-muted"
+            role="status"
+            aria-live="polite"
+          >
+            <span
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-line-strong ${
+                isFilm ? "border-t-loading" : "border-t-loading-tv"
+              }`}
+            />
+            <span>{isFilm ? "Chargement des films…" : "Chargement des séries…"}</span>
+          </p>
+        )}
         <p className="mt-3 text-[11px] leading-relaxed text-faint">{status}</p>
         <p className="mt-2 text-[11px] leading-relaxed text-muted">
           <Link
@@ -182,18 +198,6 @@ export function PlatformControls({
             {error}
           </p>
         )}
-      </details>
-      {refreshing &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div className="fixed inset-0 z-[70] overflow-y-auto bg-night">
-            <PageLoading
-              label={isFilm ? "Chargement des films…" : "Chargement des séries…"}
-              tone={isFilm ? "film" : "tv"}
-            />
-          </div>,
-          document.body,
-        )}
-    </>
+    </details>
   );
 }
