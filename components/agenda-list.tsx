@@ -84,12 +84,9 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
       )}
       {days.map((day) => (
         <section key={day.date} className="rounded-card border border-line bg-panel">
-          {/* Sur mobile, la date est dans chaque ligne (avec le titre et les étoiles) : le titre du jour est masqué. */}
-          <div className="hidden border-b border-line-soft sm:block">
-            <h2 className="px-4 py-3 font-display text-lg uppercase tracking-wide text-fg">
-              {formatWatchDay(day.date)}
-            </h2>
-          </div>
+          <h2 className="border-b border-line-soft px-4 py-3 font-display text-lg uppercase tracking-wide text-fg">
+            {formatWatchDay(day.date)}
+          </h2>
           <ul className="divide-y divide-line-soft">
             {day.entries.map((entry) => {
               const rating = ratingOf(entry);
@@ -127,7 +124,7 @@ export function AgendaList({ days, kind }: { days: AgendaDay<Row>[]; kind: Media
                       label={`Changer la note de ${entry.title}`}
                       size="sm"
                     />
-                    <label className="flex shrink-0 items-center gap-2 text-[11px] text-muted">
+                    <label className="hidden shrink-0 items-center gap-2 text-[11px] text-muted sm:flex">
                       <span className="sr-only">Jour de visionnage de {entry.title}</span>
                       <span aria-hidden="true" className="hidden sm:inline">
                         Vu le
