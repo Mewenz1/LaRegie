@@ -58,16 +58,9 @@ export default async function HomePage() {
   return (
     <main className="pb-20">
       <HeroStage credits="Extraits : Le Voyage dans la Lune (G. Méliès, 1902) · Nosferatu (F. W. Murnau, 1922) · Sherlock Junior (B. Keaton, 1924) · Le Cuirassé Potemkin (S. Eisenstein, 1925) · Metropolis (F. Lang, 1927) · The Lodger et The 39 Steps (A. Hitchcock, 1927 et 1935) · Sintel et Tears of Steel (Blender Foundation, CC BY 3.0).">
-        <span
-          className="home-rise inline-flex items-center gap-2 rounded-full border border-fg/15 bg-night/45 px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-fg/85 backdrop-blur-md"
-          style={{ animationDelay: "40ms" }}
-        >
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--color-accent)]" />
-          Films &amp; séries · recommandations claires
-        </span>
         <h1
-          className="home-rise mt-5 max-w-4xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]"
-          style={{ animationDelay: "100ms" }}
+          className="home-rise max-w-4xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]"
+          style={{ animationDelay: "40ms" }}
         >
           Ton prochain{" "}
           <span className="bg-gradient-to-r from-accent via-[#9a8cff] to-accent-2 bg-clip-text text-transparent">
@@ -77,14 +70,14 @@ export default async function HomePage() {
         </h1>
         <p
           className="home-rise mt-6 max-w-xl text-[15px] leading-relaxed text-fg/80"
-          style={{ animationDelay: "180ms" }}
+          style={{ animationDelay: "120ms" }}
         >
           Choisis ton espace : des recommandations claires pour les films et pour les séries, à partir de tes imports
           ou de tes notes.
         </p>
         <p
           className="home-rise mt-3 max-w-xl text-sm leading-relaxed text-fg/60"
-          style={{ animationDelay: "240ms" }}
+          style={{ animationDelay: "180ms" }}
         >
           Tout est utilisable sans compte : tes notes restent dans ce navigateur 30 jours.{" "}
           <Link href="/compte" className="font-semibold text-accent underline-offset-4 hover:underline">
@@ -97,7 +90,7 @@ export default async function HomePage() {
           <Link
             href="/films"
             className="home-rise group card-surface relative flex flex-col justify-between gap-10 overflow-hidden border-fg/10 bg-night/55 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent/70 hover:bg-night/70 hover:shadow-[0_22px_55px_-15px_rgba(76,125,255,0.55)] sm:p-7"
-            style={{ animationDelay: "300ms" }}
+            style={{ animationDelay: "240ms" }}
           >
             <span
               aria-hidden="true"
@@ -107,27 +100,39 @@ export default async function HomePage() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
             />
-            <div className="relative">
-              <span className="label text-accent">Espace 01</span>
-              <p className="mt-2 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
-              <p className="mt-3 max-w-sm text-sm leading-relaxed text-fg/65">
-                Import Letterboxd, recommandations, films vus, notes, genres et exclus.
-              </p>
+            <div className="relative flex items-start justify-between gap-4">
+              <div>
+                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
+                <p className="mt-3 max-w-xs text-sm leading-relaxed text-fg/65">
+                  Import Letterboxd, recommandations, films vus, notes, genres et exclus.
+                </p>
+              </div>
+              <span
+                aria-hidden="true"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-accent/30 bg-accent/10 text-accent transition-all duration-300 group-hover:border-accent group-hover:bg-accent group-hover:text-ink sm:h-12 sm:w-12"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4" />
+                </svg>
+              </span>
             </div>
             <span className="relative flex items-center justify-between gap-4 text-sm font-semibold text-accent">
               Créer ma liste de recommandations de films
               <span
                 aria-hidden="true"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/10 text-base transition-all duration-300 group-hover:translate-x-1 group-hover:bg-accent group-hover:text-ink"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/10 transition-all duration-300 group-hover:translate-x-1 group-hover:bg-accent group-hover:text-ink"
               >
-                →
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
               </span>
             </span>
           </Link>
           <Link
             href="/series"
             className="home-rise group card-surface relative flex flex-col justify-between gap-10 overflow-hidden border-fg/10 bg-night/55 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent-2/70 hover:bg-night/70 hover:shadow-[0_22px_55px_-15px_rgba(255,61,154,0.5)] sm:p-7"
-            style={{ animationDelay: "380ms" }}
+            style={{ animationDelay: "320ms" }}
           >
             <span
               aria-hidden="true"
@@ -137,20 +142,32 @@ export default async function HomePage() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent-2/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
             />
-            <div className="relative">
-              <span className="label text-accent-2">Espace 02</span>
-              <p className="mt-2 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
-              <p className="mt-3 max-w-sm text-sm leading-relaxed text-fg/65">
-                Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
-              </p>
+            <div className="relative flex items-start justify-between gap-4">
+              <div>
+                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
+                <p className="mt-3 max-w-xs text-sm leading-relaxed text-fg/65">
+                  Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
+                </p>
+              </div>
+              <span
+                aria-hidden="true"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-accent-2/30 bg-accent-2/10 text-accent-2 transition-all duration-300 group-hover:border-accent-2 group-hover:bg-accent-2 group-hover:text-ink sm:h-12 sm:w-12"
+              >
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3" y="7" width="18" height="12" rx="2" />
+                  <path d="M8 3l4 4 4-4" />
+                </svg>
+              </span>
             </div>
             <span className="relative flex items-center justify-between gap-4 text-sm font-semibold text-accent-2">
               Créer ma liste de recommandations de séries
               <span
                 aria-hidden="true"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-accent-2/40 bg-accent-2/10 text-base transition-all duration-300 group-hover:translate-x-1 group-hover:bg-accent-2 group-hover:text-ink"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-accent-2/40 bg-accent-2/10 transition-all duration-300 group-hover:translate-x-1 group-hover:bg-accent-2 group-hover:text-ink"
               >
-                →
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
               </span>
             </span>
           </Link>

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { db } from "./db";
 
@@ -27,8 +28,8 @@ function isToken(value: string | undefined): value is string {
   return Boolean(value && TOKEN_RE.test(value));
 }
 
-/** Lit le cookie de session, puis le cookie invité. Ne modifie rien. */
-export async function getViewer(): Promise<Viewer | null> {
+/** Lit le cookie de session, puis le cookie invité. Ne modifie rien. Mémoïsé pour la durée d'une requête. */
+async function readViewer(): Promise<Viewer | null> {
   const jar = await cookies();
   const sessionToken = jar.get(SESSION_COOKIE)?.value;
   if (isToken(sessionToken)) {
@@ -49,6 +50,8 @@ export async function getViewer(): Promise<Viewer | null> {
   if (isToken(guestToken)) return { ownerId: `g_${guestToken}`, kind: "guest" };
   return null;
 }
+
+export const getViewer = cache(readViewer);
 
 export async function getOwnerId(): Promise<string | null> {
   return (await getViewer())?.ownerId ?? null;

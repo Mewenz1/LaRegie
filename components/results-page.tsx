@@ -9,7 +9,7 @@ import { RefreshButton } from "./refresh-button";
 import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
 import { WatchlistToggle } from "./watchlist-toggle";
-import { loadWatchlist } from "@/lib/watchlist";
+import { countWatchlist } from "@/lib/watchlist";
 import { db } from "@/lib/db";
 import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
@@ -50,22 +50,26 @@ export async function ResultsPage({
   sort: SortKey;
   exclude?: string[];
 }) {
-  const prefs = await getPrefs();
-  const profile = await loadProfile(kind);
+  const [prefs, viewer] = await Promise.all([getPrefs(), getViewer()]);
+  // Lectures indépendantes lancées ensemble pour réduire l'attente.
+  const [profile, account, excludedRows, watchlistCount] = await Promise.all([
+    loadProfile(kind, prefs),
+    viewer?.kind === "account" && viewer.accountId
+      ? db.account
+          .findUnique({
+            where: { id: viewer.accountId },
+            select: { filmBackdrop: true, tvBackdrop: true },
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    viewer ? loadExcluded(viewer.ownerId).catch(() => []) : Promise.resolve([]),
+    countWatchlist(viewer?.ownerId ?? null, kind),
+  ]);
   if (!profile) return <NoProfile kind={kind} />;
 
-  const viewer = await getViewer();
-  const account =
-    viewer?.kind === "account" && viewer.accountId
-      ? await db.account.findUnique({
-          where: { id: viewer.accountId },
-          select: { filmBackdrop: true, tvBackdrop: true },
-        })
-      : null;
   const rawBackdrop = (kind === "film" ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   // Image en pleine résolution : la version 1280 px devient floue sur un téléphone (grande densité).
   const backdrop = rawBackdrop ? rawBackdrop.replace(/\/w(300|780|1280)\//, "/original/") : null;
-  const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
 
   const [{ items: baseItems, historyComplete }, options, platformPool] = await Promise.all([
@@ -77,7 +81,6 @@ export async function ResultsPage({
   // sinon les propositions de base filtrées.
   const all = platformPool ?? baseItems;
   const current = exclude[0] ?? null;
-  const watchlistCount = (await loadWatchlist(viewer?.ownerId ?? null, kind)).length;
   const visible = withoutExcluded(excludeGenres(applyPlatformFilter(all, prefs), exclude), excludedIds);
   const sorted = sortSuggestions(visible, sort);
   // Change dès que la liste ou les préférences rendues par le serveur changent.

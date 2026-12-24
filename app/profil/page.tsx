@@ -26,20 +26,23 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   if (!viewer || viewer.kind !== "account" || !viewer.accountId) redirect("/compte");
   const accountId = viewer.accountId;
 
-  const account = await db.account.findUnique({
-    where: { id: accountId },
-    select: {
-      displayName: true,
-      filmFavourites: true,
-      tvFavourites: true,
-      filmBackdrop: true,
-      tvBackdrop: true,
-      filmList: true,
-      tvList: true,
-    },
-  });
+  const [account, posterOverrides] = await Promise.all([
+    db.account.findUnique({
+      where: { id: accountId },
+      select: {
+        displayName: true,
+        filmFavourites: true,
+        tvFavourites: true,
+        filmBackdrop: true,
+        tvBackdrop: true,
+        filmList: true,
+        tvList: true,
+      },
+    }),
+    loadPosterOverrides(viewer.ownerId),
+  ]);
   const isFilm = kind === "film";
-  const overrides = posterOverrideMap(await loadPosterOverrides(viewer.ownerId));
+  const overrides = posterOverrideMap(posterOverrides);
   const favourites = parseFavourites(isFilm ? account?.filmFavourites : account?.tvFavourites).map((f) => ({
     ...f,
     poster: effectivePoster(overrides, kind, f.tmdbId, f.poster),

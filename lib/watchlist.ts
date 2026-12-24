@@ -152,6 +152,12 @@ export async function loadWatchlistEnriched(
   }));
 }
 
+/** Nombre de titres de la watchlist, sans charger les fiches. */
+export async function countWatchlist(ownerId: string | null, kind: MediaKind): Promise<number> {
+  if (!ownerId) return 0;
+  return db.watchlistItem.count({ where: { ownerId, kind } }).catch(() => 0);
+}
+
 /** Identifiants TMDB de la watchlist, pour filtrer ou marquer les propositions. */
 export async function watchlistIdsFor(ownerId: string | null, kind: MediaKind): Promise<Set<number>> {
   if (!ownerId) return new Set();

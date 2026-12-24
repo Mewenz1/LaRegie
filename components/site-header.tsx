@@ -4,6 +4,29 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HeaderSearch } from "./header-search";
+import { spaceTabs } from "./space-tab-items";
+
+const SPACE_PAGES = ["/films", "/series", "/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist"];
+
+/** Espace et onglet en cours, pour la barre transparente de l'en-tête sur ordinateur. */
+function headerSpace(pathname: string, search: string): { kind: "film" | "tv"; active?: string } | null {
+  if (!SPACE_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  const type = new URLSearchParams(search).get("type");
+  const kind: "film" | "tv" =
+    pathname.startsWith("/series") || pathname.startsWith("/watchlist/series") || type === "tv" || type === "series"
+      ? "tv"
+      : "film";
+  let active: string | undefined;
+  if (pathname.startsWith("/watchlist")) active = "watchlist";
+  else if (pathname.startsWith("/agenda")) active = "agenda";
+  else if (pathname.startsWith("/notes")) active = "notes";
+  else if (pathname.startsWith("/sans-compte")) active = "genres";
+  else if (pathname.startsWith("/vus") || pathname.startsWith("/exclues")) active = "vus";
+  else if (pathname === "/films" || pathname === "/series" || /^\/(films|series)\/(genre|pays|continent)\//.test(pathname)) {
+    active = "reco";
+  }
+  return { kind, active };
+}
 
 function LogoMark({ className }: { className?: string }) {
   return (
@@ -34,6 +57,7 @@ export function SiteHeader() {
   const [isAccount, setIsAccount] = useState(false);
   const [pseudo, setPseudo] = useState("");
   const [email, setEmail] = useState("");
+  const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -59,6 +83,17 @@ export function SiteHeader() {
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  // Le type d'espace (film ou série) peut changer sans changer de page : on suit la barre d'adresse.
+  useEffect(() => {
+    const sync = () => {
+      const current = window.location.search;
+      setSearch((prev) => (prev === current ? prev : current));
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  });
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -87,6 +122,7 @@ export function SiteHeader() {
   }
 
   const profileHref = currentSpaceType() === "tv" ? "/profil?type=tv" : "/profil";
+  const space = headerSpace(pathname, search);
 
   function goEdit() {
     const suffix = currentSpaceType() === "tv" ? "?type=tv" : "";
@@ -113,11 +149,39 @@ export function SiteHeader() {
           <span className="hidden whitespace-nowrap font-display text-[19px] uppercase leading-none tracking-[0.01em] text-fg min-[360px]:inline sm:text-[25px]">
             La Régie
           </span>
-          <span className="hidden text-[10px] uppercase tracking-[0.14em] text-faint sm:inline">
+          <span className="hidden text-[10px] uppercase tracking-[0.14em] text-faint sm:inline lg:hidden xl:inline">
             films &amp; séries
           </span>
         </Link>
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {space && (
+          <nav
+            aria-label={space.kind === "film" ? "Espace films" : "Espace séries"}
+            className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 lg:flex"
+          >
+            {spaceTabs(space.kind).map((item) => {
+              const on = space.active === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  aria-current={on ? "page" : undefined}
+                  className={`relative whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors duration-200 [text-shadow:0_1px_10px_rgba(0,0,0,0.65)] ${
+                    on ? "text-fg" : "text-fg/70 hover:text-accent"
+                  }`}
+                >
+                  {item.label}
+                  {on && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-2.5 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-accent to-accent-2"
+                    />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <HeaderSearch />
         {isAccount ? (
           <div className="relative" ref={menuRef}>

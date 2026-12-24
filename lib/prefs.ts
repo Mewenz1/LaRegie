@@ -29,11 +29,10 @@ const EMPTY_PREFS: PrefsView = {
 export async function getPrefs(ownerId?: string | null): Promise<PrefsView> {
   const id = ownerId === undefined ? await getOwnerId() : ownerId;
   if (!id) return { ...EMPTY_PREFS };
-  const row = await db.prefs.upsert({
-    where: { id },
-    create: { id },
-    update: {},
-  });
+  // Lecture d'abord : pas d'écriture à chaque page vue quand la ligne existe déjà.
+  const row =
+    (await db.prefs.findUnique({ where: { id } })) ??
+    (await db.prefs.upsert({ where: { id }, create: { id }, update: {} }));
   let platforms: string[] = [];
   try {
     platforms = JSON.parse(row.platforms) as string[];

@@ -71,9 +71,11 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   const initial: Record<string, number> = {};
   for (const { slug, note } of genreNotes) initial[slug] = Math.min(10, Math.max(0, Math.round(note)));
 
-  const options = await genreOptions(kind);
-  const notesCtx = viewer ? await loadNotesContext(kind, viewer.ownerId) : null;
-  const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
+  const [options, notesCtx, excludedRows] = await Promise.all([
+    genreOptions(kind),
+    viewer ? loadNotesContext(kind, viewer.ownerId) : Promise.resolve(null),
+    viewer ? loadExcluded(viewer.ownerId) : Promise.resolve([]),
+  ]);
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
   const ratedCount = notesCtx?.ratedCount ?? 0;
   const rawResult = hasSelection

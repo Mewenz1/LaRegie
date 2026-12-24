@@ -14,6 +14,9 @@ import { WatchlistButton } from "./watchlist-button";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { Provider, SuggestionView } from "@/lib/types";
 
+/** Nombre de suggestions affichées d'abord, puis ajoutées par paquets. */
+const REVEAL_PAGE = 30;
+
 const TYPE_LABEL: Record<Provider["type"], string> = {
   flatrate: "Abonnement",
   free: "Gratuit",
@@ -548,6 +551,29 @@ export function SuggestionExplorer({
     const extra = keptItems.filter((i) => !baseIds.has(i.tmdbId) && !hiddenIds.has(i.tmdbId));
     return [...base, ...extra];
   }, [items, hiddenIds, keptItems]);
+  // Affichage par paquets de 30 : la page s'affiche vite, le reste arrive en descendant.
+  const [shownCount, setShownCount] = useState(REVEAL_PAGE);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    setShownCount(REVEAL_PAGE);
+  }, [items]);
+  const shown = visible.slice(0, shownCount);
+  const hasMore = shown.length < visible.length;
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = moreRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShownCount((count) => count + REVEAL_PAGE);
+        }
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, shownCount, visible.length]);
   const starsOf = useCallback(
     (item: SuggestionView) => (item.tmdbId in starsById ? starsById[item.tmdbId] : (ratings[item.tmdbId] ?? 0)),
     [starsById, ratings],
@@ -828,7 +854,7 @@ export function SuggestionExplorer({
               : "list-in grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3"
           }
         >
-          {visible.map((item) => (
+          {shown.map((item) => (
             <Card
               key={item.id}
               item={item}
@@ -841,6 +867,21 @@ export function SuggestionExplorer({
               onExclude={requestExclude}
             />
           ))}
+        </div>
+      )}
+      {hasMore && (
+        <div ref={moreRef} className="mt-10 flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShownCount((count) => count + REVEAL_PAGE)}
+            className="chip px-5 py-2.5 text-sm font-semibold text-fg hover:border-accent hover:text-accent"
+          >
+            Afficher {Math.min(REVEAL_PAGE, visible.length - shown.length)} suggestion
+            {Math.min(REVEAL_PAGE, visible.length - shown.length) > 1 ? "s" : ""} de plus
+          </button>
+          <p className="text-[11px] text-faint">
+            {shown.length} sur {visible.length} affichées
+          </p>
         </div>
       )}
       {pendingExclude && (
