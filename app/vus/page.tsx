@@ -90,7 +90,6 @@ export default async function WatchedPage({
   const sp = await searchParams;
   const kind = parseKind(sp.type);
   const noun = kind === "film" ? "film" : "série";
-  const base = kind === "film" ? "/films" : "/series";
 
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
@@ -113,13 +112,7 @@ export default async function WatchedPage({
         <SpaceTabs kind={kind} active="vus" />
       </div>
 
-      <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
-        <Link href={base} className="transition-colors duration-200 hover:text-accent">
-          ← Recommandations {kind === "film" ? "films" : "séries"}
-        </Link>
-      </nav>
-
-      <header className="mt-6 flex flex-wrap items-end justify-between gap-6">
+      <header className="mt-2 flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
           <h1 className="sr-only">{kind === "film" ? "Mes films vus" : "Mes séries vues"}</h1>
           <p className="text-[15px] text-muted">

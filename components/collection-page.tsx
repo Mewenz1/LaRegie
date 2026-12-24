@@ -75,13 +75,7 @@ export async function CollectionPage({
       <div className="mb-6">
         <SpaceNav kind={kind} active="reco" />
       </div>
-      <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
-        <Link href={base} className="transition-colors duration-200 hover:text-accent">
-          ← Tous les {kindLabel(kind)}
-        </Link>
-      </nav>
-
-      <header className="mt-8 flex flex-wrap items-end justify-between gap-6 pb-4">
+      <header className="mt-2 flex flex-wrap items-end justify-between gap-6 pb-4">
         <div>
           <h1 className="sr-only">
             {type === "pays" && <CountryFlag name={label} />}

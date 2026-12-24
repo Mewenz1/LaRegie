@@ -22,6 +22,7 @@ export default async function WatchlistSeriesPage() {
         score: i.score,
         voteAverage: i.voteAverage,
         runtime: i.runtime,
+        seasons: i.seasons,
       }))}
     />
   );

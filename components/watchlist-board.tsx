@@ -18,6 +18,7 @@ export type WatchlistItem = {
   score: number | null;
   voteAverage: number | null;
   runtime: number | null;
+  seasons: number | null;
 };
 
 type WatchlistSort = "date" | "score" | "note" | "annee" | "duree";
@@ -198,9 +199,17 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
                         <span className="tabular-nums">{formatRuntime(item.runtime)}</span>
                       </>
                     ) : null}
+                    {!isFilm && item.seasons != null && item.seasons > 0 ? (
+                      <>
+                        <span aria-hidden="true">{item.year != null ? "·" : null}</span>
+                        <span className="tabular-nums">
+                          {item.seasons} saison{item.seasons > 1 ? "s" : ""}
+                        </span>
+                      </>
+                    ) : null}
                     {item.voteAverage != null && item.voteAverage > 0 ? (
                       <>
-                        {(item.year != null || (isFilm && item.runtime)) && <span aria-hidden="true">·</span>}
+                        {(item.year != null || (isFilm && item.runtime) || (!isFilm && item.seasons != null && item.seasons > 0)) && <span aria-hidden="true">·</span>}
                         <span
                           title="Note TMDB"
                           className="inline-flex items-center gap-1 font-semibold tabular-nums text-accent"

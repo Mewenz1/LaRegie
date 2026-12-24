@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AgendaList } from "@/components/agenda-list";
 import { AgendaSeasonList } from "@/components/agenda-season-list";
 import { NoProfile } from "@/components/empty-state";
@@ -75,12 +74,6 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       <div className="mb-6">
         <SpaceNav kind={kind} active="agenda" />
       </div>
-
-      <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
-        <Link href={isFilm ? "/films" : "/series"} className="transition-colors duration-200 hover:text-accent">
-          ← Recommandations {isFilm ? "films" : "séries"}
-        </Link>
-      </nav>
 
       <h1 className="sr-only">Agenda</h1>
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageLoading } from "./page-loading";
 import { SpaceNav } from "./space-nav";
@@ -18,6 +17,7 @@ export type WatchlistRow = {
   score: number | null;
   voteAverage: number | null;
   runtime: number | null;
+  seasons: number | null;
 };
 
 /** Page watchlist : Films et Séries séparés, choix en bas, couleurs de l'espace et chargement au clic. */
@@ -41,7 +41,6 @@ export function WatchlistView({ kind, items }: { kind: MediaKind; items: Watchli
 
   const isFilm = kind === "film";
   const noun = isFilm ? "film" : "série";
-  const base = isFilm ? "/films" : "/series";
 
   return (
     <>
@@ -49,13 +48,8 @@ export function WatchlistView({ kind, items }: { kind: MediaKind; items: Watchli
         <div className="mb-6">
           <SpaceNav kind={kind} active="watchlist" filmHref="/watchlist" tvHref="/watchlist/series" />
         </div>
-        <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
-          <Link href={base} className="transition-colors duration-200 hover:text-accent">
-            ← Recommandations {isFilm ? "films" : "séries"}
-          </Link>
-        </nav>
         <h1 className="sr-only">Ma watchlist.</h1>
-        <p className="mt-6 text-[15px] text-muted">
+        <p className="text-[15px] text-muted">
           {items.length.toLocaleString("fr-FR")} {noun}
           {items.length > 1 ? "s" : ""} à voir plus tard.
         </p>

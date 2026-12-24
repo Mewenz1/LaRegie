@@ -58,53 +58,103 @@ export default async function HomePage() {
   return (
     <main className="pb-20">
       <HeroStage credits="Extraits : Le Voyage dans la Lune (G. Méliès, 1902) · Nosferatu (F. W. Murnau, 1922) · Sherlock Junior (B. Keaton, 1924) · Le Cuirassé Potemkin (S. Eisenstein, 1925) · Metropolis (F. Lang, 1927) · The Lodger et The 39 Steps (A. Hitchcock, 1927 et 1935) · Sintel et Tears of Steel (Blender Foundation, CC BY 3.0).">
-        <h1 className="max-w-3xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-            Ton prochain coup de cœur est déjà là.
-          </h1>
-          <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-muted">
-            Choisis ton espace : des recommandations claires pour les films et pour les séries, à partir de tes
-            imports ou de tes notes.
-          </p>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-            Tout est utilisable sans compte : tes notes restent dans ce navigateur 30 jours.{" "}
-            <Link href="/compte" className="font-semibold text-accent hover:underline">
-              Crée un compte
-            </Link>{" "}
-            seulement pour les garder, même sur un autre appareil.
-          </p>
+        <span
+          className="home-rise inline-flex items-center gap-2 rounded-full border border-fg/15 bg-night/45 px-3.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-fg/85 backdrop-blur-md"
+          style={{ animationDelay: "40ms" }}
+        >
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_10px_var(--color-accent)]" />
+          Films &amp; séries · recommandations claires
+        </span>
+        <h1
+          className="home-rise mt-5 max-w-4xl font-display text-[clamp(2.5rem,10vw,5.5rem)] uppercase leading-[0.88] tracking-[-0.015em]"
+          style={{ animationDelay: "100ms" }}
+        >
+          Ton prochain{" "}
+          <span className="bg-gradient-to-r from-accent via-[#9a8cff] to-accent-2 bg-clip-text text-transparent">
+            coup de cœur
+          </span>{" "}
+          est déjà là.
+        </h1>
+        <p
+          className="home-rise mt-6 max-w-xl text-[15px] leading-relaxed text-fg/80"
+          style={{ animationDelay: "180ms" }}
+        >
+          Choisis ton espace : des recommandations claires pour les films et pour les séries, à partir de tes imports
+          ou de tes notes.
+        </p>
+        <p
+          className="home-rise mt-3 max-w-xl text-sm leading-relaxed text-fg/60"
+          style={{ animationDelay: "240ms" }}
+        >
+          Tout est utilisable sans compte : tes notes restent dans ce navigateur 30 jours.{" "}
+          <Link href="/compte" className="font-semibold text-accent underline-offset-4 hover:underline">
+            Crée un compte
+          </Link>{" "}
+          seulement pour les garder, même sur un autre appareil.
+        </p>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            <Link
-              href="/films"
-              className="card-surface flex flex-col justify-between gap-8 bg-night/70 p-6 transition-colors duration-200 hover:border-accent hover:bg-night/80 sm:p-7"
-            >
-              <div>
-                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
-                <p className="mt-3 text-sm leading-relaxed text-muted">
-                  Import Letterboxd, recommandations, films vus, notes, genres et exclus.
-                </p>
-              </div>
-              <span className="text-sm font-semibold text-accent">
-                Créer ma liste de recommandations de films{"\u00a0"}
-                <span aria-hidden="true">→</span>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          <Link
+            href="/films"
+            className="home-rise group card-surface relative flex flex-col justify-between gap-10 overflow-hidden border-fg/10 bg-night/55 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent/70 hover:bg-night/70 hover:shadow-[0_22px_55px_-15px_rgba(76,125,255,0.55)] sm:p-7"
+            style={{ animationDelay: "300ms" }}
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-accent/25 opacity-50 blur-3xl transition-opacity duration-500 group-hover:opacity-90"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            />
+            <div className="relative">
+              <span className="label text-accent">Espace 01</span>
+              <p className="mt-2 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Films</p>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-fg/65">
+                Import Letterboxd, recommandations, films vus, notes, genres et exclus.
+              </p>
+            </div>
+            <span className="relative flex items-center justify-between gap-4 text-sm font-semibold text-accent">
+              Créer ma liste de recommandations de films
+              <span
+                aria-hidden="true"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/10 text-base transition-all duration-300 group-hover:translate-x-1 group-hover:bg-accent group-hover:text-ink"
+              >
+                →
               </span>
-            </Link>
-            <Link
-              href="/series"
-              className="card-surface flex flex-col justify-between gap-8 bg-night/70 p-6 transition-colors duration-200 hover:border-accent-2 hover:bg-night/80 sm:p-7"
-            >
-              <div>
-                <p className="font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
-                <p className="mt-3 text-sm leading-relaxed text-muted">
-                  Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
-                </p>
-              </div>
-              <span className="text-sm font-semibold text-accent-2">
-                Créer ma liste de recommandations de séries{"\u00a0"}
-                <span aria-hidden="true">→</span>
+            </span>
+          </Link>
+          <Link
+            href="/series"
+            className="home-rise group card-surface relative flex flex-col justify-between gap-10 overflow-hidden border-fg/10 bg-night/55 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent-2/70 hover:bg-night/70 hover:shadow-[0_22px_55px_-15px_rgba(255,61,154,0.5)] sm:p-7"
+            style={{ animationDelay: "380ms" }}
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-accent-2/25 opacity-50 blur-3xl transition-opacity duration-500 group-hover:opacity-90"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent-2/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            />
+            <div className="relative">
+              <span className="label text-accent-2">Espace 02</span>
+              <p className="mt-2 font-display text-[clamp(3rem,7vw,4.5rem)] uppercase leading-[0.85]">Séries</p>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-fg/65">
+                Import Trakt ou TV Time, recommandations, séries vues, notes, genres et exclus.
+              </p>
+            </div>
+            <span className="relative flex items-center justify-between gap-4 text-sm font-semibold text-accent-2">
+              Créer ma liste de recommandations de séries
+              <span
+                aria-hidden="true"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-accent-2/40 bg-accent-2/10 text-base transition-all duration-300 group-hover:translate-x-1 group-hover:bg-accent-2 group-hover:text-ink"
+              >
+                →
               </span>
-            </Link>
-          </div>
+            </span>
+          </Link>
+        </div>
       </HeroStage>
 
       <div className="mx-auto max-w-5xl px-5">
@@ -115,19 +165,36 @@ export default async function HomePage() {
           </div>
         )}
 
-        <section id="fonctionnalites" className="border-t border-line pt-10">
-          <p className="label text-accent">Fonctionnalités</p>
-          <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
-            Tout ce que tu peux faire.
-          </h2>
-          <div className="mt-8 grid gap-x-10 gap-y-6 sm:grid-cols-2">
-            {FEATURES.map((feature) => (
-              <div key={feature.title} className="flex gap-3">
-                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                <div>
-                  <h3 className="text-sm font-semibold text-fg">{feature.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-muted">{feature.text}</p>
+        <section id="fonctionnalites" className="border-t border-line pt-12">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="label text-accent">Fonctionnalités</p>
+              <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
+                Tout ce que tu peux faire.
+              </h2>
+            </div>
+            <p className="max-w-xs text-xs leading-relaxed text-faint">
+              Un outil simple : tes goûts, des explications claires, aucune pub.
+            </p>
+          </div>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            {FEATURES.map((feature, index) => (
+              <div
+                key={feature.title}
+                className="group rounded-card border border-line bg-panel/55 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/45 hover:bg-raised/70 hover:shadow-[0_14px_32px_rgba(0,0,0,0.3)]"
+              >
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-accent/30 bg-accent/10 font-display text-[11px] leading-none text-accent"
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="text-sm font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
+                    {feature.title}
+                  </h3>
                 </div>
+                <p className="mt-2 pl-9 text-sm leading-relaxed text-muted">{feature.text}</p>
               </div>
             ))}
           </div>

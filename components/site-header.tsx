@@ -33,6 +33,7 @@ export function SiteHeader() {
   const router = useRouter();
   const [isAccount, setIsAccount] = useState(false);
   const [pseudo, setPseudo] = useState("");
+  const [email, setEmail] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -41,11 +42,14 @@ export function SiteHeader() {
     let alive = true;
     fetch("/api/account/status")
       .then((res) => (res.ok ? res.json() : null))
-      .then((json: { viewer?: { kind?: string; displayName?: string | null } | null } | null) => {
-        if (!alive) return;
-        setIsAccount(json?.viewer?.kind === "account");
-        setPseudo(json?.viewer?.displayName?.trim() ?? "");
-      })
+      .then(
+        (json: { viewer?: { kind?: string; displayName?: string | null; email?: string | null } | null } | null) => {
+          if (!alive) return;
+          setIsAccount(json?.viewer?.kind === "account");
+          setPseudo(json?.viewer?.displayName?.trim() ?? "");
+          setEmail(json?.viewer?.email ?? "");
+        },
+      )
       .catch(() => undefined);
     return () => {
       alive = false;
@@ -95,6 +99,7 @@ export function SiteHeader() {
     await fetch("/api/account/logout", { method: "POST" }).catch(() => undefined);
     setIsAccount(false);
     setPseudo("");
+    setEmail("");
     router.push("/");
     router.refresh();
   }
@@ -146,38 +151,77 @@ export function SiteHeader() {
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-panel border border-line bg-panel-solid p-1.5 shadow-2xl"
+                className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-panel border border-line bg-panel-solid/95 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-xl"
               >
-                <Link
-                  href={`/sans-compte${currentSpaceType() === "tv" ? "?type=tv" : ""}`}
-                  role="menuitem"
-                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent sm:hidden"
-                >
-                  Par genre
-                </Link>
-                <Link
-                  href={profileHref}
-                  role="menuitem"
-                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
-                >
-                  Mon profil
-                </Link>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={goEdit}
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
-                >
-                  Modifier mon profil
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => void logout()}
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm text-accent-2 transition-colors duration-200 hover:bg-raised"
-                >
-                  Se déconnecter
-                </button>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/80 to-transparent"
+                />
+                <div className="flex items-center gap-2.5 border-b border-line-soft px-3.5 pb-3 pt-3">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-2 font-display text-base text-ink"
+                  >
+                    {(pseudo || "M").slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-display text-lg uppercase leading-none tracking-wide text-fg">
+                      {pseudo || "Mon profil"}
+                    </span>
+                    {email && <span className="mt-1 block truncate text-[11px] text-faint">{email}</span>}
+                  </span>
+                </div>
+                <div className="p-1.5">
+                  <Link
+                    href={`/sans-compte${currentSpaceType() === "tv" ? "?type=tv" : ""}`}
+                    role="menuitem"
+                    className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent sm:hidden"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" />
+                      <circle cx="7.5" cy="7.5" r="1.2" />
+                    </svg>
+                    Par genre
+                  </Link>
+                  <Link
+                    href={profileHref}
+                    role="menuitem"
+                    className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 21a8 8 0 0116 0" />
+                    </svg>
+                    Mon profil
+                  </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={goEdit}
+                    className="group flex w-full items-center gap-2.5 rounded-card px-3 py-2 text-left text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" />
+                    </svg>
+                    Modifier mon profil
+                  </button>
+                </div>
+                <div className="border-t border-line-soft p-1.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void logout()}
+                    className="group flex w-full items-center gap-2.5 rounded-card px-3 py-2 text-left text-sm text-accent-2 transition-colors duration-200 hover:bg-accent-2/10"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 opacity-75" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+                      <path d="M16 17l5-5-5-5" />
+                      <path d="M21 12H9" />
+                    </svg>
+                    Se déconnecter
+                  </button>
+                </div>
               </div>
             )}
           </div>
