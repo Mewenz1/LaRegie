@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CountryFlag } from "./country-flag";
-import { DirectorLink } from "./director-link";
 import { COUNTRY_FR } from "@/lib/countries";
 import { formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { Poster } from "./poster";
@@ -162,7 +161,7 @@ function Card({
           {item.director ? (
             <>
               <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
-              <DirectorLink name={item.director} id={item.directorId} />
+              {item.director}
             </>
           ) : (
             item.reason ?? ""
@@ -313,7 +312,7 @@ function DetailPanel({
               {item.director && (
                 <p className="mt-2 text-xs text-muted">
                   <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
-                  <DirectorLink name={item.director} id={item.directorId} className="text-fg" />
+                  <span className="text-fg">{item.director}</span>
                 </p>
               )}
               <div className="mt-3 flex items-center gap-3">

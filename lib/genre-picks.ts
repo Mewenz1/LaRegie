@@ -405,7 +405,7 @@ export async function loadGenrePicks(
   const providerMap = new Map<number, Provider[]>();
   const detailMap = new Map<
     number,
-    { director: string | null; directorId: number | null; countryCode: string | null; countryName: string | null }
+    { director: string | null; countryCode: string | null; countryName: string | null }
   >();
   for (let i = 0; i < slice.length; i += PROVIDER_CHUNK) {
     const chunk = slice.slice(i, i + PROVIDER_CHUNK);
@@ -418,7 +418,6 @@ export async function loadGenrePicks(
         providerMap.set(candidate.tmdbId, parseFrProviders(raw));
         detailMap.set(candidate.tmdbId, {
           director: detail?.director ?? null,
-          directorId: detail?.directorId ?? null,
           countryCode: detail?.countryCode ?? candidate.countryCode,
           countryName: detail?.countryName ?? (candidate.countryCode ? countryName(candidate.countryCode) : null),
         });
@@ -476,7 +475,6 @@ export async function loadGenrePicks(
       countryCode: detail?.countryCode ?? null,
       countryName: detail?.countryName ?? null,
       director: detail?.director ?? null,
-      directorId: detail?.directorId ?? null,
       providers: providerMap.get(c.tmdbId) ?? [],
       score,
       // Pas de phrase « Parce que tu as noté… » sur les cartes : réalisateur et pays à la place.

@@ -382,7 +382,6 @@ export async function loadRecentPicks(
           genres: d.genres.length ? d.genres : s.genres,
           countryName: d.countryName ?? s.countryName,
           director: d.director ?? null,
-          directorId: d.directorId ?? null,
           letterboxd: letterboxd.get(s.tmdbId) ?? null,
           seriesGraph: seriesGraph?.get(s.tmdbId) ?? null,
         };
@@ -425,7 +424,6 @@ export async function loadRecentPicks(
         countryCode: d?.countryCode ?? null,
         countryName: s.countryName,
         director: d?.director ?? s.director ?? null,
-        directorId: d?.directorId ?? null,
         providers: providers.get(s.tmdbId) ?? [],
         score: s.score,
         reason: s.reason,
