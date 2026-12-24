@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { formatRuntime } from "@/lib/film-analysis";
 import { Poster } from "./poster";
 import { ScoreRing } from "./score-ring";
 import type { MediaKind } from "@/lib/types";
@@ -16,15 +17,23 @@ export type WatchlistItem = {
   createdAt: string;
   score: number | null;
   voteAverage: number | null;
+  runtime: number | null;
 };
 
-type WatchlistSort = "date" | "score" | "note" | "annee";
+type WatchlistSort = "date" | "score" | "note" | "annee" | "duree";
+type SortDir = "asc" | "desc";
 
 const SORTS: { key: WatchlistSort; label: string }[] = [
   { key: "date", label: "Date d'ajout" },
   { key: "score", label: "Recommandation" },
   { key: "note", label: "Note TMDB" },
   { key: "annee", label: "Année" },
+  { key: "duree", label: "Durée" },
+];
+
+const DIRS: { key: SortDir; label: string }[] = [
+  { key: "asc", label: "↑ Croissant" },
+  { key: "desc", label: "↓ Décroissant" },
 ];
 
 const time = (value: string) => {
@@ -32,7 +41,7 @@ const time = (value: string) => {
   return Number.isFinite(t) ? t : 0;
 };
 
-/** Grille de la watchlist : tri, % de recommandation et retrait de la watchlist. */
+/** Grille de la watchlist : tri (avec sens), durée, note TMDB et retrait. */
 export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: WatchlistItem[] }) {
   const router = useRouter();
   const isFilm = kind === "film";
@@ -42,22 +51,39 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
     setRows(items);
   }, [items]);
   const [sort, setSort] = useState<WatchlistSort>("date");
+  const [dir, setDir] = useState<SortDir>("desc");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const sorts = SORTS.filter((s) => s.key !== "duree" || isFilm);
 
   const sorted = useMemo(() => {
     const copy = [...rows];
-    switch (sort) {
-      case "score":
-        return copy.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || time(b.createdAt) - time(a.createdAt));
-      case "note":
-        return copy.sort((a, b) => (b.voteAverage ?? -1) - (a.voteAverage ?? -1) || time(b.createdAt) - time(a.createdAt));
-      case "annee":
-        return copy.sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || time(b.createdAt) - time(a.createdAt));
-      default:
-        return copy.sort((a, b) => time(b.createdAt) - time(a.createdAt));
-    }
-  }, [rows, sort]);
+    const mul = dir === "asc" ? 1 : -1;
+    const byDate = (a: WatchlistItem, b: WatchlistItem) => time(b.createdAt) - time(a.createdAt);
+    if (sort === "date") return copy.sort((a, b) => (time(a.createdAt) - time(b.createdAt)) * mul);
+    const value = (it: WatchlistItem): number | null => {
+      switch (sort) {
+        case "score":
+          return it.score;
+        case "note":
+          return it.voteAverage && it.voteAverage > 0 ? it.voteAverage : null;
+        case "annee":
+          return it.year;
+        case "duree":
+          return it.runtime;
+        default:
+          return time(it.createdAt);
+      }
+    };
+    return copy.sort((a, b) => {
+      const va = value(a);
+      const vb = value(b);
+      if (va == null && vb == null) return byDate(a, b);
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return (va - vb) * mul || byDate(a, b);
+    });
+  }, [rows, sort, dir]);
 
   async function remove(item: WatchlistItem) {
     setBusyId(item.tmdbId);
@@ -99,21 +125,38 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
       )}
       <div className="flex flex-col gap-1.5">
         <p className="text-[11px] text-muted">Trier par :</p>
-        <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier la watchlist">
-          {SORTS.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              onClick={() => setSort(s.key)}
-              aria-pressed={sort === s.key}
-              className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
-                sort === s.key ? "chip chip-active" : "chip"
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier la watchlist">
+            {sorts.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setSort(s.key)}
+                aria-pressed={sort === s.key}
+                className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
+                  sort === s.key ? "chip chip-active" : "chip"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </nav>
+          <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Sens du tri">
+            {DIRS.map((d) => (
+              <button
+                key={d.key}
+                type="button"
+                onClick={() => setDir(d.key)}
+                aria-pressed={dir === d.key}
+                className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
+                  dir === d.key ? "chip chip-active" : "chip"
+                }`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </nav>
+        </div>
       </div>
       <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {sorted.map((item) => (
@@ -148,7 +191,7 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
                   </span>
                   <span className="mt-1 block text-[11px] leading-tight text-faint">
                     {[
-                      item.score != null ? `${item.score} % de correspondance` : null,
+                      isFilm && item.runtime ? formatRuntime(item.runtime) : null,
                       item.voteAverage != null && item.voteAverage > 0
                         ? `Note TMDB ${item.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10`
                         : null,

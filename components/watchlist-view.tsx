@@ -17,6 +17,7 @@ export type WatchlistRow = {
   createdAt: string;
   score: number | null;
   voteAverage: number | null;
+  runtime: number | null;
 };
 
 /** Page watchlist : Films et Séries séparés, choix en bas, couleurs de l'espace et chargement au clic. */

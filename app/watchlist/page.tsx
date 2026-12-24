@@ -28,6 +28,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
         createdAt: new Date(i.createdAt).toISOString(),
         score: i.score,
         voteAverage: i.voteAverage,
+        runtime: i.runtime,
       }))}
     />
   );

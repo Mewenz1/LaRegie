@@ -4,7 +4,7 @@ import { buildAffinities, scoreCandidate } from "./recommend";
 import { seriesGraphRatings } from "./seriesgraph";
 import { normalizeTitle } from "./exclusion";
 import { getTitle } from "./tmdb";
-import type { EnrichedTitle, MediaKind } from "./types";
+import type { MediaKind } from "./types";
 
 /** Watchlist d'un propriétaire (invité ou compte) : titres à voir plus tard. */
 
@@ -44,6 +44,8 @@ export type WatchlistEnrichedItem = WatchlistItemView & {
   score: number | null;
   /** Note TMDB sur 10, null si elle est inconnue. */
   voteAverage: number | null;
+  /** Durée du film en minutes, null pour une série ou si elle est inconnue. */
+  runtime: number | null;
 };
 
 function parseGenres(value: string): string[] {
@@ -56,16 +58,17 @@ function parseGenres(value: string): string[] {
 }
 
 /**
- * Watchlist avec le % de recommandation et la note TMDB de chaque titre.
+ * Watchlist avec le % de recommandation, la note TMDB et la durée de chaque film.
  * Le score vient de la suggestion enregistrée du profil actif ; sinon il est
- * recalculé avec le même moteur, à partir des notes du profil.
+ * recalculé avec le même moteur, à partir des notes du profil. La durée et la
+ * note TMDB viennent de la fiche TMDB (mise en cache en base).
  */
 export async function loadWatchlistEnriched(
   ownerId: string | null,
   kind: MediaKind,
 ): Promise<WatchlistEnrichedItem[]> {
   const rows = await loadWatchlist(ownerId, kind);
-  if (!ownerId || rows.length === 0) return rows.map((r) => ({ ...r, score: null, voteAverage: null }));
+  if (!ownerId || rows.length === 0) return rows.map((r) => ({ ...r, score: null, voteAverage: null, runtime: null }));
 
   const prefs = await getPrefs(ownerId);
   const profileId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
@@ -73,71 +76,89 @@ export async function loadWatchlistEnriched(
     ? await db.profile.findUnique({ where: { id: profileId }, include: { entries: true } }).catch(() => null)
     : null;
 
-  const meta = new Map<number, { score: number | null; voteAverage: number | null }>();
+  const stored = new Map<number, { score: number | null; voteAverage: number | null }>();
   if (profile) {
-    const stored = await db.suggestion
+    const saved = await db.suggestion
       .findMany({
         where: { profileId: profile.id, mediaKind: kind, tmdbId: { in: rows.map((r) => r.tmdbId) } },
         select: { tmdbId: true, score: true, voteAverage: true },
       })
       .catch(() => []);
-    for (const s of stored) meta.set(s.tmdbId, { score: s.score, voteAverage: s.voteAverage });
+    for (const s of saved) stored.set(s.tmdbId, { score: s.score, voteAverage: s.voteAverage });
   }
 
-  // Titres absents des suggestions : recalcul du score.
-  const missing = profile ? rows.filter((r) => !meta.has(r.tmdbId) && r.tmdbId > 0) : [];
-  if (profile && missing.length > 0) {
-    const entries: EnrichedTitle[] = profile.entries.map((e) => ({
-      tmdbId: e.tmdbId,
-      title: e.title,
-      year: e.year,
-      rating: e.rating,
-      poster: e.poster,
-      genres: parseGenres(e.genres),
-      countryCode: e.countryCode,
-      countryName: e.countryName,
-      director: e.director,
-    }));
-    const affinities = buildAffinities(entries);
-    const ratings = kind === "tv" ? await seriesGraphRatings(missing.map((m) => m.tmdbId)).catch(() => new Map()) : null;
-    const CHUNK = 6;
-    for (let i = 0; i < missing.length; i += CHUNK) {
-      const chunk = missing.slice(i, i + CHUNK);
-      await Promise.all(
-        chunk.map(async (item) => {
-          const detail = await getTitle(kind, item.tmdbId).catch(() => null);
-          if (!detail) return;
-          // Les identifiants de la démo (900000 et plus) n'ont pas de fiche TMDB.
-          // De vrais titres récents ont aussi un identifiant au-dessus de 900000 :
-          // on ne garde donc le résultat que si le titre correspond.
-          if (item.tmdbId >= 900000 && normalizeTitle(detail.title) !== normalizeTitle(item.title)) return;
-          const scored = scoreCandidate(
-            {
-              tmdbId: item.tmdbId,
-              title: detail.title,
-              year: detail.year,
-              genres: detail.genres,
-              countryName: detail.countryName,
-              director: detail.director,
-              voteAverage: detail.voteAverage,
-              voteCount: detail.voteCount,
-              popularity: detail.popularity,
-              seriesGraph: ratings?.get(item.tmdbId) ?? null,
-              seeds: [],
-              kind,
-            },
-            affinities,
-          );
-          meta.set(item.tmdbId, { score: scored.score, voteAverage: detail.voteAverage });
-        }),
-      );
-    }
+  // Scores à recalculer : titres absents des suggestions enregistrées.
+  const missing = profile ? rows.filter((r) => !stored.has(r.tmdbId) && r.tmdbId > 0) : [];
+  const affinities = profile
+    ? buildAffinities(
+        profile.entries.map((e) => ({
+          tmdbId: e.tmdbId,
+          title: e.title,
+          year: e.year,
+          rating: e.rating,
+          poster: e.poster,
+          genres: parseGenres(e.genres),
+          countryCode: e.countryCode,
+          countryName: e.countryName,
+          director: e.director,
+        })),
+      )
+    : null;
+  const ratings =
+    kind === "tv" && missing.length > 0
+      ? await seriesGraphRatings(missing.map((m) => m.tmdbId)).catch(() => new Map())
+      : null;
+
+  const meta = new Map<number, { score: number | null; voteAverage: number | null; runtime: number | null }>();
+  for (const [tmdbId, s] of stored) meta.set(tmdbId, { ...s, runtime: null });
+
+  const toFetch = rows.filter((r) => r.tmdbId > 0);
+  const CHUNK = 6;
+  for (let i = 0; i < toFetch.length; i += CHUNK) {
+    const chunk = toFetch.slice(i, i + CHUNK);
+    await Promise.all(
+      chunk.map(async (item) => {
+        const detail = await getTitle(kind, item.tmdbId).catch(() => null);
+        if (!detail) return;
+        // Les identifiants de la démo (900000 et plus) n'ont pas de fiche TMDB.
+        // De vrais titres récents ont aussi un identifiant au-dessus de 900000 :
+        // on ne garde donc le résultat que si le titre correspond.
+        if (item.tmdbId >= 900000 && normalizeTitle(detail.title) !== normalizeTitle(item.title)) return;
+        const runtime = kind === "film" ? detail.runtime : null;
+        const prev = meta.get(item.tmdbId);
+        if (prev) {
+          meta.set(item.tmdbId, { score: prev.score, voteAverage: prev.voteAverage, runtime });
+          return;
+        }
+        const score = affinities
+          ? scoreCandidate(
+              {
+                tmdbId: item.tmdbId,
+                title: detail.title,
+                year: detail.year,
+                genres: detail.genres,
+                countryName: detail.countryName,
+                director: detail.director,
+                voteAverage: detail.voteAverage,
+                voteCount: detail.voteCount,
+                popularity: detail.popularity,
+                seriesGraph: ratings?.get(item.tmdbId) ?? null,
+                seeds: [],
+                kind,
+              },
+              affinities,
+            ).score
+          : null;
+        meta.set(item.tmdbId, { score, voteAverage: detail.voteAverage, runtime });
+      }),
+    );
   }
 
   return rows.map((r) => ({
     ...r,
     score: meta.get(r.tmdbId)?.score ?? null,
     voteAverage: meta.get(r.tmdbId)?.voteAverage ?? null,
+    runtime: meta.get(r.tmdbId)?.runtime ?? null,
   }));
 }
 

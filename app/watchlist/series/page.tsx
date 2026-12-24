@@ -21,6 +21,7 @@ export default async function WatchlistSeriesPage() {
         createdAt: new Date(i.createdAt).toISOString(),
         score: i.score,
         voteAverage: i.voteAverage,
+        runtime: i.runtime,
       }))}
     />
   );
