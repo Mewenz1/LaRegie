@@ -20,6 +20,7 @@ function activeSpace(pathname: string, type: string | null): SpaceKey | null {
 
 /** Onglet de l'espace en cours, pour la barre du bas sur mobile. */
 function activeTabOf(pathname: string): string | undefined {
+  if (pathname.startsWith("/vus") || pathname.startsWith("/exclues")) return "vus";
   if (pathname.startsWith("/agenda")) return "agenda";
   if (pathname.startsWith("/notes")) return "notes";
   if (pathname.startsWith("/sans-compte")) return "genres";
@@ -144,25 +145,27 @@ export function SpaceSwitchPill({
       </nav>
     </div>
     {/* Mobile : barre d'onglets fixée en bas de l'écran. */}
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden">
       <nav
         aria-label={isTv ? "Espace séries" : "Espace films"}
         className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-panel border border-line bg-nav p-1.5 shadow-[0_-10px_36px_rgba(0,0,0,0.5)] backdrop-blur-xl"
       >
-        {spaceTabs(active).map((tab) => (
-          <Link
-            key={tab.key}
-            href={tab.href}
-            aria-current={activeTab === tab.key ? "page" : undefined}
-            aria-label={tab.label}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 py-1.5 text-[10px] leading-none transition-colors duration-200 ${
-              activeTab === tab.key ? "chip-active" : "text-muted hover:text-fg"
-            }`}
-          >
-            <SpaceTabIcon name={tab.key} />
-            <span className="max-w-full truncate">{tab.short}</span>
-          </Link>
-        ))}
+        {spaceTabs(active)
+          .filter((tab) => tab.key !== "genres")
+          .map((tab) => (
+            <Link
+              key={tab.key}
+              href={tab.href}
+              aria-current={activeTab === tab.key ? "page" : undefined}
+              aria-label={tab.label}
+              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 py-1.5 text-[10px] leading-none transition-colors duration-200 ${
+                activeTab === tab.key ? "chip-active" : "text-muted hover:text-fg"
+              }`}
+            >
+              <SpaceTabIcon name={tab.key} />
+              <span className="max-w-full truncate">{tab.short}</span>
+            </Link>
+          ))}
       </nav>
     </div>
     </>

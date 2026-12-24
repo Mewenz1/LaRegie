@@ -161,10 +161,10 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
       <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {sorted.map((item) => (
           <li key={item.id}>
-            <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel">
+            <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-[0_14px_36px_rgba(0,0,0,0.4)]">
               <Link
                 href={`${base}/${item.tmdbId}`}
-                className="block flex-1"
+                className="flex flex-1 flex-col"
                 aria-label={`Voir la fiche de ${item.title}`}
               >
                 <span className="relative block aspect-[2/3] overflow-hidden bg-raised">
@@ -175,50 +175,65 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
                     year={item.year}
                     tmdbId={item.tmdbId}
                     kind={kind}
+                    className="transition-transform duration-500 group-hover:scale-[1.04]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/30 to-transparent"
                   />
                   {item.score != null && (
                     <span className="absolute left-2 top-2">
                       <ScoreRing score={item.score} />
                     </span>
                   )}
+                  {item.voteAverage != null && item.voteAverage > 0 ? (
+                    <span
+                      title="Note TMDB"
+                      className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white backdrop-blur-sm"
+                    >
+                      <span aria-hidden="true" className="text-accent">
+                        ★
+                      </span>
+                      {item.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10
+                    </span>
+                  ) : null}
+                  {isFilm && item.runtime ? (
+                    <span className="absolute bottom-2 right-2 rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white backdrop-blur-sm">
+                      {formatRuntime(item.runtime)}
+                    </span>
+                  ) : null}
                 </span>
-                <span className="block px-3 pb-1 pt-3">
+                <span className="flex flex-1 flex-col gap-1 px-3 pb-3 pt-2.5">
                   <span
                     title={item.title}
-                    className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent"
+                    className="line-clamp-2 font-display text-[15px] uppercase leading-[1.05] text-fg transition-colors duration-200 group-hover:text-accent"
                   >
                     {item.title}
                   </span>
-                  <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-tight text-faint">
-                    {item.year != null && <span>{item.year}</span>}
-                    {isFilm && item.runtime ? (
-                      <>
-                        <span aria-hidden="true">{item.year != null ? "·" : null}</span>
-                        <span>{formatRuntime(item.runtime)}</span>
-                      </>
-                    ) : null}
-                    {item.voteAverage != null && item.voteAverage > 0 ? (
-                      <>
-                        {(item.year != null || (isFilm && item.runtime)) && <span aria-hidden="true">·</span>}
-                        <span title="Note TMDB" className="font-semibold text-accent">
-                          ★ {item.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10
-                        </span>
-                      </>
-                    ) : null}
-                  </span>
+                  <span className="mt-auto text-[11px] tabular-nums leading-none text-faint">{item.year ?? "—"}</span>
                 </span>
               </Link>
-              <div className="px-3 pb-2 pt-1">
-                <button
-                  type="button"
-                  disabled={busyId === item.tmdbId}
-                  onClick={() => void remove(item)}
-                  aria-label={`Retirer ${item.title} de ma watchlist`}
-                  className="w-full rounded-full border border-transparent py-1.5 text-[11px] text-faint transition-colors duration-200 hover:border-line hover:text-accent disabled:opacity-60"
+              <button
+                type="button"
+                disabled={busyId === item.tmdbId}
+                onClick={() => void remove(item)}
+                aria-label={`Retirer ${item.title} de ma watchlist`}
+                title="Retirer de ma watchlist"
+                className="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-sm transition-colors duration-200 hover:border-accent hover:bg-black/80 hover:text-accent disabled:opacity-60"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
                 >
-                  {busyId === item.tmdbId ? "Retrait…" : "Retirer de ma watchlist"}
-                </button>
-              </div>
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+                <span className="sr-only">{busyId === item.tmdbId ? "Retrait…" : "Retirer de ma watchlist"}</span>
+              </button>
             </article>
           </li>
         ))}

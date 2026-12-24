@@ -140,18 +140,11 @@ export function SiteHeader() {
                 className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-panel border border-line bg-panel-solid p-1.5 shadow-2xl"
               >
                 <Link
-                  href="/vus"
+                  href={`/sans-compte${currentSpaceType() === "tv" ? "?type=tv" : ""}`}
                   role="menuitem"
-                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent sm:hidden"
                 >
-                  Mes films
-                </Link>
-                <Link
-                  href="/vus?type=tv"
-                  role="menuitem"
-                  className="block rounded-lg px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
-                >
-                  Mes séries
+                  Par genre
                 </Link>
                 <Link
                   href={profileHref}

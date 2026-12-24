@@ -100,18 +100,12 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
     warning = cleanImportWarning(profile.lastError);
     needsRefresh = Boolean(profile.prefsDirty && entries.length > 0);
   }
-  const isFilm = kind === "film";
   return (
     <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
       <div className="mb-6">
         <SpaceNav kind={kind} active="notes" />
       </div>
-      <p className="label text-accent">
-        {isFilm ? "Espace films" : "Espace séries"} · {viewer?.kind === "account" ? "mon compte" : "sans compte"}
-      </p>
-      <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-        Note ce que tu as vu.
-      </h1>
+      <h1 className="sr-only">Note ce que tu as vu.</h1>
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className="min-w-0">
           <NotesBoard kind={kind} rated={rated} recent={recent} />

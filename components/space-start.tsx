@@ -26,13 +26,8 @@ export async function SpaceStart({ kind, hasProfile }: { kind: MediaKind; hasPro
       <div className="mb-6">
         <SpaceNav kind={kind} active="reco" />
       </div>
-      <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
-        {isFilm ? "Espace films" : "Espace séries"}
-      </p>
-      <h1 className="mt-3 max-w-3xl font-display text-[clamp(2.25rem,9vw,4.25rem)] uppercase leading-[0.9] tracking-[-0.015em]">
-        {isFilm ? "Ton espace films." : "Ton espace séries."}
-      </h1>
-      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">
+      <h1 className="sr-only">{isFilm ? "Ton espace films." : "Ton espace séries."}</h1>
+      <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
         {isFilm
           ? "Pour commencer, choisis ce que tu aimes comme genres de films. Sinon, importe ton historique Letterboxd ou note des films que tu as vus."
           : "Pour commencer, choisis ce que tu aimes comme genres de séries. Sinon, importe ton historique Trakt ou TV Time ou note des séries que tu as vues."}

@@ -4,8 +4,6 @@ import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
 import { WatchedList } from "@/components/watched-list";
-import { profileOwnerName } from "@/lib/profile";
-import { getViewer } from "@/lib/owner";
 import { loadProfile } from "@/lib/results";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -96,8 +94,6 @@ export default async function WatchedPage({
 
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
-  const viewer = await getViewer();
-  const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
 
   const tri = parseSort(sp.tri);
   const order = parseOrder(sp.ordre, tri);
@@ -113,7 +109,7 @@ export default async function WatchedPage({
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
       <div className="mb-6 space-y-3">
-        <SpaceNav kind={kind} />
+        <SpaceNav kind={kind} active="vus" />
         <SpaceTabs kind={kind} active="vus" />
       </div>
 
@@ -125,11 +121,8 @@ export default async function WatchedPage({
 
       <header className="mt-6 flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
-          <p className="label text-accent">Historique · {profileOwnerName(profile, kind, accountName)}</p>
-          <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,9vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-            {kind === "film" ? "Mes films vus" : "Mes séries vues"}
-          </h1>
-          <p className="mt-4 text-[15px] text-muted">
+          <h1 className="sr-only">{kind === "film" ? "Mes films vus" : "Mes séries vues"}</h1>
+          <p className="text-[15px] text-muted">
             {filtre === "non-notes"
               ? `${entries.length.toLocaleString("fr-FR")} ${noun}${entries.length > 1 ? "s" : ""} sans note dans ton historique.`
               : `${entries.length.toLocaleString("fr-FR")} ${noun}${entries.length > 1 ? "s" : ""} dans ton historique.`}

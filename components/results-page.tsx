@@ -24,7 +24,6 @@ import { getViewer } from "@/lib/owner";
 import {
   applyPlatformFilter,
   hrefWith,
-  kindLabel,
   loadGenres,
   loadPlatformSuggestions,
   loadProfile,
@@ -130,10 +129,7 @@ export async function ResultsPage({
       </div>
       <header className="flex flex-wrap items-end justify-between gap-6 pb-4">
         <div className="min-w-0">
-          <p className="label text-accent">Profil {kindLabel(kind)}</p>
-          <h1 className="mt-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-            {profileName}
-          </h1>
+          <h1 className="sr-only">{profileName}</h1>
           {profile.source !== "notes" && profile.bio && !/^Import (de l'export|du fichier)/i.test(profile.bio) && (
             <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>
           )}

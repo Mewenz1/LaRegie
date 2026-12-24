@@ -54,11 +54,8 @@ export function WatchlistView({ kind, items }: { kind: MediaKind; items: Watchli
             ← Recommandations {isFilm ? "films" : "séries"}
           </Link>
         </nav>
-        <p className="label mt-6 text-accent">Watchlist · {isFilm ? "films" : "séries"}</p>
-        <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-          Ma watchlist.
-        </h1>
-        <p className="mt-4 text-[15px] text-muted">
+        <h1 className="sr-only">Ma watchlist.</h1>
+        <p className="mt-6 text-[15px] text-muted">
           {items.length.toLocaleString("fr-FR")} {noun}
           {items.length > 1 ? "s" : ""} à voir plus tard.
         </p>

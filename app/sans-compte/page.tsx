@@ -91,13 +91,7 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
       <div className="mb-6">
         <SpaceNav kind={kind} active="genres" />
       </div>
-      <p className="label text-accent">
-        {kind === "film" ? "Espace films" : "Espace séries"} ·{" "}
-        {viewer?.kind === "account" ? viewer.displayName ?? "mon compte" : "sans compte"}
-      </p>
-      <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-        Choisis tes genres.
-      </h1>
+      <h1 className="sr-only">Choisis tes genres.</h1>
       {options.length === 0 ? (
         <div className="card-surface mt-6 p-6">
           <p className="text-sm leading-relaxed text-muted">

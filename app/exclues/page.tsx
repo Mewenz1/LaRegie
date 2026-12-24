@@ -25,13 +25,10 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
   return (
     <main className="mx-auto max-w-4xl px-5 pb-24 pt-10">
       <div className="mb-6 space-y-3">
-        <SpaceNav kind={kind} />
+        <SpaceNav kind={kind} active="vus" />
         <SpaceTabs kind={kind} active="exclus" />
       </div>
-      <p className="label text-accent">Espace {kind === "film" ? "films" : "séries"}</p>
-      <h1 className="mt-3 max-w-2xl break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
-        Titres exclus.
-      </h1>
+      <h1 className="sr-only">Titres exclus.</h1>
       <section className="mt-8 space-y-5" aria-label={`${label} exclus`}>
         <div>
           <p className="label text-accent">{label}</p>

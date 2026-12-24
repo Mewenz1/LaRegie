@@ -1,10 +1,12 @@
 import { db } from "./db";
+import { normalizeTitle } from "./exclusion";
+import { letterboxdRating } from "./letterboxd-rating";
+import { matchCandidate } from "./match";
 import { getPrefs } from "./prefs";
 import { buildAffinities, scoreCandidate } from "./recommend";
 import { seriesGraphRatings } from "./seriesgraph";
-import { normalizeTitle } from "./exclusion";
 import { getTitle } from "./tmdb";
-import type { MediaKind } from "./types";
+import type { EnrichedTitle, MediaKind } from "./types";
 
 /** Watchlist d'un propriétaire (invité ou compte) : titres à voir plus tard. */
 
@@ -59,9 +61,8 @@ function parseGenres(value: string): string[] {
 
 /**
  * Watchlist avec le % de recommandation, la note TMDB et la durée de chaque film.
- * Le score vient de la suggestion enregistrée du profil actif ; sinon il est
- * recalculé avec le même moteur, à partir des notes du profil. La durée et la
- * note TMDB viennent de la fiche TMDB (mise en cache en base).
+ * Le score est calculé comme sur la fiche du titre (même moteur, avec la note
+ * Letterboxd pour les films et Series Graph pour les séries).
  */
 export async function loadWatchlistEnriched(
   ownerId: string | null,
@@ -76,6 +77,7 @@ export async function loadWatchlistEnriched(
     ? await db.profile.findUnique({ where: { id: profileId }, include: { entries: true } }).catch(() => null)
     : null;
 
+  // Ancien score enregistré : repli seulement si la fiche TMDB ne répond pas.
   const stored = new Map<number, { score: number | null; voteAverage: number | null }>();
   if (profile) {
     const saved = await db.suggestion
@@ -87,27 +89,22 @@ export async function loadWatchlistEnriched(
     for (const s of saved) stored.set(s.tmdbId, { score: s.score, voteAverage: s.voteAverage });
   }
 
-  // Scores à recalculer : titres absents des suggestions enregistrées.
-  const missing = profile ? rows.filter((r) => !stored.has(r.tmdbId) && r.tmdbId > 0) : [];
-  const affinities = profile
-    ? buildAffinities(
-        profile.entries.map((e) => ({
-          tmdbId: e.tmdbId,
-          title: e.title,
-          year: e.year,
-          rating: e.rating,
-          poster: e.poster,
-          genres: parseGenres(e.genres),
-          countryCode: e.countryCode,
-          countryName: e.countryName,
-          director: e.director,
-        })),
-      )
-    : null;
+  const entries: EnrichedTitle[] = profile
+    ? profile.entries.map((e) => ({
+        tmdbId: e.tmdbId,
+        title: e.title,
+        year: e.year,
+        rating: e.rating,
+        poster: e.poster,
+        genres: parseGenres(e.genres),
+        countryCode: e.countryCode,
+        countryName: e.countryName,
+        director: e.director,
+      }))
+    : [];
+  const affinities = profile ? buildAffinities(entries) : null;
   const ratings =
-    kind === "tv" && missing.length > 0
-      ? await seriesGraphRatings(missing.map((m) => m.tmdbId)).catch(() => new Map())
-      : null;
+    kind === "tv" ? await seriesGraphRatings(rows.map((r) => r.tmdbId)).catch(() => new Map()) : null;
 
   const meta = new Map<number, { score: number | null; voteAverage: number | null; runtime: number | null }>();
   for (const [tmdbId, s] of stored) meta.set(tmdbId, { ...s, runtime: null });
@@ -124,32 +121,18 @@ export async function loadWatchlistEnriched(
         // De vrais titres récents ont aussi un identifiant au-dessus de 900000 :
         // on ne garde donc le résultat que si le titre correspond.
         if (item.tmdbId >= 900000 && normalizeTitle(detail.title) !== normalizeTitle(item.title)) return;
-        const runtime = kind === "film" ? detail.runtime : null;
-        const prev = meta.get(item.tmdbId);
-        if (prev) {
-          meta.set(item.tmdbId, { score: prev.score, voteAverage: prev.voteAverage, runtime });
-          return;
+        const candidate = matchCandidate(kind, detail);
+        if (kind === "film") {
+          candidate.letterboxd = await letterboxdRating(item.tmdbId).catch(() => null);
+        } else {
+          candidate.seriesGraph = ratings?.get(item.tmdbId) ?? null;
         }
-        const score = affinities
-          ? scoreCandidate(
-              {
-                tmdbId: item.tmdbId,
-                title: detail.title,
-                year: detail.year,
-                genres: detail.genres,
-                countryName: detail.countryName,
-                director: detail.director,
-                voteAverage: detail.voteAverage,
-                voteCount: detail.voteCount,
-                popularity: detail.popularity,
-                seriesGraph: ratings?.get(item.tmdbId) ?? null,
-                seeds: [],
-                kind,
-              },
-              affinities,
-            ).score
-          : null;
-        meta.set(item.tmdbId, { score, voteAverage: detail.voteAverage, runtime });
+        const score = affinities ? scoreCandidate(candidate, affinities).score : null;
+        meta.set(item.tmdbId, {
+          score,
+          voteAverage: detail.voteAverage,
+          runtime: kind === "film" ? detail.runtime : null,
+        });
       }),
     );
   }

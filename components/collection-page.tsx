@@ -32,12 +32,6 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "popularite", label: "Popularité" },
 ];
 
-const TYPE_LABEL: Record<CollectionType, string> = {
-  genre: "Genre",
-  pays: "Pays",
-  continent: "Continent",
-};
-
 const TYPE_PATH: Record<CollectionType, string> = {
   genre: "genre",
   pays: "pays",
@@ -89,14 +83,11 @@ export async function CollectionPage({
 
       <header className="mt-8 flex flex-wrap items-end justify-between gap-6 pb-4">
         <div>
-          <p className="label text-accent">
-            {TYPE_LABEL[type]} · {kindLabel(kind)}
-          </p>
-          <h1 className="mt-3 flex items-center gap-3 break-words font-display text-[clamp(2.25rem,10vw,4.5rem)] uppercase leading-[0.88] tracking-[-0.015em]">
+          <h1 className="sr-only">
             {type === "pays" && <CountryFlag name={label} />}
             {label}
           </h1>
-          <p className="mt-4 text-[15px] text-muted">
+          <p className="text-[15px] text-muted">
             {items.length} titre{items.length > 1 ? "s" : ""} recommandé{items.length > 1 ? "s" : ""} pour toi
             {type === "pays" ? ` — productions ${label}` : type === "continent" ? ` — productions : ${label}` : ""},
             classés par score de correspondance.

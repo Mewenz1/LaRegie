@@ -1,6 +1,6 @@
 import type { MediaKind } from "@/lib/types";
 
-export type SpaceTabKey = "reco" | "agenda" | "notes" | "genres" | "watchlist";
+export type SpaceTabKey = "reco" | "agenda" | "notes" | "genres" | "vus" | "watchlist";
 
 export type SpaceTab = { key: SpaceTabKey; href: string; label: string; short: string };
 
@@ -8,11 +8,14 @@ export type SpaceTab = { key: SpaceTabKey; href: string; label: string; short: s
 export function spaceTabs(kind: MediaKind): SpaceTab[] {
   const base = kind === "film" ? "/films" : "/series";
   const watchlistHref = kind === "film" ? "/watchlist" : "/watchlist/series";
+  const vusHref = kind === "film" ? "/vus" : "/vus?type=tv";
+  const vusLabel = kind === "film" ? "Mes films" : "Mes séries";
   return [
     { key: "reco", href: base, label: "Recommandations", short: "Recos" },
     { key: "agenda", href: `/agenda?type=${kind}`, label: "Agenda", short: "Agenda" },
     { key: "notes", href: `/notes?type=${kind}`, label: "Noter", short: "Noter" },
     { key: "genres", href: `/sans-compte?type=${kind}`, label: "Par genre", short: "Genres" },
+    { key: "vus", href: vusHref, label: vusLabel, short: vusLabel },
     { key: "watchlist", href: watchlistHref, label: "Watchlist", short: "À voir" },
   ];
 }
@@ -57,6 +60,14 @@ export function SpaceTabIcon({ name }: { name: SpaceTabKey }) {
       <svg {...common}>
         <path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" />
         <circle cx="7.5" cy="7.5" r="1.4" />
+      </svg>
+    );
+  }
+  if (name === "vus") {
+    return (
+      <svg {...common}>
+        <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" />
+        <circle cx="12" cy="12" r="2.5" />
       </svg>
     );
   }
