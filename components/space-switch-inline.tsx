@@ -38,7 +38,10 @@ export function SpaceSwitchInline({
   const film = filmHref ?? spaceSwitchTarget("film", pathname);
   const tv = tvHref ?? spaceSwitchTarget("tv", pathname);
   return (
-    <nav aria-label={ariaLabel} className="inline-flex items-center gap-1.5 sm:hidden">
+    <nav
+      aria-label={ariaLabel}
+      className="inline-flex items-center gap-1 rounded-full border border-line bg-panel p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:hidden"
+    >
       {(
         [
           ["film", "Films", film],
@@ -51,7 +54,9 @@ export function SpaceSwitchInline({
             key={key}
             href={href}
             aria-current={isActive ? "page" : undefined}
-            className={`chip items-center gap-1.5 px-3 py-1.5 text-[11px] ${isActive ? "chip-active" : "text-muted"}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition-all duration-200 ${
+              isActive ? "chip-active shadow-[0_4px_16px_rgba(0,0,0,0.35)]" : "text-muted hover:text-fg"
+            }`}
           >
             <Icon kind={key} />
             {label}

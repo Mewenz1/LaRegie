@@ -5,6 +5,7 @@ import "./globals.css";
 import { BackToTop } from "@/components/back-to-top";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SpaceSwipe } from "@/components/space-swipe";
 import { SpaceSwitcher } from "@/components/space-switcher";
 import { SpaceTheme } from "@/components/space-theme";
 import { PosterOverridesProvider } from "@/components/poster-overrides";
@@ -66,6 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <BackToTop />
         <Suspense fallback={null}>
           <SpaceSwitcher />
+          <SpaceSwipe />
         </Suspense>
         </PosterOverridesProvider>
       </body>

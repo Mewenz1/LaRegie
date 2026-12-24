@@ -6,8 +6,6 @@ import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
 import { groupByWatchDay, groupByWatchWeek, type AgendaSeason, type AgendaWeek } from "@/lib/agenda";
 import { db } from "@/lib/db";
-import { profileOwnerName } from "@/lib/profile";
-import { getViewer } from "@/lib/owner";
 import { loadProfile } from "@/lib/results";
 import type { MediaKind } from "@/lib/types";
 
@@ -28,8 +26,6 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
-  const viewer = await getViewer();
-  const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
 
   const entries = profile.entries;
   // Films : un groupe par jour. Séries : un groupe par semaine (lundi → dimanche), une ligne par saison datée.
@@ -86,9 +82,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </Link>
       </nav>
 
-      <header className="mt-6">
-        <h1 className="label text-accent">Agenda · {profileOwnerName(profile, kind, accountName)}</h1>
-      </header>
+      <h1 className="sr-only">Agenda</h1>
 
       {!empty && (
         <div className="mt-8">

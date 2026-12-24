@@ -145,27 +145,32 @@ export function SpaceSwitchPill({
       </nav>
     </div>
     {/* Mobile : barre d'onglets fixée en bas de l'écran. */}
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.9rem+env(safe-area-inset-bottom))] sm:hidden">
       <nav
         aria-label={isTv ? "Espace séries" : "Espace films"}
-        className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-panel border border-line bg-nav p-1.5 shadow-[0_-10px_36px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+        className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-full border border-white/10 bg-nav p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-2xl"
       >
         {spaceTabs(active)
           .filter((tab) => tab.key !== "genres")
-          .map((tab) => (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              aria-current={activeTab === tab.key ? "page" : undefined}
-              aria-label={tab.label}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 py-1.5 text-[10px] leading-none transition-colors duration-200 ${
-                activeTab === tab.key ? "chip-active" : "text-muted hover:text-fg"
-              }`}
-            >
-              <SpaceTabIcon name={tab.key} />
-              <span className="max-w-full truncate">{tab.short}</span>
-            </Link>
-          ))}
+          .map((tab) => {
+            const on = activeTab === tab.key;
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href}
+                aria-current={on ? "page" : undefined}
+                aria-label={tab.label}
+                className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full px-1 py-2 text-[10px] font-medium leading-none transition-[color,background-color,transform] duration-200 ease-out active:scale-[0.97] ${
+                  on
+                    ? "bg-white/[0.09] text-accent shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+                    : "text-muted hover:text-fg"
+                }`}
+              >
+                <SpaceTabIcon name={tab.key} />
+                <span className="max-w-full truncate">{tab.short}</span>
+              </Link>
+            );
+          })}
       </nav>
     </div>
     </>
