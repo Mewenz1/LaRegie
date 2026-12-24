@@ -1,5 +1,9 @@
 import { db } from "./db";
-import type { MediaKind } from "./types";
+import { getPrefs } from "./prefs";
+import { buildAffinities, scoreCandidate } from "./recommend";
+import { seriesGraphRatings } from "./seriesgraph";
+import { getTitle } from "./tmdb";
+import type { EnrichedTitle, MediaKind } from "./types";
 
 /** Watchlist d'un propriétaire (invité ou compte) : titres à voir plus tard. */
 
@@ -31,6 +35,105 @@ export async function loadWatchlist(ownerId: string | null, kind?: MediaKind): P
     year: r.year,
     poster: r.poster,
     createdAt: r.createdAt,
+  }));
+}
+
+export type WatchlistEnrichedItem = WatchlistItemView & {
+  /** Score de correspondance (0–100), null si le titre n'a pas pu être évalué. */
+  score: number | null;
+  /** Note TMDB sur 10, null si elle est inconnue. */
+  voteAverage: number | null;
+};
+
+function parseGenres(value: string): string[] {
+  try {
+    const list = JSON.parse(value) as unknown;
+    return Array.isArray(list) ? list.filter((g): g is string => typeof g === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Watchlist avec le % de recommandation et la note TMDB de chaque titre.
+ * Le score vient de la suggestion enregistrée du profil actif ; sinon il est
+ * recalculé avec le même moteur, à partir des notes du profil.
+ */
+export async function loadWatchlistEnriched(
+  ownerId: string | null,
+  kind: MediaKind,
+): Promise<WatchlistEnrichedItem[]> {
+  const rows = await loadWatchlist(ownerId, kind);
+  if (!ownerId || rows.length === 0) return rows.map((r) => ({ ...r, score: null, voteAverage: null }));
+
+  const prefs = await getPrefs(ownerId);
+  const profileId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
+  const profile = profileId
+    ? await db.profile.findUnique({ where: { id: profileId }, include: { entries: true } }).catch(() => null)
+    : null;
+
+  const meta = new Map<number, { score: number | null; voteAverage: number | null }>();
+  if (profile) {
+    const stored = await db.suggestion
+      .findMany({
+        where: { profileId: profile.id, mediaKind: kind, tmdbId: { in: rows.map((r) => r.tmdbId) } },
+        select: { tmdbId: true, score: true, voteAverage: true },
+      })
+      .catch(() => []);
+    for (const s of stored) meta.set(s.tmdbId, { score: s.score, voteAverage: s.voteAverage });
+  }
+
+  // Titres absents des suggestions : recalcul du score. Les identifiants >= 900000
+  // sont ceux de la démo : aucune page TMDB.
+  const missing = profile ? rows.filter((r) => !meta.has(r.tmdbId) && r.tmdbId > 0 && r.tmdbId < 900000) : [];
+  if (profile && missing.length > 0) {
+    const entries: EnrichedTitle[] = profile.entries.map((e) => ({
+      tmdbId: e.tmdbId,
+      title: e.title,
+      year: e.year,
+      rating: e.rating,
+      poster: e.poster,
+      genres: parseGenres(e.genres),
+      countryCode: e.countryCode,
+      countryName: e.countryName,
+      director: e.director,
+    }));
+    const affinities = buildAffinities(entries);
+    const ratings = kind === "tv" ? await seriesGraphRatings(missing.map((m) => m.tmdbId)).catch(() => new Map()) : null;
+    const CHUNK = 6;
+    for (let i = 0; i < missing.length; i += CHUNK) {
+      const chunk = missing.slice(i, i + CHUNK);
+      await Promise.all(
+        chunk.map(async (item) => {
+          const detail = await getTitle(kind, item.tmdbId).catch(() => null);
+          if (!detail) return;
+          const scored = scoreCandidate(
+            {
+              tmdbId: item.tmdbId,
+              title: detail.title,
+              year: detail.year,
+              genres: detail.genres,
+              countryName: detail.countryName,
+              director: detail.director,
+              voteAverage: detail.voteAverage,
+              voteCount: detail.voteCount,
+              popularity: detail.popularity,
+              seriesGraph: ratings?.get(item.tmdbId) ?? null,
+              seeds: [],
+              kind,
+            },
+            affinities,
+          );
+          meta.set(item.tmdbId, { score: scored.score, voteAverage: detail.voteAverage });
+        }),
+      );
+    }
+  }
+
+  return rows.map((r) => ({
+    ...r,
+    score: meta.get(r.tmdbId)?.score ?? null,
+    voteAverage: meta.get(r.tmdbId)?.voteAverage ?? null,
   }));
 }
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { WatchlistView } from "@/components/watchlist-view";
 import { getViewer } from "@/lib/owner";
-import { loadWatchlist } from "@/lib/watchlist";
+import { loadWatchlistEnriched } from "@/lib/watchlist";
 
 export const metadata: Metadata = { title: "Watchlist" };
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
   if (rawType === "tv") redirect("/watchlist/series");
 
   const viewer = await getViewer();
-  const rows = await loadWatchlist(viewer?.ownerId ?? null, "film");
+  const rows = await loadWatchlistEnriched(viewer?.ownerId ?? null, "film");
   return (
     <WatchlistView
       kind="film"
@@ -25,6 +25,9 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
         title: i.title,
         year: i.year,
         poster: i.poster,
+        createdAt: new Date(i.createdAt).toISOString(),
+        score: i.score,
+        voteAverage: i.voteAverage,
       }))}
     />
   );
