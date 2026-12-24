@@ -182,32 +182,39 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
                     </span>
                   )}
                 </span>
-                <span className="block px-3 pb-2 pt-3">
-                  <span className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+                <span className="block px-3 pb-1 pt-3">
+                  <span
+                    title={item.title}
+                    className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent"
+                  >
                     {item.title}
                   </span>
-                  <span className="label mt-1.5 block text-faint">
-                    {[item.year, isFilm ? "Film" : "Série"].filter(Boolean).join(" · ") || "—"}
-                  </span>
-                  <span className="mt-1 block text-[11px] leading-tight text-faint">
-                    {[
-                      isFilm && item.runtime ? formatRuntime(item.runtime) : null,
-                      item.voteAverage != null && item.voteAverage > 0
-                        ? `Note TMDB ${item.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "—"}
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-tight text-faint">
+                    {item.year != null && <span>{item.year}</span>}
+                    {isFilm && item.runtime ? (
+                      <>
+                        <span aria-hidden="true">{item.year != null ? "·" : null}</span>
+                        <span>{formatRuntime(item.runtime)}</span>
+                      </>
+                    ) : null}
+                    {item.voteAverage != null && item.voteAverage > 0 ? (
+                      <>
+                        {(item.year != null || (isFilm && item.runtime)) && <span aria-hidden="true">·</span>}
+                        <span title="Note TMDB" className="font-semibold text-accent">
+                          ★ {item.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10
+                        </span>
+                      </>
+                    ) : null}
                   </span>
                 </span>
               </Link>
-              <div className="p-3 pt-0">
+              <div className="px-3 pb-2 pt-1">
                 <button
                   type="button"
                   disabled={busyId === item.tmdbId}
                   onClick={() => void remove(item)}
                   aria-label={`Retirer ${item.title} de ma watchlist`}
-                  className="w-full rounded-full border border-line px-3 py-1.5 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent disabled:opacity-60"
+                  className="w-full rounded-full border border-transparent py-1.5 text-[11px] text-faint transition-colors duration-200 hover:border-line hover:text-accent disabled:opacity-60"
                 >
                   {busyId === item.tmdbId ? "Retrait…" : "Retirer de ma watchlist"}
                 </button>
