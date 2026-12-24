@@ -8,11 +8,13 @@ import { Poster } from "@/components/poster";
 import { PosterPicker } from "@/components/poster-picker";
 import { SeasonRatings } from "@/components/season-ratings";
 import { SpaceNav } from "@/components/space-nav";
+import { TitleMatch } from "@/components/title-match";
 import { TitleRating } from "@/components/title-rating";
 import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
 import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
+import { matchCandidate, matchScore } from "@/lib/match";
 import { getViewer } from "@/lib/owner";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { db } from "@/lib/db";
@@ -164,6 +166,8 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
 
   const profileEntries = profile?.entries ?? [];
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
+  // % de recommandation avec la note TMDB seule ; le client le remplace par le score complet.
+  const baseMatch = profile && detail ? matchScore(matchCandidate(kind, detail), profileEntries) : null;
   const lengthLabel = detail
     ? isFilm
       ? detail.runtime
@@ -404,6 +408,12 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
         </div>
 
         <aside className="space-y-4">
+          {baseMatch != null && (
+            <section className="card-surface p-5" aria-label="Recommandation pour toi">
+              <TitleMatch kind={kind} tmdbId={tmdbId} initial={baseMatch} />
+            </section>
+          )}
+
           <section className="card-surface p-5" aria-labelledby="analyse">
             <h2 id="analyse" className="label text-accent">
               Analyse
