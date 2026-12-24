@@ -3,6 +3,7 @@ import { Anton, Inter } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import { BackToTop } from "@/components/back-to-top";
+import { DetailsAutoClose } from "@/components/details-autoclose";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SpaceSwipe } from "@/components/space-swipe";
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <SpaceTheme />
         </Suspense>
         <SiteHeader />
+        <DetailsAutoClose />
         <div id="contenu">{children}</div>
         <SiteFooter />
         <BackToTop />

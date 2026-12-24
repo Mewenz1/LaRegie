@@ -17,6 +17,7 @@ import { hasSeriesGraphKey } from "@/lib/seriesgraph";
 import { CountrySelect } from "./country-select";
 import { cleanImportWarning, profileOwnerName } from "@/lib/profile";
 import { GenreExclude } from "./genre-exclude";
+import { SortMenu } from "./sort-menu";
 import { CONTINENTS } from "@/lib/countries";
 import { excludeGenres } from "@/lib/collections";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
@@ -221,25 +222,14 @@ export async function ResultsPage({
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <p className="text-[11px] text-muted">Trier par :</p>
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-              <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier les recommandations">
-                {SORTS.map((s) => (
-                  <Link
-                    key={s.key}
-                    href={hrefWith(base, { sort: s.key, exclude: current })}
-                    aria-current={sort === s.key ? "true" : undefined}
-                    className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
-                      sort === s.key ? "chip chip-active" : "chip"
-                    }`}
-                  >
-                    {s.label}
-                  </Link>
-                ))}
-              </nav>
-              <WatchlistToggle key={kind} initial={prefs.includeWatchlist} count={watchlistCount} />
-            </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <SortMenu
+              value={sort}
+              options={SORTS}
+              hrefFor={(key) => hrefWith(base, { sort: key, exclude: current })}
+              ariaLabel="Trier les recommandations"
+            />
+            <WatchlistToggle key={kind} initial={prefs.includeWatchlist} count={watchlistCount} />
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-3">

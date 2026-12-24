@@ -176,8 +176,11 @@ type DetailResponse = {
   vote_average?: number;
   vote_count?: number;
   popularity?: number;
-  created_by?: { name: string }[];
-  credits?: { crew?: { id?: number; job: string; name: string }[] };
+  created_by?: { id?: number; name: string; profile_path?: string | null }[];
+  credits?: {
+    cast?: { id?: number; name?: string; character?: string; profile_path?: string | null }[];
+    crew?: { id?: number; job: string; name: string }[];
+  };
   runtime?: number | null;
   number_of_seasons?: number | null;
   number_of_episodes?: number | null;
@@ -206,6 +209,25 @@ export type NextEpisode = {
   name: string | null;
 };
 
+/** Personne du casting (acteur, réalisateur ou créateur), pour les fiches personnes. */
+export type TmdbPersonCredit = {
+  id: number;
+  name: string;
+  /** Rôle joué (distribution), ou null pour le réalisateur ou le créateur. */
+  character: string | null;
+  /** Photo de profil en 185 px, ou null. */
+  photo: string | null;
+};
+
+/** Réalisateur (film) ou créateur (série). */
+export type TmdbCreator = {
+  id: number | null;
+  name: string;
+  photo: string | null;
+};
+
+const CAST_LIMIT = 12;
+
 export type TmdbTitle = {
   tmdbId: number;
   title: string;
@@ -221,8 +243,12 @@ export type TmdbTitle = {
   popularity: number;
   /** Réalisateur (film, équipe « Director ») ou créateur (série, created_by). */
   director: string | null;
-  /** Identifiant TMDB du réalisateur (films), pour retrouver ses autres films. */
+  /** Identifiant TMDB du réalisateur (films) ou du premier créateur (séries). */
   directorId: number | null;
+  /** Réalisateurs (film) ou créateurs (série), dans l'ordre TMDB. */
+  creators: TmdbCreator[];
+  /** Acteurs principaux (12 au maximum). */
+  cast: TmdbPersonCredit[];
   /** Durée du film en minutes (null pour une série ou si TMDB ne la donne pas). */
   runtime: number | null;
   /** Nombre de saisons d'une série (null pour un film). */
@@ -261,6 +287,39 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
   const uniqueCodes = [...new Set(codes.filter(Boolean))];
   const names = uniqueCodes.map((code) => countryName(code));
   const date = d.release_date ?? d.first_air_date ?? "";
+  // Réalisateurs d'un film (équipe « Director ») ou créateurs d'une série, sans doublon.
+  const creatorMap = new Map<string, TmdbCreator>();
+  if (kind === "film") {
+    for (const c of d.credits?.crew ?? []) {
+      if (c.job !== "Director" || !c.name) continue;
+      const key = c.id != null ? String(c.id) : c.name;
+      if (!creatorMap.has(key)) creatorMap.set(key, { id: c.id ?? null, name: c.name, photo: null });
+    }
+  } else {
+    for (const c of d.created_by ?? []) {
+      if (!c.name) continue;
+      const key = c.id != null ? String(c.id) : c.name;
+      if (!creatorMap.has(key)) {
+        creatorMap.set(key, {
+          id: c.id ?? null,
+          name: c.name,
+          photo: c.profile_path ? `${IMG}/w185${c.profile_path}` : null,
+        });
+      }
+    }
+  }
+  const creators = [...creatorMap.values()];
+  const cast: TmdbPersonCredit[] = [];
+  for (const c of d.credits?.cast ?? []) {
+    if (!c.id || !c.name) continue;
+    cast.push({
+      id: c.id,
+      name: c.name,
+      character: c.character?.trim() || null,
+      photo: c.profile_path ? `${IMG}/w185${c.profile_path}` : null,
+    });
+    if (cast.length >= CAST_LIMIT) break;
+  }
   return {
     tmdbId: d.id,
     title: d.title ?? d.name ?? "Sans titre",
@@ -274,14 +333,10 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
     voteAverage: d.vote_average ?? 0,
     voteCount: d.vote_count ?? 0,
     popularity: d.popularity ?? 0,
-    director:
-      kind === "film"
-        ? (d.credits?.crew?.find((c) => c.job === "Director")?.name ?? null)
-        : (d.created_by?.[0]?.name ?? null),
-    directorId:
-      kind === "film"
-        ? (d.credits?.crew?.find((c) => c.job === "Director")?.id ?? null)
-        : null,
+    director: creators[0]?.name ?? null,
+    directorId: creators[0]?.id ?? null,
+    creators,
+    cast,
     runtime: kind === "film" && (d.runtime ?? 0) > 0 ? (d.runtime as number) : null,
     seasons: kind === "tv" && (d.number_of_seasons ?? 0) > 0 ? (d.number_of_seasons as number) : null,
     seasonList: kind === "tv" ? seasonListOf(d, d.number_of_seasons ?? 0) : [],
@@ -300,8 +355,8 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
 
 export async function getTitle(kind: MediaKind, id: number): Promise<TmdbTitle> {
   const path = kind === "film" ? `/movie/${id}` : `/tv/${id}`;
-  // Les films ont besoin de credits (job « Director ») ; les séries donnent created_by.
-  const params = kind === "film" ? { append_to_response: "credits" } : {};
+  // credits : réalisateur (films), distribution (films et séries). Les séries donnent aussi created_by.
+  const params = { append_to_response: "credits" };
   // Série : cache d'un jour, pour que la date du prochain épisode reste fraîche.
   const ttl = kind === "tv" ? 1000 * 60 * 60 * 24 : 1000 * 60 * 60 * 24 * 7;
   const data = await tmdbGet<DetailResponse>(path, params, ttl);
@@ -943,6 +998,29 @@ export async function titleImages(kind: MediaKind, id: number): Promise<TitleIma
   return { backdrops, posters };
 }
 
+/** Identifiant TMDB d'une personne à partir de son nom (cache 30 jours). Null si introuvable. */
+export async function searchPersonByName(name: string): Promise<number | null> {
+  const q = name.trim().slice(0, 80);
+  if (q.length < 2) return null;
+  try {
+    const data = await tmdbGet<{
+      results?: { id?: number; name?: string; known_for_department?: string | null; popularity?: number }[];
+    }>(
+      "/search/person",
+      { query: q, include_adult: "false", page: 1 },
+      1000 * 60 * 60 * 24 * 30,
+    );
+    const wanted = q.toLocaleLowerCase("fr");
+    const exact = (data.results ?? [])
+      .filter((r) => r.id && (r.name ?? "").trim().toLocaleLowerCase("fr") === wanted)
+      .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+    const pick = exact[0] ?? data.results?.[0];
+    return pick?.id ? Number(pick.id) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Date de sortie physique (Blu-ray, DVD, 4K) d'un film d'après TMDB
  * (type 5 = « Physical »). La date en France est préférée ; sinon la première
@@ -972,6 +1050,146 @@ export async function watchProvidersFr(kind: MediaKind, id: number) {
     {},
     1000 * 60 * 60 * 24 * 2,
   ).catch(() => null);
+}
+
+/** Fiche d'une personne TMDB (acteur, réalisateur, créateur). Null si TMDB ne répond pas. */
+export type TmdbPerson = {
+  id: number;
+  name: string;
+  photo: string | null;
+  /** Département TMDB : « Acting », « Directing », « Writing »… */
+  department: string | null;
+};
+
+export async function getPerson(id: number): Promise<TmdbPerson | null> {
+  try {
+    const d = await tmdbGet<{
+      id?: number;
+      name?: string;
+      profile_path?: string | null;
+      known_for_department?: string | null;
+    }>(`/person/${id}`, {}, 1000 * 60 * 60 * 24 * 30);
+    const name = d.name?.trim();
+    if (!name) return null;
+    return {
+      id: d.id ? Number(d.id) : id,
+      name,
+      photo: d.profile_path ? `${IMG}/w300${d.profile_path}` : null,
+      department: d.known_for_department?.trim() || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Un titre de la filmographie d'une personne : film ou série, avec son rôle. */
+export type FilmographyItem = {
+  tmdbId: number;
+  kind: MediaKind;
+  title: string;
+  year: number | null;
+  poster: string | null;
+  /** Genres TMDB du titre (noms français). */
+  genres: string[];
+  /** Note TMDB sur 10. */
+  voteAverage: number;
+  /** Popularité TMDB. */
+  popularity: number;
+  /** Rôle principal : personnage joué, « Réalisation » ou « Création ». */
+  role: string | null;
+};
+
+type CombinedCredit = {
+  id?: number;
+  media_type?: string;
+  title?: string;
+  name?: string;
+  release_date?: string;
+  first_air_date?: string;
+  poster_path?: string | null;
+  character?: string;
+  job?: string;
+  adult?: boolean;
+  popularity?: number;
+  vote_average?: number;
+  genre_ids?: number[];
+};
+
+/**
+ * Filmographie d'une personne : films et séries séparés, sans doublon.
+ * Un titre réalisé ou créé par la personne porte ce rôle ; sinon, le personnage joué.
+ * Tri par année décroissante. Null si TMDB ne répond pas.
+ */
+export async function personFilmography(
+  id: number,
+): Promise<{ films: FilmographyItem[]; series: FilmographyItem[] } | null> {
+  try {
+    const [data, filmGenres, tvGenres] = await Promise.all([
+      tmdbGet<{ cast?: CombinedCredit[]; crew?: CombinedCredit[] }>(
+        `/person/${id}/combined_credits`,
+        {},
+        1000 * 60 * 60 * 24 * 30,
+      ),
+      genreMap("film").catch(() => new Map<number, string>()),
+      genreMap("tv").catch(() => new Map<number, string>()),
+    ]);
+    const map = new Map<string, FilmographyItem>();
+    const popularityOf = new Map<string, number>();
+    // L'équipe passe d'abord : « Réalisation » ou « Création » remplace le rôle de simple acteur.
+    const add = (r: CombinedCredit, crew: boolean) => {
+      if (r.adult || !r.id) return;
+      const kind: MediaKind | null = r.media_type === "movie" ? "film" : r.media_type === "tv" ? "tv" : null;
+      if (!kind) return;
+      const title = (r.title ?? r.name ?? "").trim();
+      if (!title) return;
+      const key = `${kind}-${r.id}`;
+      let role: string | null = null;
+      if (crew) {
+        if (kind === "film" && r.job === "Director") role = "Réalisation";
+        else if (kind === "tv" && r.job === "Creator") role = "Création";
+        else return;
+      } else {
+        role = r.character?.trim() || null;
+      }
+      const existing = map.get(key);
+      if (existing) {
+        if (crew && existing.role !== "Réalisation" && existing.role !== "Création") existing.role = role;
+        return;
+      }
+      const date = r.release_date ?? r.first_air_date ?? "";
+      const genreNames = kind === "film" ? filmGenres : tvGenres;
+      map.set(key, {
+        tmdbId: r.id,
+        kind,
+        title,
+        year: Number(date.slice(0, 4)) || null,
+        poster: r.poster_path ? `${IMG}/w342${r.poster_path}` : null,
+        genres: (r.genre_ids ?? []).map((g) => genreNames.get(g)).filter((g): g is string => Boolean(g)),
+        voteAverage: r.vote_average ?? 0,
+        popularity: r.popularity ?? 0,
+        role,
+      });
+      popularityOf.set(key, r.popularity ?? 0);
+    };
+    for (const r of data.crew ?? []) add(r, true);
+    for (const r of data.cast ?? []) add(r, false);
+    // Tri par popularité TMDB décroissante, puis par année et par titre.
+    const keyOf = (i: FilmographyItem) => `${i.kind}-${i.tmdbId}`;
+    const sortItems = (items: FilmographyItem[]) =>
+      items.sort(
+        (a, b) =>
+          (popularityOf.get(keyOf(b)) ?? 0) - (popularityOf.get(keyOf(a)) ?? 0) ||
+          (b.year ?? 0) - (a.year ?? 0) ||
+          a.title.localeCompare(b.title, "fr"),
+      );
+    const all = [...map.values()];
+    return {
+      films: sortItems(all.filter((i) => i.kind === "film")),
+      series: sortItems(all.filter((i) => i.kind === "tv")),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function frProviderCatalog(kind: MediaKind): Promise<{ code: string; name: string }[]> {

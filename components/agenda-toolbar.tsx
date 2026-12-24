@@ -1,6 +1,7 @@
 "use client";
 
 import { StarPicker } from "./star-picker";
+import { SortMenu } from "./sort-menu";
 import { parseAgendaSort, type AgendaSortOption } from "@/lib/agenda";
 import type { MediaKind } from "@/lib/types";
 
@@ -14,11 +15,11 @@ export type AgendaFilters = {
 
 export const DEFAULT_AGENDA_FILTERS: AgendaFilters = { sort: "date-desc", stars: null, year: null };
 
-const SORT_OPTIONS: { value: AgendaSortOption; label: string; title: string }[] = [
-  { value: "date-desc", label: "Date · récent", title: "Date de visionnage, le plus récent d'abord" },
-  { value: "date-asc", label: "Date · ancien", title: "Date de visionnage, le plus ancien d'abord" },
-  { value: "rating-desc", label: "Note · haute", title: "Ma note, la plus haute d'abord" },
-  { value: "rating-asc", label: "Note · basse", title: "Ma note, la plus basse d'abord" },
+const SORT_OPTIONS: { key: AgendaSortOption; label: string }[] = [
+  { key: "date-desc", label: "Date · récent" },
+  { key: "date-asc", label: "Date · ancien" },
+  { key: "rating-desc", label: "Note · haute" },
+  { key: "rating-asc", label: "Note · basse" },
 ];
 
 /** Barre de tri et de filtres de l'agenda : même présentation que les autres onglets (puces et étoiles). */
@@ -40,22 +41,13 @@ export function AgendaToolbar({
 
   return (
     <div className="card-surface space-y-3 p-4">
-      <div className="flex flex-col gap-1.5">
-        <p className="text-[11px] text-muted">Trier par :</p>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Trier l'agenda">
-          {SORT_OPTIONS.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              title={o.title}
-              aria-pressed={filters.sort === o.value}
-              onClick={() => onChange({ ...filters, sort: parseAgendaSort(o.value) })}
-              className={`chip ${chip} ${filters.sort === o.value ? "chip-active" : ""}`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SortMenu
+          value={filters.sort}
+          options={SORT_OPTIONS}
+          onSelect={(key) => onChange({ ...filters, sort: parseAgendaSort(key) })}
+          ariaLabel="Trier l'agenda"
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft pt-3">

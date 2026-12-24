@@ -126,6 +126,7 @@ export type Candidate = {
   genres: string[];
   countryName: string | null;
   director?: string | null;
+  directorId?: number | null;
   voteAverage: number;
   voteCount: number;
   /** Note moyenne Letterboxd sur 5, quand la page existe. */

@@ -7,6 +7,7 @@ import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
 import { CountrySelect } from "./country-select";
 import { GenreExclude } from "./genre-exclude";
+import { SortMenu } from "./sort-menu";
 import { CONTINENTS } from "@/lib/countries";
 import { excludeGenres } from "@/lib/collections";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
@@ -107,20 +108,11 @@ export async function CollectionPage({
             </p>
           )}
         </div>
-        <nav className="flex flex-wrap gap-1.5" aria-label="Trier">
-          {SORTS.map((s) => (
-            <Link
-              key={s.key}
-              href={hrefWith(path, { sort: s.key, exclude: current })}
-              aria-current={sort === s.key ? "true" : undefined}
-              className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${
-                sort === s.key ? "chip chip-active" : "chip"
-              }`}
-            >
-              {s.label}
-            </Link>
-          ))}
-        </nav>
+        <SortMenu
+          value={sort}
+          options={SORTS}
+          hrefFor={(key) => hrefWith(path, { sort: key, exclude: current })}
+        />
       </header>
 
       {!historyComplete ? (

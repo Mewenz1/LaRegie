@@ -12,7 +12,7 @@ const SPACE_PAGES = ["/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/
 function activeSpace(pathname: string, type: string | null): SpaceKey | null {
   if (pathname.startsWith("/series")) return "tv";
   if (pathname.startsWith("/films")) return "film";
-  if (SPACE_PAGES.some((p) => pathname.startsWith(p))) {
+  if (SPACE_PAGES.some((p) => pathname.startsWith(p)) || pathname.startsWith("/personnes")) {
     return type === "tv" || type === "series" ? "tv" : "film";
   }
   return null;
@@ -56,6 +56,7 @@ function targetHref(space: SpaceKey, pathname: string, params: URLSearchParams):
   if (pathname.startsWith("/sans-compte")) return `/sans-compte?type=${type}`;
   if (pathname.startsWith("/exclues")) return `/exclues?type=${type}`;
   if (pathname.startsWith("/profil")) return type === "tv" ? "/profil?type=tv" : "/profil";
+  if (pathname.startsWith("/personnes")) return space === "tv" ? `${pathname}?type=tv` : pathname;
   return base;
 }
 

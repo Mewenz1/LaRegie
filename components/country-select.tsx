@@ -11,7 +11,7 @@ export function CountrySelect({ base, current, sans }: { base: string; current?:
   const currentName = current ? ALL_COUNTRIES.find((c) => c.slug === current)?.name ?? null : null;
 
   return (
-    <details className="group relative">
+    <details data-menu="" className="group relative">
       <summary className="chip w-full cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1 text-[11px] [&::-webkit-details-marker]:hidden sm:w-56">
         <span className="flex min-w-0 items-center gap-2">
           {currentName ? <CountryFlag name={currentName} /> : null}

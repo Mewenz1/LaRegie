@@ -9,6 +9,8 @@ import { PosterPicker } from "@/components/poster-picker";
 import { SeasonRatings } from "@/components/season-ratings";
 import { SpaceNav } from "@/components/space-nav";
 import { TitleMatch } from "@/components/title-match";
+import { DirectorLink } from "@/components/director-link";
+import { TitleCast } from "@/components/title-cast";
 import { TitleRating } from "@/components/title-rating";
 import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
@@ -273,7 +275,11 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
             {view.director && (
               <p className="mt-1 text-sm text-muted">
                 <span className="label mr-2 text-faint">{isFilm ? "Réalisation" : "Création"}</span>
-                {view.director}
+                <DirectorLink
+                  name={view.director}
+                  id={detail?.creators.find((c) => c.name === view.director)?.id ?? null}
+                  className="text-fg"
+                />
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -315,6 +321,15 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               <p className="mt-2 text-[11px] text-faint">TMDB ne répond pas : le résumé et les images manquent.</p>
             )}
           </section>
+
+          {detail && detail.cast.length > 0 && (
+            <section aria-labelledby="casting">
+              <h2 id="casting" className="label text-faint">
+                Casting
+              </h2>
+              <TitleCast cast={detail.cast} />
+            </section>
+          )}
 
           {!isFilm && seasonRatings.length > 0 && (
             <SeasonRatings tmdbId={tmdbId} title={view.title} seasons={seasonRatings} />
@@ -436,7 +451,16 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               {facts.map((fact) => (
                 <div key={fact.label} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
                   <dt className="shrink-0 text-faint">{fact.label}</dt>
-                  <dd className="text-right text-fg">{fact.value}</dd>
+                  <dd className="text-right text-fg">
+                    {(fact.label === "Réalisation" || fact.label === "Création") && fact.value !== "—" ? (
+                      <DirectorLink
+                        name={fact.value}
+                        id={detail?.creators.find((c) => c.name === fact.value)?.id ?? null}
+                      />
+                    ) : (
+                      fact.value
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

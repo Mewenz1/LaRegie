@@ -25,7 +25,8 @@ export function SpaceTheme() {
       pathname.startsWith("/notes") ||
       pathname.startsWith("/exclues") ||
       pathname.startsWith("/sans-compte") ||
-      pathname.startsWith("/profil")
+      pathname.startsWith("/profil") ||
+      pathname.startsWith("/personnes")
     ) {
       space = type === "tv" || type === "series" ? "tv" : "film";
     }

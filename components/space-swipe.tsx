@@ -7,6 +7,7 @@ import { spaceSwitchTarget, type SpaceKey } from "./space-switcher";
 /** Pages où le glissement horizontal change d'espace (films ↔ séries). */
 function canSwipe(pathname: string): boolean {
   if (pathname.startsWith("/films") || pathname.startsWith("/series") || pathname.startsWith("/watchlist")) return true;
+  if (pathname.startsWith("/personnes")) return true;
   return ["/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"].includes(pathname);
 }
 

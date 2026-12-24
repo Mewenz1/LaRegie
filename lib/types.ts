@@ -51,6 +51,8 @@ export type SuggestionView = {
   countryName: string | null;
   /** Réalisateur (film) ou créateur (série), quand TMDB le donne. */
   director?: string | null;
+  /** Identifiant TMDB du réalisateur ou du créateur, pour le lien vers sa fiche. */
+  directorId?: number | null;
   providers: Provider[];
   score: number;
   reason: string;

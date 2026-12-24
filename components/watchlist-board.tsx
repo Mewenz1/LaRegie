@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatRuntime } from "@/lib/film-analysis";
 import { Poster } from "./poster";
 import { ScoreRing } from "./score-ring";
+import { SortMenu } from "./sort-menu";
 import type { MediaKind } from "@/lib/types";
 
 export type WatchlistItem = {
@@ -33,8 +34,8 @@ const SORTS: { key: WatchlistSort; label: string }[] = [
 ];
 
 const DIRS: { key: SortDir; label: string }[] = [
-  { key: "asc", label: "↑ Croissant" },
-  { key: "desc", label: "↓ Décroissant" },
+  { key: "asc", label: "Croissant" },
+  { key: "desc", label: "Décroissant" },
 ];
 
 const time = (value: string) => {
@@ -124,40 +125,9 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
           {error}
         </p>
       )}
-      <div className="flex flex-col gap-1.5">
-        <p className="text-[11px] text-muted">Trier par :</p>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Trier la watchlist">
-            {sorts.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setSort(s.key)}
-                aria-pressed={sort === s.key}
-                className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
-                  sort === s.key ? "chip chip-active" : "chip"
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </nav>
-          <nav className="flex flex-nowrap gap-1 sm:flex-wrap sm:gap-1.5" aria-label="Sens du tri">
-            {DIRS.map((d) => (
-              <button
-                key={d.key}
-                type="button"
-                onClick={() => setDir(d.key)}
-                aria-pressed={dir === d.key}
-                className={`whitespace-nowrap px-1.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
-                  dir === d.key ? "chip chip-active" : "chip"
-                }`}
-              >
-                {d.label}
-              </button>
-            ))}
-          </nav>
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SortMenu value={sort} options={sorts} onSelect={setSort} ariaLabel="Trier la watchlist" />
+        <SortMenu value={dir} options={DIRS} onSelect={setDir} label="Ordre" ariaLabel="Sens du tri" />
       </div>
       <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {sorted.map((item) => (

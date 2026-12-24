@@ -3,6 +3,7 @@ import Link from "next/link";
 import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
+import { SortMenu } from "@/components/sort-menu";
 import { WatchedList } from "@/components/watched-list";
 import { loadProfile } from "@/lib/results";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
@@ -121,26 +122,23 @@ export default async function WatchedPage({
               : `${entries.length.toLocaleString("fr-FR")} ${noun}${entries.length > 1 ? "s" : ""} dans ton historique.`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <nav className="flex flex-wrap gap-1.5" aria-label={`Trier les ${kind === "film" ? "films" : "séries"} vus`}>
-            {SORTS.map((s) => (
-              <Link
-                key={s.key}
-                href={pageHref(kind, s.key, 1, filtre, order)}
-                aria-current={tri === s.key ? "true" : undefined}
-                className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${tri === s.key ? "chip chip-active" : "chip"}`}
-              >
-                {s.label}
-              </Link>
-            ))}
-          </nav>
-          <Link
-            href={pageHref(kind, tri, 1, filtre, order === "asc" ? "desc" : "asc")}
-            aria-label={`Ordre ${order === "asc" ? "croissant" : "décroissant"} : cliquer pour inverser`}
-            className="chip px-3 py-1.5 text-[11px]"
-          >
-            {order === "asc" ? "↑ Croissant" : "↓ Décroissant"}
-          </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <SortMenu
+            value={tri}
+            options={SORTS}
+            hrefFor={(key) => pageHref(kind, key, 1, filtre, order)}
+            ariaLabel={`Trier les ${kind === "film" ? "films" : "séries"} vus`}
+          />
+          <SortMenu
+            value={order}
+            options={[
+              { key: "desc", label: "Décroissant" },
+              { key: "asc", label: "Croissant" },
+            ]}
+            hrefFor={(key) => pageHref(kind, tri, 1, filtre, key)}
+            label="Ordre"
+            ariaLabel="Ordre du tri"
+          />
         </div>
       </header>
 

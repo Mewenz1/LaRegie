@@ -19,7 +19,7 @@ export function GenreExclude({
   const active = current ? genres.find((g) => g.slug === current) : undefined;
 
   return (
-    <details className="group relative min-w-0 max-w-full shrink-0">
+    <details data-menu="" className="group relative min-w-0 max-w-full shrink-0">
       <summary
         className={`chip max-w-full cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-[12px] [&::-webkit-details-marker]:hidden ${
           active ? "chip-active" : ""

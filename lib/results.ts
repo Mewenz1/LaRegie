@@ -352,6 +352,7 @@ export async function loadCollection(
   // Disponibilités et réalisateur : six requêtes à la fois, comme à la génération.
   const providerMap = new Map<number, Provider[]>();
   const directorMap = new Map<number, string | null>();
+  const directorIdMap = new Map<number, number | null>();
   for (let i = 0; i < picked.length; i += PROVIDER_CHUNK) {
     const chunk = picked.slice(i, i + PROVIDER_CHUNK);
     await Promise.all(
@@ -360,6 +361,7 @@ export async function loadCollection(
         providerMap.set(item.tmdbId, parseFrProviders(rawProviders));
         const detail = await getTitle(kind, item.tmdbId).catch(() => null);
         directorMap.set(item.tmdbId, detail?.director ?? null);
+        directorIdMap.set(item.tmdbId, detail?.directorId ?? null);
       }),
     );
   }
@@ -378,6 +380,7 @@ export async function loadCollection(
       countryCode: src.countryCode,
       countryName: item.countryName,
       director: directorMap.get(item.tmdbId) ?? item.director ?? null,
+      directorId: directorIdMap.get(item.tmdbId) ?? item.directorId ?? null,
       providers: providerMap.get(item.tmdbId) ?? [],
       score: item.score,
       reason: item.reason,
