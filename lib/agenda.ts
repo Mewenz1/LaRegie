@@ -235,3 +235,69 @@ export function todayIso(now: Date = new Date()): string {
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+/* ----------------- Tri et filtres de l'agenda ----------------- */
+
+/** Choix de tri : par date de visionnage ou par note, croissant ou décroissant. */
+export type AgendaSortOption = "date-desc" | "date-asc" | "rating-desc" | "rating-asc";
+
+/** Valide un choix de tri ; par défaut, date de visionnage du plus récent au plus ancien. */
+export function parseAgendaSort(value: string | null | undefined): AgendaSortOption {
+  return value === "date-asc" || value === "rating-desc" || value === "rating-asc" ? value : "date-desc";
+}
+
+/** Années de visionnage présentes dans les dates, de la plus récente à la plus ancienne. */
+export function watchYears(entries: { watchedAt?: string | null }[]): number[] {
+  const years = new Set<number>();
+  for (const entry of entries) {
+    const day = watchDateKey(entry.watchedAt);
+    if (day) years.add(Number(day.slice(0, 4)));
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
+/** Années proposées dans le filtre : celles des titres, plus l'année en cours. */
+export function agendaYearOptions(entries: { watchedAt?: string | null }[], now: Date = new Date()): number[] {
+  const years = new Set(watchYears(entries));
+  years.add(now.getFullYear());
+  return [...years].sort((a, b) => b - a);
+}
+
+/** Garde les titres d'une année de visionnage et/ou d'une note exacte (en étoiles). */
+export function filterAgenda<T extends AgendaEntry>(
+  entries: T[],
+  filters: { year?: number | null; stars?: number | null },
+): T[] {
+  const year = filters.year ?? null;
+  const stars = filters.stars ?? null;
+  return entries.filter((entry) => {
+    if (year != null) {
+      const day = watchDateKey(entry.watchedAt);
+      if (!day || Number(day.slice(0, 4)) !== year) return false;
+    }
+    if (stars != null && entry.rating !== stars * 2) return false;
+    return true;
+  });
+}
+
+/**
+ * Trie par date de visionnage ou par note, croissant ou décroissant.
+ * Les titres sans note restent en fin de liste quand le tri est par note.
+ */
+export function sortAgenda<T extends AgendaEntry>(entries: T[], option: AgendaSortOption): T[] {
+  const dir = option.endsWith("asc") ? 1 : -1;
+  const byRating = option.startsWith("rating");
+  const dayOf = (e: T) => watchDateKey(e.watchedAt) ?? "";
+  return [...entries].sort((a, b) => {
+    if (byRating) {
+      const ra = a.rating;
+      const rb = b.rating;
+      if (ra == null && rb == null) return 0;
+      if (ra == null) return 1;
+      if (rb == null) return -1;
+      if (ra !== rb) return (ra - rb) * dir;
+      return 0;
+    }
+    return dayOf(a).localeCompare(dayOf(b)) * dir;
+  });
+}

@@ -1,17 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import {
+  agendaYearOptions,
+  filterAgenda,
   formatWatchDay,
   formatWatchMonth,
   formatWatchWeek,
   groupByWatchDay,
   groupByWatchWeek,
   isIsoDate,
+  parseAgendaSort,
   monthKeyOf,
   monthsOf,
   monthsOfWeeks,
+  sortAgenda,
   todayIso,
   undatedEntries,
   watchDateKey,
+  watchYears,
   weekInMonth,
   weekStartOf,
 } from "../lib/agenda";
@@ -139,3 +144,52 @@ describe("agenda séries par semaine", () => {
     expect(monthsOfWeeks(weeks)).toEqual(["2026-12", "2026-11", "2025-01"]);
   });
 });
+
+const rated = (tmdbId: number, watchedAt: string | null, rating: number | null) => ({
+  tmdbId,
+  title: `Titre ${tmdbId}`,
+  year: 2000,
+  rating,
+  poster: null,
+  watchedAt,
+});
+
+describe("agenda : tri et filtres", () => {
+  const rows = [
+    rated(1, "2026-12-23", 8),
+    rated(2, "2026-12-22", 10),
+    rated(3, "2025-06-01", 8),
+    rated(4, "2026-01-15", null),
+    rated(5, "2024-03-10", 4),
+  ];
+
+  test("parseAgendaSort garde un choix valide, sinon la date récente d'abord", () => {
+    expect(parseAgendaSort("rating-asc")).toBe("rating-asc");
+    expect(parseAgendaSort("date-asc")).toBe("date-asc");
+    expect(parseAgendaSort("autre")).toBe("date-desc");
+    expect(parseAgendaSort(null)).toBe("date-desc");
+  });
+
+  test("années proposées : celles des titres plus l'année en cours", () => {
+    expect(watchYears(rows)).toEqual([2026, 2025, 2024]);
+    expect(agendaYearOptions(rows, new Date(2027, 0, 3))).toEqual([2027, 2026, 2025, 2024]);
+  });
+
+  test("filtre par année de visionnage et par note exacte en étoiles", () => {
+    expect(filterAgenda(rows, { year: 2026 }).map((e) => e.tmdbId)).toEqual([1, 2, 4]);
+    expect(filterAgenda(rows, { stars: 4 }).map((e) => e.tmdbId)).toEqual([1, 3]);
+    expect(filterAgenda(rows, { year: 2026, stars: 4 }).map((e) => e.tmdbId)).toEqual([1]);
+    expect(filterAgenda(rows, {}).map((e) => e.tmdbId)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test("tri par date, croissant et décroissant", () => {
+    expect(sortAgenda(rows, "date-desc").map((e) => e.tmdbId)).toEqual([1, 2, 4, 3, 5]);
+    expect(sortAgenda(rows, "date-asc").map((e) => e.tmdbId)).toEqual([5, 3, 4, 2, 1]);
+  });
+
+  test("tri par note, sans note en fin de liste", () => {
+    expect(sortAgenda(rows, "rating-desc").map((e) => e.tmdbId)).toEqual([2, 1, 3, 5, 4]);
+    expect(sortAgenda(rows, "rating-asc").map((e) => e.tmdbId)).toEqual([5, 1, 3, 2, 4]);
+  });
+});
+

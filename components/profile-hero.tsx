@@ -36,7 +36,7 @@ export function ProfileHero({
   const isFilm = kind === "film";
 
   return (
-    <header className="relative -mt-16 w-full border-b border-line">
+    <header className="relative w-full border-b border-line sm:-mt-16">
       {/* Mobile : bande 16:9 pleine largeur, non zoomée. Ordinateur : plein cadre sur 760 px. */}
       <div className="relative aspect-video w-full overflow-hidden sm:absolute sm:inset-0 sm:aspect-auto sm:h-full">
         {backdrop ? (
