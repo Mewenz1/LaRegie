@@ -95,6 +95,9 @@ export async function ResultsPage({
   const withSeriesGraph = kind === "tv" && hasSeriesGraphKey();
   const weights = weightsDescription(kind, withDirector, withSeriesGraph);
   const base = kind === "film" ? "/films" : "/series";
+  const sortHrefs = Object.fromEntries(
+    SORTS.map((o) => [o.key, hrefWith(base, { sort: o.key, exclude: current })]),
+  ) as Record<SortKey, string>;
   // Profil « notes » : on montre le pseudo du compte, jamais « Mes notes ».
   const accountName = viewer?.kind === "account" ? viewer.displayName ?? null : null;
   const profileName = profileOwnerName(profile, kind, accountName);
@@ -226,7 +229,7 @@ export async function ResultsPage({
             <SortMenu
               value={sort}
               options={SORTS}
-              hrefFor={(key) => hrefWith(base, { sort: key, exclude: current })}
+              hrefs={sortHrefs}
               ariaLabel="Trier les recommandations"
             />
             <WatchlistToggle key={kind} initial={prefs.includeWatchlist} count={watchlistCount} />

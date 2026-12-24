@@ -7,13 +7,13 @@ export type SortMenuOption<T extends string> = { key: T; label: string };
 
 /**
  * Menu déroulant de tri, avec l'habillage du menu du profil dans l'en-tête.
- * Deux modes : `hrefFor` (liens, tri dans l'URL) ou `onSelect` (tri dans la page).
+ * Deux modes : `hrefs` (liens déjà calculés côté serveur, tri dans l'URL) ou `onSelect` (tri dans la page).
  * Le menu se ferme au clic sur un choix, et au clic ailleurs (DetailsAutoClose).
  */
 export function SortMenu<T extends string>({
   value,
   options,
-  hrefFor,
+  hrefs,
   onSelect,
   label = "Trier par",
   ariaLabel = "Trier",
@@ -21,7 +21,7 @@ export function SortMenu<T extends string>({
 }: {
   value: T;
   options: SortMenuOption<T>[];
-  hrefFor?: (key: T) => string;
+  hrefs?: Partial<Record<T, string>>;
   onSelect?: (key: T) => void;
   label?: string;
   ariaLabel?: string;
@@ -60,9 +60,9 @@ export function SortMenu<T extends string>({
           const on = o.key === value;
           return (
             <li key={o.key}>
-              {hrefFor ? (
+              {hrefs ? (
                 <Link
-                  href={hrefFor(o.key)}
+                  href={hrefs[o.key] ?? "#"}
                   onClick={close}
                   aria-current={on ? "true" : undefined}
                   className={itemClass(on)}

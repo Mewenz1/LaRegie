@@ -69,6 +69,9 @@ export async function CollectionPage({
 
   const base = kind === "film" ? "/films" : "/series";
   const path = `${base}/${TYPE_PATH[type]}/${slug}`;
+  const sortHrefs = Object.fromEntries(
+    SORTS.map((o) => [o.key, hrefWith(path, { sort: o.key, exclude: current })]),
+  ) as Record<SortKey, string>;
   const genreChips = await loadGenres(kind, collection.pool);
 
   return (
@@ -111,7 +114,7 @@ export async function CollectionPage({
         <SortMenu
           value={sort}
           options={SORTS}
-          hrefFor={(key) => hrefWith(path, { sort: key, exclude: current })}
+          hrefs={sortHrefs}
         />
       </header>
 

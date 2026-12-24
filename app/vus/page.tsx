@@ -105,6 +105,13 @@ export default async function WatchedPage({
   const wanted = Number(Array.isArray(sp.page) ? sp.page[0] : sp.page);
   const page = Number.isFinite(wanted) ? Math.min(Math.max(1, Math.trunc(wanted)), pageCount) : 1;
   const visible = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const sortHrefs = Object.fromEntries(
+    SORTS.map((o) => [o.key, pageHref(kind, o.key, 1, filtre, order)]),
+  ) as Record<Sort, string>;
+  const orderHrefs: Record<Order, string> = {
+    desc: pageHref(kind, tri, 1, filtre, "desc"),
+    asc: pageHref(kind, tri, 1, filtre, "asc"),
+  };
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
@@ -126,7 +133,7 @@ export default async function WatchedPage({
           <SortMenu
             value={tri}
             options={SORTS}
-            hrefFor={(key) => pageHref(kind, key, 1, filtre, order)}
+            hrefs={sortHrefs}
             ariaLabel={`Trier les ${kind === "film" ? "films" : "séries"} vus`}
           />
           <SortMenu
@@ -135,7 +142,7 @@ export default async function WatchedPage({
               { key: "desc", label: "Décroissant" },
               { key: "asc", label: "Croissant" },
             ]}
-            hrefFor={(key) => pageHref(kind, tri, 1, filtre, key)}
+            hrefs={orderHrefs}
             label="Ordre"
             ariaLabel="Ordre du tri"
           />
