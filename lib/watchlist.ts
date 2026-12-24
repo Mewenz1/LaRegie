@@ -2,6 +2,7 @@ import { db } from "./db";
 import { getPrefs } from "./prefs";
 import { buildAffinities, scoreCandidate } from "./recommend";
 import { seriesGraphRatings } from "./seriesgraph";
+import { normalizeTitle } from "./exclusion";
 import { getTitle } from "./tmdb";
 import type { EnrichedTitle, MediaKind } from "./types";
 
@@ -83,9 +84,8 @@ export async function loadWatchlistEnriched(
     for (const s of stored) meta.set(s.tmdbId, { score: s.score, voteAverage: s.voteAverage });
   }
 
-  // Titres absents des suggestions : recalcul du score. Les identifiants >= 900000
-  // sont ceux de la démo : aucune page TMDB.
-  const missing = profile ? rows.filter((r) => !meta.has(r.tmdbId) && r.tmdbId > 0 && r.tmdbId < 900000) : [];
+  // Titres absents des suggestions : recalcul du score.
+  const missing = profile ? rows.filter((r) => !meta.has(r.tmdbId) && r.tmdbId > 0) : [];
   if (profile && missing.length > 0) {
     const entries: EnrichedTitle[] = profile.entries.map((e) => ({
       tmdbId: e.tmdbId,
@@ -107,6 +107,10 @@ export async function loadWatchlistEnriched(
         chunk.map(async (item) => {
           const detail = await getTitle(kind, item.tmdbId).catch(() => null);
           if (!detail) return;
+          // Les identifiants de la démo (900000 et plus) n'ont pas de fiche TMDB.
+          // De vrais titres récents ont aussi un identifiant au-dessus de 900000 :
+          // on ne garde donc le résultat que si le titre correspond.
+          if (item.tmdbId >= 900000 && normalizeTitle(detail.title) !== normalizeTitle(item.title)) return;
           const scored = scoreCandidate(
             {
               tmdbId: item.tmdbId,
