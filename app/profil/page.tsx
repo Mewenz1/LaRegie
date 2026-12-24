@@ -48,7 +48,9 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
     ...f,
     poster: effectivePoster(overrides, kind, f.tmdbId, f.poster),
   }));
-  const backdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
+  const rawBackdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
+  // Image en pleine résolution : la version 1280 px devient floue sur un téléphone (grande densité).
+  const backdrop = rawBackdrop ? rawBackdrop.replace(/\/w(300|780|1280)\//, "/original/") : null;
   const pseudo = account?.displayName?.trim() ?? "";
   const editHref = isFilm ? "/profil/modifier" : "/profil/modifier?type=tv";
   const emptyLabel = isFilm ? "Choisis un film à recommander" : "Choisis une série à recommander";

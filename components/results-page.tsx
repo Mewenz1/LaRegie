@@ -62,7 +62,9 @@ export async function ResultsPage({
           select: { filmBackdrop: true, tvBackdrop: true },
         })
       : null;
-  const backdrop = (kind === "film" ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
+  const rawBackdrop = (kind === "film" ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
+  // Image en pleine résolution : la version 1280 px devient floue sur un téléphone (grande densité).
+  const backdrop = rawBackdrop ? rawBackdrop.replace(/\/w(300|780|1280)\//, "/original/") : null;
   const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
 

@@ -8,7 +8,11 @@ export async function GET() {
   const viewer = await getViewer();
   return NextResponse.json({
     viewer: viewer
-      ? { kind: viewer.kind, email: viewer.kind === "account" ? viewer.email ?? null : null }
+      ? {
+          kind: viewer.kind,
+          email: viewer.kind === "account" ? viewer.email ?? null : null,
+          displayName: viewer.kind === "account" ? viewer.displayName ?? null : null,
+        }
       : null,
   });
 }

@@ -32,6 +32,7 @@ export function SiteHeader() {
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const [isAccount, setIsAccount] = useState(false);
+  const [pseudo, setPseudo] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -40,9 +41,10 @@ export function SiteHeader() {
     let alive = true;
     fetch("/api/account/status")
       .then((res) => (res.ok ? res.json() : null))
-      .then((json: { viewer?: { kind?: string } | null } | null) => {
+      .then((json: { viewer?: { kind?: string; displayName?: string | null } | null } | null) => {
         if (!alive) return;
         setIsAccount(json?.viewer?.kind === "account");
+        setPseudo(json?.viewer?.displayName?.trim() ?? "");
       })
       .catch(() => undefined);
     return () => {
@@ -92,6 +94,7 @@ export function SiteHeader() {
     setMenuOpen(false);
     await fetch("/api/account/logout", { method: "POST" }).catch(() => undefined);
     setIsAccount(false);
+    setPseudo("");
     router.push("/");
     router.refresh();
   }
@@ -118,9 +121,15 @@ export function SiteHeader() {
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-sm text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+              className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-nav py-1 pl-1.5 pr-2.5 text-sm font-semibold text-fg shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-colors duration-200 hover:border-accent hover:text-accent sm:pr-3.5"
             >
-              Mon profil
+              <span
+                aria-hidden="true"
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[11px] font-bold text-ink"
+              >
+                {(pseudo || "M").slice(0, 1).toUpperCase()}
+              </span>
+              <span className="max-w-[5.5rem] truncate sm:max-w-[9rem]">{pseudo || "Mon profil"}</span>
               <svg
                 viewBox="0 0 24 24"
                 className={`h-3.5 w-3.5 transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}

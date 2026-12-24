@@ -161,7 +161,7 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
       <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {sorted.map((item) => (
           <li key={item.id}>
-            <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-[0_14px_36px_rgba(0,0,0,0.4)]">
+            <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel">
               <Link
                 href={`${base}/${item.tmdbId}`}
                 className="flex flex-1 flex-col"
