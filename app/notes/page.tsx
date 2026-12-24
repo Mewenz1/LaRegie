@@ -16,7 +16,7 @@ import { applyPlatformFilter, loadProfile } from "@/lib/results";
 import type { EnrichedTitle, MediaKind, ProfileView, SuggestionView } from "@/lib/types";
 
 /** Nombre de titres récents affichés dans la liste de la page Noter. */
-const NOTES_RECENT_LIMIT = 10;
+const NOTES_RECENT_LIMIT = 5;
 
 export const metadata: Metadata = { title: "Mes notes" };
 export const dynamic = "force-dynamic";
@@ -57,7 +57,9 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   }
 
   let items: SuggestionView[] = [];
-  let rated: RatedItem[] = [];
+  // Notes compactes (identifiant → étoiles) : la page n'envoie pas tout l'historique au navigateur.
+  let ratings: Record<number, number> = {};
+  let watchedCount = 0;
   let recent: RatedItem[] = [];
   let hasRecent = false;
   let warning: string | null = null;
@@ -71,27 +73,30 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       poster: e.poster,
       stars: (e.rating ?? 0) / 2,
     });
-    rated = entries.map(toRated);
+    ratings = Object.fromEntries(entries.map((e) => [e.tmdbId, (e.rating ?? 0) / 2]));
+    watchedCount = entries.length;
 
     // Derniers titres notés, du plus récent au plus ancien (les titres vus sans
     // note sont dans l'onglet « Non noté » de la page Vus).
-    const orderRows = await db.entry.findMany({
-      where: { profileId: profile.id },
-      select: { id: true, tmdbId: true, watchedAt: true },
-    });
+    const [orderRows, profileRow] = await Promise.all([
+      db.entry.findMany({
+        where: { profileId: profile.id },
+        select: { id: true, tmdbId: true, watchedAt: true },
+      }),
+      db.profile.findUnique({ where: { id: profile.id }, select: { watchedKeys: true } }),
+    ]);
     const byTmdb = new Map(entries.map((e) => [e.tmdbId, e]));
     const ordered = sortByRecency(orderRows)
       .map((r) => byTmdb.get(r.tmdbId))
       .filter((e): e is EnrichedTitle => Boolean(e))
       .filter((e) => e.rating != null && e.rating > 0);
-    // Les 20 derniers titres servent aux recommandations ; la liste n'en montre que 10.
+    // Les 10 derniers titres servent aux recommandations ; la liste n'en montre que 5.
     const recentSeeds = ordered.slice(0, RECENT_SEED_LIMIT);
     recent = recentSeeds.slice(0, NOTES_RECENT_LIMIT).map(toRated);
     hasRecent = recentSeeds.length > 0;
 
     // Propositions liées aux derniers titres ajoutés. Sans activité récente, rien n'est proposé.
     if (hasRecent) {
-      const profileRow = await db.profile.findUnique({ where: { id: profile.id }, select: { watchedKeys: true } });
       const watchedKeys = parseWatchedKeys(profileRow?.watchedKeys ?? null);
       const picks = await loadRecentPicks(kind, profile, recentSeeds, watchedKeys);
       // L'ordre de loadRecentPicks est déjà le bon : suites, mêmes réalisateurs et mêmes pays en tête.
@@ -108,7 +113,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
       <h1 className="sr-only">Note ce que tu as vu.</h1>
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <NotesBoard kind={kind} rated={rated} recent={recent} />
+          <NotesBoard kind={kind} recent={recent} ratings={ratings} watchedCount={watchedCount} />
         </div>
 
         <section className="min-w-0 space-y-6" aria-label="Propositions">
@@ -124,7 +129,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
                     ? "Tes propositions arrivent"
                     : "Pas d'activité récente"}
               </h2>
-              {rated.length > 0 && <RefreshNotesButton kind={kind} dirty={needsRefresh} />}
+              {watchedCount > 0 && <RefreshNotesButton kind={kind} dirty={needsRefresh} />}
             </div>
             {needsRefresh && (
               <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
@@ -143,12 +148,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
             )}
           </div>
           {items.length > 0 && (
-            <SuggestionExplorer
-              items={items}
-              rateable
-              ratings={Object.fromEntries(rated.map((r) => [r.tmdbId, r.stars]))}
-              needsSync={needsRefresh}
-            />
+            <SuggestionExplorer items={items} rateable ratings={ratings} needsSync={needsRefresh} />
           )}
         </section>
       </div>

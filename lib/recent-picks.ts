@@ -1,7 +1,9 @@
 import { cacheGet, cacheSet } from "./cache";
 import { countryCodeFromName, countryName } from "./countries";
 import { buildExclusions, isWatched, type WatchedKey } from "./exclusion";
+import { cachedLetterboxdRating, type LetterboxdRating } from "./letterboxd-rating";
 import { parseFrProviders } from "./providers";
+import { seriesGraphRatings, type SeriesGraphRating } from "./seriesgraph";
 import { MIN_SCORE, TV_MIN_POPULARITY, TV_MIN_VOTES, buildAffinities, scoreCandidate, type Candidate, type SeedLink } from "./recommend";
 import {
   discoverByCountry,
@@ -25,12 +27,12 @@ import type { MediaKind, ProfileView, Provider, SuggestionView, EnrichedTitle } 
  */
 
 /** Nombre de titres récents utilisés comme point de départ. */
-export const RECENT_SEED_LIMIT = 20;
+export const RECENT_SEED_LIMIT = 10;
 /** Nombre de propositions affichées sur la page Noter. */
-export const RECENT_PICK_LIMIT = 24;
+export const RECENT_PICK_LIMIT = 10;
 const MIN_VOTES = 20;
 /** Candidats gardés avant de demander fiche et disponibilités. */
-const DETAIL_LIMIT = 30;
+const DETAIL_LIMIT = 12;
 /** Graines traitées en même temps. */
 const SEED_BATCH = 5;
 /** Fiches et disponibilités traitées en même temps. */
@@ -64,7 +66,7 @@ export async function loadRecentPicks(
   const seeds = recentEntries.slice(0, RECENT_SEED_LIMIT);
   if (seeds.length === 0 || !hasTmdbKey()) return [];
 
-  const cacheKey = `recent-picks:v7:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
+  const cacheKey = `recent-picks:v8:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
     .map((e) => `${e.tmdbId}:${e.rating ?? "x"}`)
     .join(",")}`;
   const cached = await cacheGet<SuggestionView[]>(cacheKey, CACHE_TTL);
@@ -99,10 +101,6 @@ export async function loadRecentPicks(
       (inCollection ? Math.round(24 * collectionWeight * collectionWeight) : 0) +
       Math.round(16 * directorWeight) +
       Math.round(8 * countryWeight);
-    // Score affiché : le score de correspondance (les suites peu votées gardent un plancher lisible).
-    const shownScore = (base: number, inCollection: boolean) =>
-      inCollection ? Math.max(Math.min(99, base), MIN_SCORE + 5) : base;
-
     type PoolItem = {
       tmdbId: number;
       title: string;
@@ -258,13 +256,16 @@ export async function loadRecentPicks(
           if (!cur || weight > cur.weight) directorSeeds.set(dirId, { seed, weight });
         });
       }
-      const topDirectors = [...directorSeeds.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 10);
-      for (const [dirId, info] of topDirectors) {
-        const link = seedLinks.get(info.seed.tmdbId);
-        if (!link) continue;
-        const list = await discoverByDirector(dirId, 2).catch(() => []);
-        for (const c of list) addCandidate(toRec(c), link, info.weight, { director: true });
-      }
+      const topDirectors = [...directorSeeds.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 6);
+      // Les réalisateurs sont cherchés ensemble pour réduire l'attente.
+      await Promise.all(
+        topDirectors.map(async ([dirId, info]) => {
+          const link = seedLinks.get(info.seed.tmdbId);
+          if (!link) return;
+          const list = await discoverByDirector(dirId, 2).catch(() => []);
+          for (const c of list) addCandidate(toRec(c), link, info.weight, { director: true });
+        }),
+      );
     }
 
     // Titres des mêmes pays que les titres récents (les 5 pays les plus récents).
@@ -276,13 +277,15 @@ export async function loadRecentPicks(
       const cur = countrySeeds.get(code);
       if (!cur || weight > cur.weight) countrySeeds.set(code, { seed, weight });
     }
-    const topCountries = [...countrySeeds.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 5);
-    for (const [code, info] of topCountries) {
-      const link = seedLinks.get(info.seed.tmdbId);
-      if (!link) continue;
-      const list = await discoverByCountry(kind, code, 1).catch(() => []);
-      for (const c of list) addCandidate(toRec(c), link, info.weight, { country: true });
-    }
+    const topCountries = [...countrySeeds.entries()].sort((a, b) => b[1].weight - a[1].weight).slice(0, 4);
+    await Promise.all(
+      topCountries.map(async ([code, info]) => {
+        const link = seedLinks.get(info.seed.tmdbId);
+        if (!link) return;
+        const list = await discoverByCountry(kind, code, 1).catch(() => []);
+        for (const c of list) addCandidate(toRec(c), link, info.weight, { country: true });
+      }),
+    );
 
     if (pool.size === 0) {
       await cacheSet(cacheKey, []);
@@ -309,7 +312,7 @@ export async function loadRecentPicks(
         );
         return {
           ...scored,
-          score: shownScore(scored.score, c.inCollection),
+          score: scored.score,
           rank: rankOf(scored.score, c.inCollection, c.collectionWeight, c.weight, c.directorWeight, c.countryWeight),
         };
       })
@@ -338,6 +341,22 @@ export async function loadRecentPicks(
       );
     }
 
+    // Même note de qualité que la page Recommandations : Letterboxd pour les films
+    // (si elle est déjà en cache), Series Graph pour les séries.
+    const shortlistIds = shortlist.map((s) => s.tmdbId);
+    const letterboxd = new Map<number, LetterboxdRating>();
+    let seriesGraph: Map<number, SeriesGraphRating> | null = null;
+    if (kind === "film") {
+      await Promise.all(
+        shortlistIds.map(async (id) => {
+          const lb = await cachedLetterboxdRating(id);
+          if (lb) letterboxd.set(id, lb);
+        }),
+      );
+    } else {
+      seriesGraph = await seriesGraphRatings(shortlistIds).catch(() => new Map());
+    }
+
     const finalScored = shortlist
       .map((s) => {
         const meta = pool.get(s.tmdbId)!;
@@ -345,7 +364,7 @@ export async function loadRecentPicks(
         if (!d) {
           return {
             ...s,
-            score: shownScore(s.score, meta.inCollection),
+            score: s.score,
             rank: rankOf(
               s.score,
               meta.inCollection,
@@ -363,9 +382,12 @@ export async function loadRecentPicks(
           genres: d.genres.length ? d.genres : s.genres,
           countryName: d.countryName ?? s.countryName,
           director: d.director ?? null,
+          directorId: d.directorId ?? null,
+          letterboxd: letterboxd.get(s.tmdbId) ?? null,
+          seriesGraph: seriesGraph?.get(s.tmdbId) ?? null,
         };
         const scored = scoreCandidate(candidate, affinities);
-        const score = shownScore(scored.score, meta.inCollection);
+        const score = scored.score;
         const rank = rankOf(
           scored.score,
           meta.inCollection,
@@ -384,6 +406,7 @@ export async function loadRecentPicks(
                 : scored.reason;
         return { ...scored, score, rank, reason };
       })
+      .filter((s) => s.score >= MIN_SCORE)
       .sort((a, b) => b.rank - a.rank || b.seeds.length - a.seeds.length)
       .slice(0, RECENT_PICK_LIMIT);
 
@@ -402,6 +425,7 @@ export async function loadRecentPicks(
         countryCode: d?.countryCode ?? null,
         countryName: s.countryName,
         director: d?.director ?? s.director ?? null,
+        directorId: d?.directorId ?? null,
         providers: providers.get(s.tmdbId) ?? [],
         score: s.score,
         reason: s.reason,

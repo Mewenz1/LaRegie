@@ -155,7 +155,7 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
             disabled={busyId === entry.tmdbId}
             onSelect={(n) => void rate(entry, n)}
             label={`Changer la note de ${entry.title}`}
-            size="sm"
+            size="md"
           />
           <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
             <span aria-hidden="true">Vu le</span>

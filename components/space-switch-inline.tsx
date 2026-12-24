@@ -40,7 +40,7 @@ export function SpaceSwitchInline({
   return (
     <nav
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-1 rounded-full border border-line bg-panel p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:hidden"
+      className="mx-auto flex w-fit items-center gap-1 rounded-full border border-line bg-panel p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:hidden"
     >
       {(
         [

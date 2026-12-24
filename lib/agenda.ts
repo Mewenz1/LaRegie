@@ -263,7 +263,7 @@ export function agendaYearOptions(entries: { watchedAt?: string | null }[], now:
   return [...years].sort((a, b) => b - a);
 }
 
-/** Garde les titres d'une année de visionnage et/ou d'une note exacte (en étoiles). */
+/** Garde les titres d'une année de visionnage et/ou d'une note exacte (en étoiles, par pas de 0,5). */
 export function filterAgenda<T extends AgendaEntry>(
   entries: T[],
   filters: { year?: number | null; stars?: number | null },
@@ -275,7 +275,7 @@ export function filterAgenda<T extends AgendaEntry>(
       const day = watchDateKey(entry.watchedAt);
       if (!day || Number(day.slice(0, 4)) !== year) return false;
     }
-    if (stars != null && entry.rating !== stars * 2) return false;
+    if (stars != null && entry.rating !== Math.round(stars * 2)) return false;
     return true;
   });
 }

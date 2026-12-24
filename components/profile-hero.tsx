@@ -36,18 +36,19 @@ export function ProfileHero({
   const isFilm = kind === "film";
 
   return (
-    <header className="relative w-full border-b border-line sm:-mt-16">
-      {/* Mobile : bande 16:9 pleine largeur, non zoomée. Ordinateur : plein cadre sur 760 px. */}
-      <div className="relative aspect-video w-full overflow-hidden sm:absolute sm:inset-0 sm:aspect-auto sm:h-full">
+    <header className="relative w-full overflow-hidden border-b border-line sm:-mt-16">
+      {/* L'image est le fond du bandeau : le pseudo et le top 3 sont posés dessus, aussi sur mobile. */}
+      <div className="absolute inset-0">
         {backdrop ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={backdrop} alt="" aria-hidden="true" className="h-full w-full object-cover" />
         ) : (
           <div aria-hidden="true" className="h-full w-full bg-gradient-to-br from-halo via-night to-night" />
         )}
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night via-night/55 to-night/25" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night via-night/55 to-night/30" />
+        <div aria-hidden="true" className="absolute inset-y-0 left-0 w-20 bg-gradient-to-r from-night/55 to-transparent sm:w-40" />
       </div>
-      <div className="relative mx-auto flex max-w-6xl flex-col justify-end px-5 pb-10 pt-5 sm:min-h-[760px] sm:pt-24">
+      <div className="relative mx-auto flex min-h-[340px] max-w-6xl flex-col justify-end px-5 pb-10 pt-24 sm:min-h-[760px]">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <div className="min-w-0 max-w-2xl">
             <h1 className="font-display text-[clamp(2.75rem,7vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em]">

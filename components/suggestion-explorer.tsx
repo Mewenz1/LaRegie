@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CountryFlag } from "./country-flag";
+import { DirectorLink } from "./director-link";
 import { COUNTRY_FR } from "@/lib/countries";
 import { formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { Poster } from "./poster";
@@ -161,7 +162,7 @@ function Card({
           {item.director ? (
             <>
               <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
-              {item.director}
+              <DirectorLink name={item.director} id={item.directorId} />
             </>
           ) : (
             item.reason ?? ""
@@ -312,7 +313,7 @@ function DetailPanel({
               {item.director && (
                 <p className="mt-2 text-xs text-muted">
                   <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
-                  <span className="text-fg">{item.director}</span>
+                  <DirectorLink name={item.director} id={item.directorId} className="text-fg" />
                 </p>
               )}
               <div className="mt-3 flex items-center gap-3">
@@ -511,16 +512,25 @@ export function SuggestionExplorer({
   ratings = {},
   compact = false,
   needsSync = false,
+  pageSize = REVEAL_PAGE,
+  totalCount,
+  loadMore,
 }: {
   items: SuggestionView[];
   /** Affiche les étoiles pour noter chaque titre (sans compte, par genre). */
   rateable?: boolean;
-  /** Notes déjà données, par identifiant TMDB (1 à 5 étoiles). */
+  /** Notes déjà données, par identifiant TMDB (0,5 à 5 étoiles). */
   ratings?: Record<number, number>;
   /** Cartes plus petites, 4 par ligne sur grand écran. */
   compact?: boolean;
   /** Des notes ont changé depuis le dernier calcul : recalculer en arrivant sur la page. */
   needsSync?: boolean;
+  /** Nombre de suggestions chargées par paquet (30 par défaut). */
+  pageSize?: number;
+  /** Nombre total de suggestions disponibles, quand la suite se charge à la demande. */
+  totalCount?: number;
+  /** Charge le paquet suivant depuis le serveur (par genre : 20 puis 20 de plus). */
+  loadMore?: (offset: number, limit: number) => Promise<SuggestionView[]>;
 }) {
   const [selected, setSelected] = useState<SuggestionView | null>(null);
   // Type figé au montage : la liste peut devenir vide après un recalcul, le type reste bon.
@@ -545,35 +555,88 @@ export function SuggestionExplorer({
   const [dateById, setDateById] = useState<Record<number, string | null>>({});
   // Titres gardés à l'écran même quand le recalcul les retire de la liste du serveur.
   const [keptItems, setKeptItems] = useState<SuggestionView[]>([]);
+  // Paquets suivants chargés à la demande (page Par genre : 20 puis 20 de plus).
+  const page = Math.max(1, pageSize);
+  const [extraItems, setExtraItems] = useState<SuggestionView[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [exhausted, setExhausted] = useState(false);
   const visible = useMemo(() => {
-    const base = items.filter((i) => !hiddenIds.has(i.tmdbId));
+    const all = extraItems.length ? [...items, ...extraItems] : items;
+    const base = all.filter((i) => !hiddenIds.has(i.tmdbId));
     const baseIds = new Set(base.map((i) => i.tmdbId));
     const extra = keptItems.filter((i) => !baseIds.has(i.tmdbId) && !hiddenIds.has(i.tmdbId));
     return [...base, ...extra];
-  }, [items, hiddenIds, keptItems]);
-  // Affichage par paquets de 30 : la page s'affiche vite, le reste arrive en descendant.
-  const [shownCount, setShownCount] = useState(REVEAL_PAGE);
+  }, [items, extraItems, hiddenIds, keptItems]);
+  // Affichage par paquets : la page s'affiche vite, le reste arrive en descendant.
+  const [shownCount, setShownCount] = useState(page);
   const moreRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    setShownCount(REVEAL_PAGE);
-  }, [items]);
+    setExtraItems([]);
+    setShownCount(page);
+    setLoadingMore(false);
+    setLoadError(null);
+    setExhausted(false);
+  }, [items, page]);
   const shown = visible.slice(0, shownCount);
-  const hasMore = shown.length < visible.length;
+  const serverTotal = totalCount != null ? Math.max(totalCount, items.length) : null;
+  const totalAvailable =
+    serverTotal != null ? Math.max(shown.length, serverTotal - Math.min(hiddenIds.size, serverTotal)) : visible.length;
+  const hasMore = shown.length < totalAvailable && !exhausted;
+  const revealMore = useCallback(async () => {
+    if (loadingMore) return;
+    // Le paquet suivant est déjà en mémoire : on l'affiche tout de suite.
+    if (visible.length > shownCount) {
+      setShownCount((count) => count + page);
+      return;
+    }
+    if (loadMore && !exhausted && (totalCount == null || shownCount < totalCount - hiddenIds.size)) {
+      setLoadingMore(true);
+      setLoadError(null);
+      try {
+        const known = new Set([...items, ...extraItems].map((i) => i.tmdbId));
+        const next = await loadMore(items.length + extraItems.length, page);
+        const fresh = next.filter((i) => !known.has(i.tmdbId));
+        if (fresh.length === 0) {
+          setExhausted(true);
+        } else {
+          setExtraItems((prev) => [...prev, ...fresh]);
+          setShownCount((count) => count + fresh.length);
+        }
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : "Chargement impossible.");
+      } finally {
+        setLoadingMore(false);
+      }
+      return;
+    }
+    setShownCount((count) => Math.min(count + page, totalAvailable));
+  }, [
+    loadingMore,
+    visible.length,
+    shownCount,
+    page,
+    loadMore,
+    exhausted,
+    totalCount,
+    hiddenIds.size,
+    items,
+    extraItems,
+    totalAvailable,
+  ]);
   useEffect(() => {
-    if (!hasMore) return;
+    if (!hasMore || loadError) return;
     const el = moreRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setShownCount((count) => count + REVEAL_PAGE);
-        }
+        if (entries.some((entry) => entry.isIntersecting)) void revealMore();
       },
       { rootMargin: "600px 0px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, shownCount, visible.length]);
+  }, [hasMore, loadError, revealMore]);
   const starsOf = useCallback(
     (item: SuggestionView) => (item.tmdbId in starsById ? starsById[item.tmdbId] : (ratings[item.tmdbId] ?? 0)),
     [starsById, ratings],
@@ -873,15 +936,24 @@ export function SuggestionExplorer({
         <div ref={moreRef} className="mt-10 flex flex-col items-center gap-2">
           <button
             type="button"
-            onClick={() => setShownCount((count) => count + REVEAL_PAGE)}
-            className="chip px-5 py-2.5 text-sm font-semibold text-fg hover:border-accent hover:text-accent"
+            onClick={() => void revealMore()}
+            disabled={loadingMore}
+            className="chip px-5 py-2.5 text-sm font-semibold text-fg hover:border-accent hover:text-accent disabled:opacity-60"
           >
-            Afficher {Math.min(REVEAL_PAGE, visible.length - shown.length)} suggestion
-            {Math.min(REVEAL_PAGE, visible.length - shown.length) > 1 ? "s" : ""} de plus
+            {loadingMore
+              ? "Chargement…"
+              : `Afficher ${Math.min(page, Math.max(0, totalAvailable - shown.length))} suggestion${
+                  Math.min(page, Math.max(0, totalAvailable - shown.length)) > 1 ? "s" : ""
+                } de plus`}
           </button>
           <p className="text-[11px] text-faint">
-            {shown.length} sur {visible.length} affichées
+            {shown.length} sur {totalAvailable} affichées
           </p>
+          {loadError && (
+            <p className="text-[11px] text-accent-2" role="alert">
+              {loadError}
+            </p>
+          )}
         </div>
       )}
       {pendingExclude && (

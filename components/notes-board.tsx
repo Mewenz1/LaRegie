@@ -26,7 +26,19 @@ type SearchResult = {
   voteAverage: number;
 };
 
-export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedItem[]; recent: RatedItem[] }) {
+export function NotesBoard({
+  kind,
+  recent,
+  ratings,
+  watchedCount,
+}: {
+  kind: Kind;
+  recent: RatedItem[];
+  /** Notes en étoiles par identifiant TMDB (0 = non noté). */
+  ratings: Record<number, number>;
+  /** Nombre total de titres vus (lien vers la page Vus). */
+  watchedCount: number;
+}) {
   const router = useRouter();
   const posterMap = usePosterMap();
   const [query, setQuery] = useState("");
@@ -43,7 +55,7 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
   const [extraRated, setExtraRated] = useState<RatedItem[]>([]);
   useEffect(() => {
     setExtraRated([]);
-  }, [rated]);
+  }, [recent, ratings]);
   useEffect(() => {
     function onRated(e: Event) {
       const d = (e as CustomEvent<{ kind?: string; tmdbId: number; title: string; year: number | null; poster: string | null; stars: number }>).detail;
@@ -60,13 +72,13 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
     window.addEventListener("regie:rated", onRated);
     return () => window.removeEventListener("regie:rated", onRated);
   }, [kind]);
-  const allRated = [...extraRated.filter((e) => !rated.some((r) => r.tmdbId === e.tmdbId)), ...rated];
-  const starsOf = (tmdbId: number) => allRated.find((r) => r.tmdbId === tmdbId)?.stars ?? 0;
-  // Liste affichée : les 10 derniers titres ajoutés, du plus récent au plus ancien.
+  const starsOf = (tmdbId: number) =>
+    extraRated.find((r) => r.tmdbId === tmdbId)?.stars ?? ratings[tmdbId] ?? 0;
+  // Liste affichée : les 5 derniers titres ajoutés, du plus récent au plus ancien.
   const shownRecent = [
     ...extraRated.filter((e) => e.stars > 0 && !recent.some((r) => r.tmdbId === e.tmdbId)),
     ...recent,
-  ].slice(0, 10);
+  ].slice(0, 5);
 
   async function onSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -199,7 +211,7 @@ export function NotesBoard({ kind, rated, recent }: { kind: Kind; rated: RatedIt
               href={`/vus?type=${kind}`}
               className="text-[11px] text-muted underline underline-offset-2 transition-colors duration-200 hover:text-accent"
             >
-              Voir tous mes {kind === "film" ? "films" : "séries"} vus ({allRated.length})
+              Voir tous mes {kind === "film" ? "films" : "séries"} vus ({watchedCount})
             </Link>
           </div>
           <ul className="mt-3 space-y-2">

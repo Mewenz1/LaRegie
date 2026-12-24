@@ -193,7 +193,7 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
               disabled={busyKey === key}
               onSelect={(n) => void rate(row, n)}
               label={`Changer la note de la saison ${row.season} de ${row.title}`}
-              size="sm"
+              size="md"
             />
             {rating != null && (
               <button

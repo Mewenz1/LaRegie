@@ -145,7 +145,7 @@ export function SpaceSwitchPill({
       </nav>
     </div>
     {/* Mobile : barre d'onglets fixée en bas de l'écran. */}
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.1rem+env(safe-area-inset-bottom))] sm:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[env(safe-area-inset-bottom)] sm:hidden">
       <nav
         aria-label={isTv ? "Espace séries" : "Espace films"}
         className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-full border border-white/10 bg-nav p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-2xl"

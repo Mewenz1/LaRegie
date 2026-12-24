@@ -66,6 +66,13 @@ function findRating(node: unknown): LetterboxdRating {
   return null;
 }
 
+/** Note Letterboxd déjà en cache, sans aucune requête réseau. */
+export async function cachedLetterboxdRating(tmdbId: number): Promise<LetterboxdRating> {
+  const cached = await cacheGet<Cached>(`letterboxd-rating:${tmdbId}`, TTL_MS);
+  if (!cached) return null;
+  return cached.rating == null ? null : { rating: cached.rating, count: cached.count };
+}
+
 /** Note Letterboxd d'un film, ou null si la page est absente ou illisible. */
 export async function letterboxdRating(tmdbId: number): Promise<LetterboxdRating> {
   const key = `letterboxd-rating:${tmdbId}`;

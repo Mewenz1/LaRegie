@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { GenreNotesForm } from "@/components/genre-notes-form";
 import { GuestNotice } from "@/components/guest-notice";
 import { RefreshNotesButton } from "@/components/refresh-notes-button";
+import { GenreExplorer } from "@/components/genre-explorer";
 import { SpaceNav } from "@/components/space-nav";
-import { SuggestionExplorer } from "@/components/suggestion-explorer";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
 import { GENRES_COOKIE, parseSavedGenreNotes } from "@/lib/genre-prefs";
 import { genreOptions, loadGenrePicks, loadNotesContext, loadSavedGenreNotes, type GenreNote } from "@/lib/genre-picks";
@@ -78,14 +78,21 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
   ]);
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
   const ratedCount = notesCtx?.ratedCount ?? 0;
+  // Premier paquet de 20 titres seulement : les suivants arrivent au défilement.
   const rawResult = hasSelection
-    ? await loadGenrePicks(kind, genreNotes, {
-        ratedIds: notesCtx?.ratedIds,
-        excludedIds,
-        affinities: notesCtx?.affinities,
-        exclusions: notesCtx?.exclusions,
-      })
-    : { liked: [], avoided: [], items: [] };
+    ? await loadGenrePicks(
+        kind,
+        genreNotes,
+        {
+          ratedIds: notesCtx?.ratedIds,
+          excludedIds,
+          affinities: notesCtx?.affinities,
+          exclusions: notesCtx?.exclusions,
+          cacheKey: notesCtx?.cacheKey,
+        },
+        { offset: 0, limit: 20 },
+      )
+    : { liked: [], avoided: [], items: [], total: 0 };
   const result = { ...rawResult, items: withoutExcluded(rawResult.items, excludedIds) };
 
   return (
@@ -121,8 +128,8 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
           <div>
             <p className="label text-accent">{label}</p>
             <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
-              {result.items.length} {noun}
-              {result.items.length > 1 ? "s" : ""} à voir
+              {result.total} {noun}
+              {result.total > 1 ? "s" : ""} à voir
             </h2>
             <div className="mt-4 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-inset p-4">
               <div className="max-w-2xl">
@@ -152,10 +159,17 @@ export default async function SansComptePage({ searchParams }: { searchParams: P
               </p>
             )}
           </div>
-          <SuggestionExplorer items={result.items} rateable ratings={notesCtx?.ratedStars ?? {}} compact />
+          <GenreExplorer
+            key={`${kind}:${genreNotes.map((n) => `${n.slug}:${n.note}`).join(",")}`}
+            kind={kind}
+            genreNotes={genreNotes}
+            items={result.items}
+            total={result.total}
+            ratings={notesCtx?.ratedStars ?? {}}
+          />
         </section>
       )}
-      {result.items.length > 0 && <GuestNotice />}
+      {result.total > 0 && <GuestNotice />}
     </main>
   );
 }

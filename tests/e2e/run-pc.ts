@@ -1078,7 +1078,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(info.h1 === "Note ce que tu as vu.", `Titre : ${info.h1}`);
       assert(info.text.includes("Espace films · mon compte"), "Libellé d'espace absent.");
       assert(info.input, "Champ de recherche absent.");
-      assert(info.recent === "Derniers films vus (10)", `Titre des derniers films : ${info.recent}`);
+      assert(info.recent === "Derniers films vus (5)", `Titre des derniers films : ${info.recent}`);
       assert(info.link === "Voir tous mes films vus (26)", `Lien des vus : ${info.link}`);
       assert(info.refresh, "Bouton « Actualiser les propositions » absent.");
       assert(info.suggestionH2 === "Films selon ton activité récente" || info.suggestionH2 === "Tes propositions arrivent", `Titre des propositions : ${info.suggestionH2}`);
@@ -1413,7 +1413,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
       assert(info.h1 === "Note ce que tu as vu.", `Titre : ${info.h1}`);
       assert(info.text.includes("Espace séries · mon compte"), "Libellé espace séries absent.");
       assert(info.input, "Champ de recherche séries absent.");
-      assert(info.recent === "Dernières séries vues (10)", `Titre des dernières séries : ${info.recent}`);
+      assert(info.recent === "Dernières séries vues (5)", `Titre des dernières séries : ${info.recent}`);
       assert(info.refresh, "Bouton d'actualisation absent.");
       assert(!info.overflow, "Débordement horizontal.");
     });
