@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NoProfile } from "@/components/empty-state";
-import { NoteFilter } from "@/components/note-filter";
 import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
 import { SortMenu } from "@/components/sort-menu";
@@ -135,9 +134,6 @@ export default async function WatchedPage({
     desc: pageHref(kind, tri, 1, filtre, "desc", note),
     asc: pageHref(kind, tri, 1, filtre, "asc", note),
   };
-  const noteHrefs: Record<string, string> = Object.fromEntries(
-    [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => [String(n), pageHref(kind, tri, 1, filtre, order, n)]),
-  );
   const clearNoteHref = pageHref(kind, tri, 1, filtre, order);
   const statsNoteHref = (stars: number) => pageHref(kind, tri, 1, "tous", order, stars);
 
@@ -204,13 +200,9 @@ export default async function WatchedPage({
         </Link>
       </nav>
 
-      <div className="mt-4">
-        <NoteFilter value={note} hrefs={noteHrefs} clearHref={clearNoteHref} />
-      </div>
-
       <div className="mt-8">
         {entries.length === 0 ? (
-          <p className="text-sm text-muted">Aucun {noun} non noté pour l&apos;instant.</p>
+          <p className="text-sm text-muted">Aucun {noun} pour ce filtre.</p>
         ) : (
           <WatchedList entries={visible} kind={kind} />
         )}

@@ -24,16 +24,17 @@ export function StatsRatingChart({
         const on = selected === r.stars;
         const bar = (
           <>
-            <span className="text-[10px] font-semibold tabular-nums leading-none text-muted">
-              {r.count > 0 ? r.count : ""}
-            </span>
             <span className="flex h-16 w-full items-end justify-center sm:h-24">
               <span
                 className={`relative w-full max-w-[18px] rounded-t-[4px] transition-[filter] duration-200 ${
                   r.count > 0 ? "rating-bar" : "bg-raised"
                 } ${on ? "ring-2 ring-fg ring-offset-2 ring-offset-night" : ""}`}
                 style={{ height: r.count > 0 ? `${Math.max(10, (r.count / max) * 100)}%` : "3px" }}
-              />
+              >
+                <span className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-panel-solid px-2 py-0.5 text-[10px] font-semibold tabular-nums text-fg opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+                  {r.count}
+                </span>
+              </span>
             </span>
             <span className={`text-[9px] tabular-nums leading-none ${on ? "font-semibold text-fg" : "text-faint"}`}>
               {r.stars.toLocaleString("fr-FR")}
