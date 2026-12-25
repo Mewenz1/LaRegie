@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { HeaderSearch } from "./header-search";
 import { spaceTabs } from "./space-tab-items";
 
-const SPACE_PAGES = ["/films", "/series", "/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist"];
+const SPACE_PAGES = ["/films", "/series", "/vus", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist"];
 
 /** Espace et onglet en cours, pour la barre transparente de l'en-tête sur ordinateur. */
 function headerSpace(pathname: string, search: string): { kind: "film" | "tv"; active?: string } | null {
@@ -21,7 +21,7 @@ function headerSpace(pathname: string, search: string): { kind: "film" | "tv"; a
   else if (pathname.startsWith("/agenda")) active = "agenda";
   else if (pathname.startsWith("/notes")) active = "notes";
   else if (pathname.startsWith("/sans-compte")) active = "genres";
-  else if (pathname.startsWith("/vus") || pathname.startsWith("/exclues")) active = "vus";
+  else if (pathname.startsWith("/vus") || pathname.startsWith("/exclues") || pathname.startsWith("/stats")) active = "vus";
   else if (pathname === "/films" || pathname === "/series" || /^\/(films|series)\/(genre|pays|continent)\//.test(pathname)) {
     active = "reco";
   }
@@ -123,6 +123,7 @@ export function SiteHeader() {
 
   const spaceKind = currentSpaceType();
   const profileHref = spaceKind === "tv" ? "/profil?type=tv" : "/profil";
+  const statsHref = spaceKind === "tv" ? "/stats?type=tv" : "/stats";
   const watchlistHref = spaceKind === "tv" ? "/watchlist/series" : "/watchlist";
   const recoHref = spaceKind === "tv" ? "/series" : "/films";
   const space = headerSpace(pathname, search);
@@ -261,6 +262,16 @@ export function SiteHeader() {
                       <path d="M4 21a8 8 0 0116 0" />
                     </svg>
                     Mon profil
+                  </Link>
+                  <Link
+                    href={statsHref}
+                    role="menuitem"
+                    className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                    </svg>
+                    Mes statistiques
                   </Link>
                   <Link
                     href={watchlistHref}

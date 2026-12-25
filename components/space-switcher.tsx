@@ -7,7 +7,7 @@ import { SpaceTabIcon, spaceTabs } from "./space-tab-items";
 
 export type SpaceKey = "film" | "tv";
 
-const SPACE_PAGES = ["/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"];
+const SPACE_PAGES = ["/vus", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"];
 
 function activeSpace(pathname: string, type: string | null): SpaceKey | null {
   if (pathname.startsWith("/series")) return "tv";
@@ -51,6 +51,7 @@ function targetHref(space: SpaceKey, pathname: string, params: URLSearchParams):
     const s = q.toString();
     return s ? `/vus?${s}` : "/vus";
   }
+  if (pathname.startsWith("/stats")) return `/stats?type=${type}`;
   if (pathname.startsWith("/agenda")) return space === "tv" ? "/agenda?type=tv" : "/agenda";
   if (pathname.startsWith("/notes")) return `/notes?type=${type}`;
   if (pathname.startsWith("/sans-compte")) return `/sans-compte?type=${type}`;

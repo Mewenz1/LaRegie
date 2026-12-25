@@ -6,7 +6,9 @@ import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
 import { SortMenu } from "@/components/sort-menu";
 import { WatchedList } from "@/components/watched-list";
+import { WatchedStatsPreview } from "@/components/watched-stats-preview";
 import { loadProfile } from "@/lib/results";
+import { computeWatchedStats, starsOfRating } from "@/lib/stats";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Vus" };
@@ -119,8 +121,9 @@ export default async function WatchedPage({
   const nonRated = profile.entries.filter((e) => e.rating == null);
   const sourceEntries = filtre === "non-notes" ? nonRated : profile.entries;
   const filteredEntries =
-    note == null ? sourceEntries : sourceEntries.filter((e) => e.rating === Math.round(note * 2));
+    note == null ? sourceEntries : sourceEntries.filter((e) => starsOfRating(e.rating) === note);
   const entries = sortEntries(filteredEntries, tri, order);
+  const stats = computeWatchedStats(profile.entries);
   const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   const wanted = Number(Array.isArray(sp.page) ? sp.page[0] : sp.page);
   const page = Number.isFinite(wanted) ? Math.min(Math.max(1, Math.trunc(wanted)), pageCount) : 1;
@@ -136,6 +139,7 @@ export default async function WatchedPage({
     [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => [String(n), pageHref(kind, tri, 1, filtre, order, n)]),
   );
   const clearNoteHref = pageHref(kind, tri, 1, filtre, order);
+  const statsNoteHref = (stars: number) => pageHref(kind, tri, 1, "tous", order, stars);
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
@@ -174,6 +178,14 @@ export default async function WatchedPage({
           />
         </div>
       </header>
+
+      <WatchedStatsPreview
+        stats={stats}
+        kind={kind}
+        hrefFor={statsNoteHref}
+        selected={note}
+        clearHref={clearNoteHref}
+      />
 
       <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Filtrer les titres vus">
         <Link
