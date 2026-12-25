@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { HeaderSearch } from "./header-search";
 import { spaceTabs } from "./space-tab-items";
 
-const SPACE_PAGES = ["/films", "/series", "/vus", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist"];
+const SPACE_PAGES = ["/films", "/series", "/vus", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist", "/personnes"];
 
 /** Espace et onglet en cours, pour la barre transparente de l'en-tête sur ordinateur. */
 function headerSpace(pathname: string, search: string): { kind: "film" | "tv"; active?: string } | null {
