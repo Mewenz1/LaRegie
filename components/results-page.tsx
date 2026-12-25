@@ -131,14 +131,14 @@ export async function ResultsPage({
       {backdrop && (
         <div
           aria-hidden="true"
-          className="hero-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[604px] sm:h-[744px]"
+          className="hero-backdrop pointer-events-none absolute inset-x-0 top-0 -z-10 h-[700px] sm:h-[744px]"
         >
-          {/* Image entière, avec le voile du haut et des côtés ; seul le bas fond dans la page. */}
+          {/* Image entière, avec des voiles plus légers sur mobile ; seul le bas fond dans la page. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={backdrop} alt="" className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-b from-night via-night/65 to-transparent" />
-          <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-night via-night/40 to-transparent sm:w-48" />
-          <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-night via-night/40 to-transparent sm:w-48" />
+          <div className="absolute inset-0 bg-gradient-to-b from-night/80 via-night/45 to-transparent sm:from-night sm:via-night/65" />
+          <div className="absolute inset-y-0 left-0 w-14 bg-gradient-to-r from-night/60 via-night/15 to-transparent sm:w-48 sm:from-night sm:via-night/40" />
+          <div className="absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-night/60 via-night/15 to-transparent sm:w-48 sm:from-night sm:via-night/40" />
         </div>
       )}
       <div className={backdrop ? "mx-auto max-w-6xl px-5 pt-32 sm:pt-36" : undefined}>
