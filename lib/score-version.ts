@@ -6,7 +6,7 @@ import type { MediaKind } from "./types";
  * À augmenter quand le calcul ou ses données changent : les recommandations
  * enregistrées sont alors recalculées automatiquement à la première visite.
  */
-export const SCORE_VERSION = "all-v4";
+export const SCORE_VERSION = "all-v5";
 
 const VERSION_TTL = 1000 * 60 * 60 * 24 * 365 * 5;
 

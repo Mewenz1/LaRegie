@@ -229,12 +229,12 @@ describe("moteur de recommandation", () => {
     expect(toPercent(0)).toBe(2);
     // La courbe garde l'ordre du signal pondéré.
     expect(toPercent(0.6)).toBeGreaterThan(toPercent(0.5));
-    // Films : courbe logistique, 50 % = seuil de recommandation, goût moyen vers 72 %.
-    expect(filmPercent(0.4)).toBe(50);
-    expect(filmPercent(0.5)).toBe(72);
-    expect(filmPercent(0.8)).toBe(98);
+    // Films : courbe logistique, 50 % = seuil de recommandation, goût moyen vers 62 %.
+    expect(filmPercent(0.44)).toBe(50);
+    expect(filmPercent(0.5)).toBe(62);
+    expect(filmPercent(0.8)).toBe(95);
     expect(filmPercent(1)).toBe(99);
-    expect(filmPercent(0)).toBe(2);
+    expect(filmPercent(0)).toBe(3);
     expect(filmPercent(0.7)).toBeGreaterThan(filmPercent(0.6));
   });
 

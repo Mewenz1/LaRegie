@@ -250,7 +250,7 @@ export async function ResultsPage({
           <p className="max-w-3xl text-[11px] leading-relaxed text-faint">
             Comment c&apos;est calculé : {weights}.{" "}
             {kind === "film"
-              ? "Le % compare chaque film à tes propres notes : 50 % = le minimum pour être recommandé, environ 70 % = ton goût moyen, plus haut = au-dessus de ta moyenne."
+              ? "Le % compare chaque film à tes propres notes : 50 % = le minimum pour être recommandé, environ 60 % = ton goût moyen, plus haut = au-dessus de ta moyenne."
               : "Le total est converti en % (50 % = correspondance moyenne)."}{" "}
             Une croix sur une carte exclut le titre des propositions.
             {current ? " Un genre est exclu de cette liste." : ""}

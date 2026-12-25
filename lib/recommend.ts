@@ -25,9 +25,9 @@ import type { EnrichedTitle, MediaKind } from "./types";
  *   (réalisateur : moyenne de ses films comparée à la moyenne du profil ;
  *   réalisateur inconnu = 0,3)
  *
- * 2. Conversion en pourcentage : courbe logistique centrée sur 0,40
+ * 2. Conversion en pourcentage : courbe logistique centrée sur 0,44
  *    (50 % = seuil de recommandation, le goût moyen du profil vaut environ
- *    72 %, le haut de liste dépasse 90 %). Un titre à contre-courant descend
+ *    62 %, le haut de liste approche 85 %). Un titre à contre-courant descend
  *    sous 40 %.
  *
  * SÉRIES — le réalisateur (créateur) ne compte pas. Le goût, les genres, la
@@ -274,9 +274,9 @@ export function toPercent(raw: number): number {
   return Math.round(Math.min(99, Math.max(1, pct)));
 }
 
-/** Films : 50 % = seuil de recommandation, goût moyen du profil vers 72 %, 1 = 99 %. */
-const FILM_CENTER = 0.4;
-const FILM_SLOPE = 9.5;
+/** Films : 50 % = seuil de recommandation, goût moyen du profil vers 62 %, 1 = 99 %. */
+const FILM_CENTER = 0.44;
+const FILM_SLOPE = 8;
 
 export function filmPercent(raw: number): number {
   const pct = 100 / (1 + Math.exp(-FILM_SLOPE * (raw - FILM_CENTER)));

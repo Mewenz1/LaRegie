@@ -79,7 +79,7 @@ export async function loadRecentPicks(
   if (seeds.length === 0 || !hasTmdbKey()) return [];
   const scoringEntries = profile.entries.length ? profile.entries : seeds;
 
-  const cacheKey = `recent-picks:v11:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
+  const cacheKey = `recent-picks:v12:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
     .map((e) => `${e.tmdbId}:${e.rating ?? "x"}`)
     .join(",")}`;
   const cached = await cacheGet<SuggestionView[]>(cacheKey, CACHE_TTL);
