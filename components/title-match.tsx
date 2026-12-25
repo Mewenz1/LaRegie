@@ -6,8 +6,8 @@ import type { MediaKind } from "@/lib/types";
 
 /**
  * % de recommandation d'un titre sur sa fiche.
- * Affiche tout de suite le score TMDB seul, puis le score complet
- * (Letterboxd / Series Graph) quand la réponse arrive, sans bloquer la page.
+ * Le score initial est déjà canonique (TMDB + Letterboxd / Series Graph) ;
+ * le client le confirme ensuite via /api/match, qui applique le même calcul.
  */
 export function TitleMatch({
   kind,

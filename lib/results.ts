@@ -7,8 +7,8 @@ import { watchlistIdsFor } from "./watchlist";
 import { buildExclusions, filterWatched, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { getPrefs, platformSuggestionsKey, type PrefsView } from "./prefs";
 import { parseFrProviders } from "./providers";
+import { canonicalCandidates, scoreTitleIds } from "./match";
 import { buildAffinities, MIN_SCORE, scoreCandidate, type Candidate, type Scored } from "./recommend";
-import { seriesGraphRatings } from "./seriesgraph";
 import { countrySlug, genreSlug, slugify } from "./slug";
 import {
   discoverByCountries,
@@ -19,8 +19,9 @@ import {
   hasTmdbKey,
   watchProvidersFr,
   type DiscoverCandidate,
+  type TmdbTitle,
 } from "./tmdb";
-import type { MediaKind, ProfileView, Provider, SuggestionView } from "./types";
+import type { EnrichedTitle, MediaKind, ProfileView, Provider, SuggestionView } from "./types";
 
 export type SortKey = "score" | "note" | "annee" | "popularite";
 
@@ -33,6 +34,51 @@ function parseJson<T>(value: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+function toEnrichedEntry(e: {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  rating: number | null;
+  poster: string | null;
+  genres: string;
+  countryCode: string | null;
+  countryName: string | null;
+  director: string | null;
+}): EnrichedTitle {
+  return {
+    tmdbId: e.tmdbId,
+    title: e.title,
+    year: e.year,
+    rating: e.rating,
+    poster: e.poster,
+    genres: parseJson<string[]>(e.genres, []),
+    countryCode: e.countryCode,
+    countryName: e.countryName,
+    director: e.director,
+  };
+}
+
+/**
+ * Applique le score canonique à des suggestions : même fiche TMDB, même note
+ * Letterboxd / Series Graph et mêmes affinités que la fiche et la watchlist.
+ */
+async function rescoreCanonical(
+  kind: MediaKind,
+  items: SuggestionView[],
+  entries: EnrichedTitle[],
+): Promise<SuggestionView[]> {
+  if (items.length === 0 || entries.length === 0) return items;
+  const scores = await scoreTitleIds(kind, items.map((i) => i.tmdbId), entries);
+  if (scores.size === 0) return items;
+  return items
+    .map((item) => {
+      const score = scores.get(item.tmdbId);
+      return score == null ? item : { ...item, score };
+    })
+    .filter((item) => item.score >= MIN_SCORE)
+    .sort((a, b) => b.score - a.score);
 }
 
 export async function loadProfile(kind: MediaKind, prefs?: PrefsView): Promise<ProfileView | null> {
@@ -144,9 +190,8 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
       .filter((r) => r.score >= MIN_SCORE)
       .sort((a, b) => b.score - a.score);
   }
-  const mapped = rows
+  let mapped: SuggestionView[] = rows
     .filter((r) => p.includeWatchlist || !r.inWatchlist)
-    .filter((r) => r.score >= MIN_SCORE)
     .map((r) => ({
       id: r.id,
       tmdbId: r.tmdbId,
@@ -171,6 +216,32 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
       inWatchlist: r.inWatchlist,
       demo: profile.source === "demo",
     }));
+
+  if (profile.source === "demo") {
+    mapped = mapped.filter((i) => i.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
+  } else {
+    const entryRows = await db.entry
+      .findMany({
+        where: { profileId: id },
+        select: {
+          tmdbId: true,
+          title: true,
+          year: true,
+          rating: true,
+          poster: true,
+          genres: true,
+          countryCode: true,
+          countryName: true,
+          director: true,
+        },
+      })
+      .catch(() => []);
+    const entries = entryRows.map(toEnrichedEntry);
+    mapped =
+      entries.length > 0
+        ? await rescoreCanonical(kind, mapped, entries)
+        : mapped.filter((i) => i.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
+  }
 
   const { items, removed: removedAtDisplay } = filterWatched(mapped, exclusions);
   // Compte aussi les candidats écartés au moment de la génération.
@@ -215,10 +286,30 @@ export async function loadPlatformSuggestions(kind: MediaKind, prefs: PrefsView)
   const selected = new Set(prefs.platforms);
   const mapped = cached.items
     .filter((r) => prefs.includeWatchlist || !r.inWatchlist)
-    .filter((r) => r.score >= MIN_SCORE)
     .filter((r) => r.providers.some((p) => selected.has(p.code)))
     .map((r) => ({ ...r, mediaKind: kind }));
-  return filterWatched(mapped, exclusions).items;
+  const entryRows = await db.entry
+    .findMany({
+      where: { profileId: id },
+      select: {
+        tmdbId: true,
+        title: true,
+        year: true,
+        rating: true,
+        poster: true,
+        genres: true,
+        countryCode: true,
+        countryName: true,
+        director: true,
+      },
+    })
+    .catch(() => []);
+  const entries = entryRows.map(toEnrichedEntry);
+  const scored =
+    entries.length > 0
+      ? await rescoreCanonical(kind, mapped, entries)
+      : mapped.filter((i) => i.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
+  return filterWatched(scored, exclusions).items;
 }
 
 export type CollectionResult = {
@@ -319,10 +410,17 @@ export async function loadCollection(
   const storedIds = new Set(stored.map((i) => i.tmdbId));
   const titleKeys = new Set(stored.map((i) => `${normalizeTitle(i.title)}|${i.year ?? ""}`));
   const byId = new Map<number, DiscoverCandidate>();
-  const scored: Scored[] = [];
+  const detailById = new Map<number, TmdbTitle>();
+  type PoolEntry = {
+    c: DiscoverCandidate;
+    detail: TmdbTitle;
+    genres: string[];
+    countryName: string | null;
+  };
+  const poolEntries = new Map<number, PoolEntry>();
   const needed = COLLECTION_LIMIT - stored.length;
 
-  // Ajoute les candidats d'une découverte aux scores ; ignore les doublons.
+  // Ajoute les candidats d'une découverte au vivier avec leur fiche TMDB complète.
   async function pull(pages: number) {
     const list =
       type === "genre"
@@ -330,7 +428,7 @@ export async function loadCollection(
         : type === "continent"
           ? await discoverByCountries(kind, continent!.codes, pages)
           : await discoverByCountry(kind, iso!, pages);
-    const ratings = kind === "tv" ? await seriesGraphRatings(list.map((c) => c.tmdbId)) : null;
+    const fresh: DiscoverCandidate[] = [];
     for (const c of list) {
       if (byId.has(c.tmdbId)) continue;
       byId.set(c.tmdbId, c);
@@ -341,28 +439,76 @@ export async function loadCollection(
       if (titleKeys.has(key)) continue;
       const candidateGenres = c.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
       if (candidateGenres.some((n) => exclude.includes(genreSlug(n)))) continue;
-      const candidateCountry = c.countryCode ? countryName(c.countryCode) : type === "pays" ? label : null;
-      const candidate: Candidate = {
-        tmdbId: c.tmdbId,
-        title: c.title,
-        year: c.year,
-        genres: candidateGenres,
-        countryName: candidateCountry,
-        kind,
-        seriesGraph: ratings?.get(c.tmdbId) ?? null,
-        voteAverage: c.voteAverage,
-        voteCount: c.voteCount,
-        seeds: [],
-      };
-      if (isWatched(candidate, exclusions)) continue;
-      titleKeys.add(key);
-      scored.push(scoreCandidate(candidate, affinities));
+      fresh.push(c);
+    }
+    for (let i = 0; i < fresh.length; i += PROVIDER_CHUNK) {
+      const chunk = fresh.slice(i, i + PROVIDER_CHUNK);
+      const found = await Promise.all(
+        chunk.map(async (c) => ({ c, detail: await getTitle(kind, c.tmdbId).catch(() => null) })),
+      );
+      for (const f of found) {
+        if (!f.detail) continue;
+        const detail = f.detail;
+        const key = `${normalizeTitle(detail.title || f.c.title)}|${detail.year ?? f.c.year ?? ""}`;
+        if (titleKeys.has(key)) continue;
+        const genres = detail.genres.length
+          ? detail.genres
+          : f.c.genreIds.map((id) => genreNames.get(id)).filter((n): n is string => Boolean(n));
+        if (genres.some((n) => exclude.includes(genreSlug(n)))) continue;
+        const countryResolved =
+          detail.countryName ?? (f.c.countryCode ? countryName(f.c.countryCode) : type === "pays" ? label : null);
+        if (isWatched({ tmdbId: f.c.tmdbId, title: detail.title, year: detail.year }, exclusions)) continue;
+        titleKeys.add(key);
+        detailById.set(f.c.tmdbId, detail);
+        poolEntries.set(f.c.tmdbId, { c: f.c, detail, genres, countryName: countryResolved });
+      }
     }
   }
 
+  /**
+   * Classe le vivier avec le moteur du site, puis applique le score canonique
+   * (fiche TMDB + Letterboxd / Series Graph) aux meilleurs candidats.
+   */
+  async function selectExtras(): Promise<Scored[]> {
+    const entries = [...poolEntries.values()];
+    if (entries.length === 0) return [];
+    const preliminary = entries
+      .map((entry) => {
+        const candidate: Candidate = {
+          tmdbId: entry.c.tmdbId,
+          title: entry.detail.title || entry.c.title,
+          year: entry.detail.year ?? entry.c.year,
+          genres: entry.genres,
+          countryName: entry.countryName,
+          director: entry.detail.director,
+          kind,
+          voteAverage: entry.detail.voteAverage,
+          voteCount: entry.detail.voteCount,
+          popularity: entry.detail.popularity,
+          seeds: [],
+        };
+        return { entry, score: scoreCandidate(candidate, affinities).score };
+      })
+      .sort((a, b) => b.score - a.score);
+    // Évalue les candidats dans l'ordre du classement, par paquets, avec le score
+    // canonique (fiche TMDB + Letterboxd / Series Graph). Un petit tampon
+    // au-dessus des places à prendre absorbe les écarts de classement.
+    const target = needed + 8;
+    const out: Scored[] = [];
+    for (let i = 0; i < preliminary.length && out.length < target; i += 12) {
+      const batch = preliminary.slice(i, i + 12);
+      const canonical = await canonicalCandidates(kind, batch.map((x) => x.entry.detail));
+      for (const x of batch) {
+        const base = canonical.get(x.entry.c.tmdbId);
+        if (!base) continue;
+        const scored = scoreCandidate({ ...base, seeds: [] }, affinities);
+        if (scored.score >= MIN_SCORE) out.push(scored);
+      }
+    }
+    return out.sort((a, b) => b.score - a.score);
+  }
+
   // Pagination progressive : on s'arrête dès que les 30 places sont prises.
-  // Les titres sous 50 % ne comptent pas dans les places.
-  const kept = () => scored.reduce((n, s) => n + (s.score >= MIN_SCORE ? 1 : 0), 0);
   let failed = false;
   let pages = DISCOVER_PAGES;
   try {
@@ -370,42 +516,38 @@ export async function loadCollection(
   } catch {
     failed = true;
   }
-  while (!failed && kept() < needed && pages < MAX_DISCOVER_PAGES) {
+  let pickedAll = await selectExtras();
+  while (!failed && pickedAll.length < needed && pages < MAX_DISCOVER_PAGES) {
     pages = Math.min(MAX_DISCOVER_PAGES, pages + 2);
     try {
       await pull(pages);
+      pickedAll = await selectExtras();
     } catch {
       failed = true;
     }
   }
-  if (failed && scored.length === 0) {
+  if (failed && poolEntries.size === 0) {
     return { ...base, label, notice: "TMDB ne répond pas : liste limitée aux suggestions enregistrées." };
   }
 
-  const picked = scored
-    .filter((s) => s.score >= MIN_SCORE)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, needed);
+  const picked = pickedAll.slice(0, needed);
 
-  // Disponibilités et réalisateur : six requêtes à la fois, comme à la génération.
+  // Disponibilités : six requêtes à la fois, comme à la génération.
   const providerMap = new Map<number, Provider[]>();
-  const directorMap = new Map<number, string | null>();
-  const directorIdMap = new Map<number, number | null>();
   for (let i = 0; i < picked.length; i += PROVIDER_CHUNK) {
     const chunk = picked.slice(i, i + PROVIDER_CHUNK);
     await Promise.all(
       chunk.map(async (item) => {
         const rawProviders = await watchProvidersFr(kind, item.tmdbId).catch(() => null);
         providerMap.set(item.tmdbId, parseFrProviders(rawProviders));
-        const detail = await getTitle(kind, item.tmdbId).catch(() => null);
-        directorMap.set(item.tmdbId, detail?.director ?? null);
-        directorIdMap.set(item.tmdbId, detail?.directorId ?? null);
       }),
     );
   }
 
   const extras: SuggestionView[] = picked.map((item) => {
     const src = byId.get(item.tmdbId)!;
+    const detail = detailById.get(item.tmdbId);
+    const entry = poolEntries.get(item.tmdbId);
     return {
       id: `extra-${item.tmdbId}`,
       tmdbId: item.tmdbId,
@@ -415,10 +557,10 @@ export async function loadCollection(
       poster: src.poster,
       overview: src.overview,
       genres: item.genres,
-      countryCode: src.countryCode,
+      countryCode: detail?.countryCode ?? src.countryCode ?? null,
       countryName: item.countryName,
-      director: directorMap.get(item.tmdbId) ?? item.director ?? null,
-      directorId: directorIdMap.get(item.tmdbId) ?? item.directorId ?? null,
+      director: item.director ?? entry?.detail.director ?? null,
+      directorId: detail?.directorId ?? entry?.detail.directorId ?? null,
       providers: providerMap.get(item.tmdbId) ?? [],
       score: item.score,
       reason: item.reason,
@@ -426,7 +568,7 @@ export async function loadCollection(
       seedTitle: item.bestSeed?.title ?? null,
       seedRating: item.bestSeed?.rating ?? null,
       voteAverage: item.voteAverage,
-      popularity: src.popularity,
+      popularity: item.popularity ?? src.popularity,
       tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${item.tmdbId}`,
       inWatchlist: watchlistIds.has(item.tmdbId),
     };

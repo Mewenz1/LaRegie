@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 import { userMessage } from "@/lib/errors";
-import { matchCandidate, matchScore } from "@/lib/match";
+import { scoreTitleIds } from "@/lib/match";
 import { loadProfile } from "@/lib/results";
-import { getTitle } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 const MAX_IDS = 24;
-const CONCURRENCY = 4;
 
 /**
- * % de recommandation (score TMDB seul) pour plusieurs titres du profil actif :
+ * % de recommandation canonique pour plusieurs titres du profil actif :
  * POST { kind, ids: number[] } -> { scores: { [tmdbId]: number } }.
- * Les titres sans score (TMDB ne répond pas) sont absents de la réponse.
+ * Même calcul que partout : fiche TMDB complète + Letterboxd (films) ou
+ * Series Graph (séries). Les titres sans score (TMDB ne répond pas) sont absents.
  */
 export async function POST(request: Request) {
   try {
@@ -26,23 +26,15 @@ export async function POST(request: Request) {
 
     const profile = await loadProfile(kind);
     if (!profile) return NextResponse.json({ scores: {} });
-    const entries = profile.entries;
 
+    const found = await scoreTitleIds(kind, ids, profile.entries);
     const scores: Record<number, number> = {};
-    let next = 0;
-    async function worker() {
-      while (next < ids.length) {
-        const id = ids[next++];
-        try {
-          const detail = await getTitle(kind, id);
-          const value = matchScore(matchCandidate(kind, detail), entries);
-          if (Number.isFinite(value)) scores[id] = Math.max(1, Math.min(99, Math.round(value)));
-        } catch {
-          // TMDB ne répond pas pour ce titre : on l'omet.
-        }
+    for (const id of ids) {
+      const value = found.get(id);
+      if (typeof value === "number" && Number.isFinite(value)) {
+        scores[id] = Math.max(1, Math.min(99, Math.round(value)));
       }
     }
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ids.length) }, () => worker()));
     return NextResponse.json({ scores });
   } catch (err) {
     console.error("[match/batch]", err);

@@ -16,7 +16,7 @@ import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
 import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
-import { matchCandidate, matchScore } from "@/lib/match";
+import { scoreTitle } from "@/lib/match";
 import { getViewer } from "@/lib/owner";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { db } from "@/lib/db";
@@ -168,8 +168,8 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
 
   const profileEntries = profile?.entries ?? [];
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
-  // % de recommandation avec la note TMDB seule ; le client le remplace par le score complet.
-  const baseMatch = profile && detail ? matchScore(matchCandidate(kind, detail), profileEntries) : null;
+  // % de recommandation canonique : même fiche TMDB et mêmes notes Letterboxd / Series Graph que partout.
+  const baseMatch = profile && detail ? await scoreTitle(kind, detail, profileEntries) : null;
   const lengthLabel = detail
     ? isFilm
       ? detail.runtime

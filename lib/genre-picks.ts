@@ -3,11 +3,12 @@ import { countryName } from "./countries";
 import { db } from "./db";
 import { buildExclusions, isWatched, parseWatchedKeys, type Exclusions } from "./exclusion";
 import { cachedLetterboxdRating, type LetterboxdRating } from "./letterboxd-rating";
+import { canonicalCandidates } from "./match";
 import { getPrefs } from "./prefs";
 import { parseFrProviders } from "./providers";
-import { buildAffinities, COMMON_PHRASES, MIN_SCORE, TV_MIN_POPULARITY, TV_MIN_VOTES, scoreCandidate, type Affinities, type Candidate } from "./recommend";
+import { buildAffinities, COMMON_PHRASES, MIN_SCORE, TV_MIN_POPULARITY, TV_MIN_VOTES, scoreCandidate, type Affinities, type Candidate, type Scored } from "./recommend";
 import { seriesGraphRatings, type SeriesGraphRating } from "./seriesgraph";
-import { discoverByGenre, genreCatalog, getTitle, hasTmdbKey, watchProvidersFr, type DiscoverCandidate } from "./tmdb";
+import { discoverByGenre, genreCatalog, getTitle, hasTmdbKey, watchProvidersFr, type DiscoverCandidate, type TmdbTitle } from "./tmdb";
 import type { EnrichedTitle, MediaKind, Provider, SuggestionView } from "./types";
 
 /**
@@ -263,7 +264,7 @@ export function genrePickScore(part: number, voteAverage: number, voteCount: num
 
 /** Nombre de titres chargés d'abord, puis ajoutés par paquets au défilement. */
 export const GENRE_PAGE_SIZE = 20;
-const RANK_CACHE_VERSION = "v4";
+const RANK_CACHE_VERSION = "v5";
 const RANK_CACHE_TTL = 1000 * 60 * 60 * 6;
 
 type RankedGenreCandidate = {
@@ -404,10 +405,7 @@ export async function loadGenrePicks(
   if (slice.length === 0) return { liked, avoided, items: [], total };
 
   const providerMap = new Map<number, Provider[]>();
-  const detailMap = new Map<
-    number,
-    { director: string | null; countryCode: string | null; countryName: string | null }
-  >();
+  const fullDetail = new Map<number, TmdbTitle>();
   for (let i = 0; i < slice.length; i += PROVIDER_CHUNK) {
     const chunk = slice.slice(i, i + PROVIDER_CHUNK);
     await Promise.all(
@@ -417,67 +415,40 @@ export async function loadGenrePicks(
           getTitle(kind, candidate.tmdbId).catch(() => null),
         ]);
         providerMap.set(candidate.tmdbId, parseFrProviders(raw));
-        detailMap.set(candidate.tmdbId, {
-          director: detail?.director ?? null,
-          countryCode: detail?.countryCode ?? candidate.countryCode,
-          countryName: detail?.countryName ?? (candidate.countryCode ? countryName(candidate.countryCode) : null),
-        });
+        if (detail) fullDetail.set(candidate.tmdbId, detail);
       }),
     );
   }
 
-  // Score final : même formule que la page Recommandations, avec le réalisateur de la fiche.
-  const sliceIds = slice.map((r) => r.candidate.tmdbId);
-  const letterboxd = new Map<number, LetterboxdRating>();
-  if (kind === "film") {
-    await Promise.all(
-      sliceIds.map(async (id) => {
-        const lb = await cachedLetterboxdRating(id);
-        if (lb) letterboxd.set(id, lb);
-      }),
-    );
+  // Score canonique : fiche TMDB complète + Letterboxd (films) ou Series Graph (séries).
+  const canonical = await canonicalCandidates(kind, [...fullDetail.values()]);
+  const finalEntries: { item: RankedGenreCandidate; c: DiscoverCandidate; detail: TmdbTitle; scored: Scored }[] = [];
+  for (const item of slice) {
+    const c = item.candidate;
+    const detail = fullDetail.get(c.tmdbId);
+    const base = canonical.get(c.tmdbId);
+    if (!detail || !base) continue;
+    const scored = scoreCandidate({ ...base, seeds: [] }, affinities);
+    if (scored.score < MIN_SCORE) continue;
+    finalEntries.push({ item, c, detail, scored });
   }
-  const seriesGraph =
-    kind === "tv" ? await seriesGraphRatings(sliceIds).catch(() => new Map<number, SeriesGraphRating>()) : null;
 
-  const items: SuggestionView[] = slice
-    .map((item) => {
-      const c = item.candidate;
-      const detail = detailMap.get(c.tmdbId);
-      const candidate: Candidate = {
-        tmdbId: c.tmdbId,
-        title: c.title,
-        year: c.year,
-        genres: item.names,
-        countryName: detail?.countryName ?? (c.countryCode ? countryName(c.countryCode) : null),
-        director: detail?.director ?? null,
-        kind,
-        voteAverage: c.voteAverage,
-        voteCount: c.voteCount,
-        popularity: c.popularity,
-        letterboxd: kind === "film" ? letterboxd.get(c.tmdbId) ?? null : null,
-        seriesGraph: kind === "tv" ? seriesGraph?.get(c.tmdbId) ?? null : null,
-        seeds: [],
-      };
-      const score = scoreCandidate(candidate, affinities).score;
-      return { item, c, detail, score };
-    })
-    .filter((x) => x.score >= MIN_SCORE)
-    .sort((a, b) => b.score - a.score || b.c.voteCount - a.c.voteCount)
-    .map(({ item, c, detail, score }) => ({
+  const items: SuggestionView[] = finalEntries
+    .sort((a, b) => b.scored.score - a.scored.score || b.c.voteCount - a.c.voteCount)
+    .map(({ item, c, detail, scored }) => ({
       id: `genre-${kind}-${c.tmdbId}`,
       tmdbId: c.tmdbId,
       mediaKind: kind,
-      title: c.title,
-      year: c.year,
+      title: detail.title || c.title,
+      year: detail.year ?? c.year,
       poster: c.poster,
       overview: c.overview,
-      genres: item.names,
-      countryCode: detail?.countryCode ?? null,
-      countryName: detail?.countryName ?? null,
-      director: detail?.director ?? null,
+      genres: scored.genres,
+      countryCode: detail.countryCode ?? c.countryCode ?? null,
+      countryName: scored.countryName ?? null,
+      director: scored.director ?? null,
       providers: providerMap.get(c.tmdbId) ?? [],
-      score,
+      score: scored.score,
       // Pas de phrase « Parce que tu as noté… » sur les cartes : réalisateur et pays à la place.
       reason: "",
       common:
@@ -485,8 +456,8 @@ export async function loadGenrePicks(
         `Un titre ${item.primary ? `${item.primary.toLowerCase()} ` : ""}bien noté par les spectateurs.`,
       seedTitle: null,
       seedRating: null,
-      voteAverage: c.voteAverage,
-      popularity: c.popularity,
+      voteAverage: detail.voteAverage,
+      popularity: detail.popularity,
       tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${c.tmdbId}`,
     }));
 

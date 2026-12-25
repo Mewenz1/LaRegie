@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { userMessage } from "@/lib/errors";
-import { letterboxdRating } from "@/lib/letterboxd-rating";
-import { matchCandidate, matchScore } from "@/lib/match";
+import { scoreTitle } from "@/lib/match";
 import { loadProfile } from "@/lib/results";
-import { seriesGraphRatings } from "@/lib/seriesgraph";
 import { getTitle } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 /**
- * % de recommandation d'un titre pour le profil actif, avec la note complète :
- * Letterboxd pour les films, Series Graph pour les séries.
- * La fiche affiche d'abord le score TMDB seul, puis le remplace par celui-ci.
+ * % de recommandation canonique d'un titre pour le profil actif :
+ * fiche TMDB complète + Letterboxd (films) ou Series Graph (séries).
+ * Même calcul que la fiche, les recommandations, les collections, la watchlist,
+ * Noter, Par genre et la filmographie.
  */
 export async function GET(request: Request) {
   try {
@@ -24,16 +24,8 @@ export async function GET(request: Request) {
     const [detail, profile] = await Promise.all([getTitle(kind, tmdbId), loadProfile(kind)]);
     if (!profile) return NextResponse.json({ score: null });
 
-    const candidate = matchCandidate(kind, detail);
-    const base = matchScore(candidate, profile.entries);
-    if (kind === "film") {
-      candidate.letterboxd = await letterboxdRating(tmdbId).catch(() => null);
-    } else {
-      const ratings = await seriesGraphRatings([tmdbId]).catch(() => new Map());
-      candidate.seriesGraph = ratings.get(tmdbId) ?? null;
-    }
-    const score = matchScore(candidate, profile.entries);
-    return NextResponse.json({ score, base });
+    const score = await scoreTitle(kind, detail, profile.entries);
+    return NextResponse.json({ score });
   } catch (err) {
     console.error("[match]", err);
     return NextResponse.json({ error: userMessage(err) }, { status: 500 });

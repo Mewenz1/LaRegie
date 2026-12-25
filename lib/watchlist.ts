@@ -1,11 +1,9 @@
 import { db } from "./db";
 import { normalizeTitle } from "./exclusion";
-import { letterboxdRating } from "./letterboxd-rating";
-import { matchCandidate } from "./match";
+import { canonicalCandidates, canonicalScore } from "./match";
 import { getPrefs } from "./prefs";
-import { buildAffinities, scoreCandidate } from "./recommend";
-import { seriesGraphRatings } from "./seriesgraph";
-import { getTitle } from "./tmdb";
+import { buildAffinities } from "./recommend";
+import { getTitle, type TmdbTitle } from "./tmdb";
 import type { EnrichedTitle, MediaKind } from "./types";
 
 /** Watchlist d'un propriétaire (invité ou compte) : titres à voir plus tard. */
@@ -105,8 +103,6 @@ export async function loadWatchlistEnriched(
       }))
     : [];
   const affinities = profile ? buildAffinities(entries) : null;
-  const ratings =
-    kind === "tv" ? await seriesGraphRatings(rows.map((r) => r.tmdbId)).catch(() => new Map()) : null;
 
   const meta = new Map<
     number,
@@ -116,6 +112,7 @@ export async function loadWatchlistEnriched(
 
   const toFetch = rows.filter((r) => r.tmdbId > 0);
   const CHUNK = 6;
+  const details = new Map<number, TmdbTitle>();
   for (let i = 0; i < toFetch.length; i += CHUNK) {
     const chunk = toFetch.slice(i, i + CHUNK);
     await Promise.all(
@@ -126,21 +123,21 @@ export async function loadWatchlistEnriched(
         // De vrais titres récents ont aussi un identifiant au-dessus de 900000 :
         // on ne garde donc le résultat que si le titre correspond.
         if (item.tmdbId >= 900000 && normalizeTitle(detail.title) !== normalizeTitle(item.title)) return;
-        const candidate = matchCandidate(kind, detail);
-        if (kind === "film") {
-          candidate.letterboxd = await letterboxdRating(item.tmdbId).catch(() => null);
-        } else {
-          candidate.seriesGraph = ratings?.get(item.tmdbId) ?? null;
-        }
-        const score = affinities ? scoreCandidate(candidate, affinities).score : null;
-        meta.set(item.tmdbId, {
-          score,
-          voteAverage: detail.voteAverage,
-          runtime: kind === "film" ? detail.runtime : null,
-          seasons: kind === "tv" ? detail.seasons : null,
-        });
+        details.set(item.tmdbId, detail);
       }),
     );
+  }
+
+  // Même calcul que partout : fiche TMDB complète + Letterboxd (films) ou Series Graph (séries).
+  const candidates = affinities ? await canonicalCandidates(kind, [...details.values()]) : new Map();
+  for (const [tmdbId, detail] of details) {
+    const candidate = candidates.get(tmdbId);
+    meta.set(tmdbId, {
+      score: affinities && candidate ? canonicalScore(candidate, affinities) : null,
+      voteAverage: detail.voteAverage,
+      runtime: kind === "film" ? detail.runtime : null,
+      seasons: kind === "tv" ? detail.seasons : null,
+    });
   }
 
   return rows.map((r) => ({

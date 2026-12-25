@@ -1,10 +1,9 @@
 import { cacheGet, cacheSet } from "./cache";
 import { countryCodeFromName, countryName } from "./countries";
 import { buildExclusions, isWatched, type WatchedKey } from "./exclusion";
-import { cachedLetterboxdRating, type LetterboxdRating } from "./letterboxd-rating";
+import { canonicalCandidates, scoreTitleIds } from "./match";
 import { parseFrProviders } from "./providers";
-import { seriesGraphRatings, type SeriesGraphRating } from "./seriesgraph";
-import { MIN_SCORE, TV_MIN_POPULARITY, TV_MIN_VOTES, buildAffinities, scoreCandidate, type Candidate, type SeedLink } from "./recommend";
+import { MIN_SCORE, TV_MIN_POPULARITY, TV_MIN_VOTES, buildAffinities, scoreCandidate, type SeedLink } from "./recommend";
 import {
   discoverByCountry,
   discoverByDirector,
@@ -57,6 +56,19 @@ export function sortByRecency<T extends { id: string; watchedAt: string | null }
   });
 }
 
+/** Réapplique le score canonique à des propositions déjà calculées (cache ou lecture). */
+async function rescorePicks(kind: MediaKind, items: SuggestionView[], entries: EnrichedTitle[]): Promise<SuggestionView[]> {
+  if (items.length === 0) return items;
+  const scores = await scoreTitleIds(kind, items.map((i) => i.tmdbId), entries);
+  if (scores.size === 0) return items;
+  return items
+    .map((item) => {
+      const score = scores.get(item.tmdbId);
+      return score == null ? item : { ...item, score };
+    })
+    .filter((item) => item.score >= MIN_SCORE);
+}
+
 export async function loadRecentPicks(
   kind: MediaKind,
   profile: ProfileView,
@@ -65,12 +77,13 @@ export async function loadRecentPicks(
 ): Promise<SuggestionView[]> {
   const seeds = recentEntries.slice(0, RECENT_SEED_LIMIT);
   if (seeds.length === 0 || !hasTmdbKey()) return [];
+  const scoringEntries = profile.entries.length ? profile.entries : seeds;
 
-  const cacheKey = `recent-picks:v9:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
+  const cacheKey = `recent-picks:v10:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
     .map((e) => `${e.tmdbId}:${e.rating ?? "x"}`)
     .join(",")}`;
   const cached = await cacheGet<SuggestionView[]>(cacheKey, CACHE_TTL);
-  if (cached) return cached;
+  if (cached) return rescorePicks(kind, cached, scoringEntries);
 
   try {
     const exclusions = buildExclusions(watchedKeys.length ? watchedKeys : profile.entries);
@@ -292,7 +305,7 @@ export async function loadRecentPicks(
       return [];
     }
 
-    const affinities = buildAffinities(profile.entries.length ? profile.entries : seeds);
+    const affinities = buildAffinities(scoringEntries);
     const shortlist = [...pool.values()]
       .map((c) => {
         const scored = scoreCandidate(
@@ -341,52 +354,19 @@ export async function loadRecentPicks(
       );
     }
 
-    // Même note de qualité que la page Recommandations : Letterboxd pour les films
-    // (si elle est déjà en cache), Series Graph pour les séries.
-    const shortlistIds = shortlist.map((s) => s.tmdbId);
-    const letterboxd = new Map<number, LetterboxdRating>();
-    let seriesGraph: Map<number, SeriesGraphRating> | null = null;
-    if (kind === "film") {
-      await Promise.all(
-        shortlistIds.map(async (id) => {
-          const lb = await cachedLetterboxdRating(id);
-          if (lb) letterboxd.set(id, lb);
-        }),
-      );
-    } else {
-      seriesGraph = await seriesGraphRatings(shortlistIds).catch(() => new Map());
-    }
+    // Score canonique : fiche TMDB complète + Letterboxd (films) ou Series Graph (séries).
+    const finalDetails = shortlist
+      .map((s) => details.get(s.tmdbId))
+      .filter((d): d is NonNullable<typeof d> => Boolean(d));
+    const canonical = await canonicalCandidates(kind, finalDetails);
 
     const finalScored = shortlist
+      .filter((s) => details.has(s.tmdbId) && canonical.has(s.tmdbId))
       .map((s) => {
         const meta = pool.get(s.tmdbId)!;
-        const d = details.get(s.tmdbId);
-        if (!d) {
-          return {
-            ...s,
-            score: s.score,
-            rank: rankOf(
-              s.score,
-              meta.inCollection,
-              meta.collectionWeight,
-              meta.weight,
-              meta.directorWeight,
-              meta.countryWeight,
-            ),
-          };
-        }
-        const candidate: Candidate = {
-          ...s,
-          title: d.title || s.title,
-          year: d.year ?? s.year,
-          genres: d.genres.length ? d.genres : s.genres,
-          countryName: d.countryName ?? s.countryName,
-          director: d.director ?? null,
-          letterboxd: letterboxd.get(s.tmdbId) ?? null,
-          seriesGraph: seriesGraph?.get(s.tmdbId) ?? null,
-        };
-        const scored = scoreCandidate(candidate, affinities);
-        const score = scored.score;
+        const d = details.get(s.tmdbId)!;
+        const base = canonical.get(s.tmdbId)!;
+        const scored = scoreCandidate({ ...base, seeds: s.seeds, kind }, affinities);
         const rank = rankOf(
           scored.score,
           meta.inCollection,
@@ -403,7 +383,16 @@ export async function loadRecentPicks(
               : meta.countrySeed
                 ? `Même pays que ${meta.countrySeed}, que tu as vu récemment`
                 : scored.reason;
-        return { ...scored, score, rank, reason };
+        return {
+          ...scored,
+          title: d.title || s.title,
+          year: d.year ?? s.year,
+          genres: d.genres.length ? d.genres : s.genres,
+          countryName: d.countryName ?? s.countryName,
+          director: d.director ?? null,
+          rank,
+          reason,
+        };
       })
       .filter((s) => s.score >= MIN_SCORE)
       .sort((a, b) => b.rank - a.rank || b.seeds.length - a.seeds.length)
@@ -434,8 +423,8 @@ export async function loadRecentPicks(
           const seed = s.seeds.find((x) => x.title === seedName) ?? s.bestSeed;
           return seed && !seed.unrated ? seed.rating : null;
         })(),
-        voteAverage: meta.voteAverage,
-        popularity: meta.popularity,
+        voteAverage: d?.voteAverage ?? meta.voteAverage,
+        popularity: d?.popularity ?? meta.popularity,
         tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${s.tmdbId}`,
       };
     });

@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { fetchLetterboxdProfile } from "./letterboxd";
-import { letterboxdRating, type LetterboxdRating } from "./letterboxd-rating";
+import { canonicalCandidates } from "./match";
 import { parseTvTimeFile } from "./tvtime";
 import { parseTraktFile } from "./trakt";
 import { parseLetterboxdFile } from "./letterboxdImport";
@@ -17,6 +17,7 @@ import {
   recommendFromSeed,
   watchProvidersFr,
   type DiscoverCandidate,
+  type TmdbTitle,
 } from "./tmdb";
 import { parseFrProviders } from "./providers";
 import { cacheSet } from "./cache";
@@ -52,10 +53,11 @@ const MIN_SEED_RATING: Record<MediaKind, number> = { film: 9, tv: 7 };
 const COUNTRY_DISCOVERY_LIMIT = 12;
 
 /**
- * Plafond des notes Letterboxd des candidats. Letterboxd répond une requête à la
- * fois (~1 s) : sans plafond, un gros historique dépasse la durée d'une fonction.
+ * Nombre de candidats dont on demande la note Letterboxd complète pour le film.
+ * Letterboxd répond une requête à la fois (~1 s) : on note d'abord les meilleurs
+ * candidats pour que les 60 suggestions enregistrées aient toutes la note complète.
  */
-const LETTERBOXD_RATING_LIMIT = 40;
+const LETTERBOXD_POOL_LIMIT = 72;
 const COUNTRY_DISCOVERY_PAGES = 2;
 const COUNTRY_POOL_LIMIT = 30;
 
@@ -521,8 +523,6 @@ function topCountries(entries: EnrichedTitle[], limit: number): string[] {
 type BuildOptions = {
   /** Note minimale d'une graine (sur 10). Par défaut celle de la source. */
   seedMinRating?: number;
-  /** Évite les requêtes Letterboxd (notes éphémères : réponse rapide). */
-  skipLetterboxd?: boolean;
   /**
    * N'écrit pas les propositions tout de suite : elles sont renvoyées dans `rows`
    * pour un remplacement atomique (l'ancienne liste reste visible pendant le calcul).
@@ -687,6 +687,7 @@ async function buildSuggestions(
   const seriesGraph = kind === "tv" ? await seriesGraphRatings(shortlist.map((c) => c.tmdbId)) : null;
 
   const details = new Map<number, EnrichedTitle>();
+  const tmdbDetails = new Map<number, TmdbTitle>();
   for (let i = 0; i < shortlist.length; i += 6) {
     const chunk = shortlist.slice(i, i + 6);
     const found = await Promise.all(
@@ -702,6 +703,7 @@ async function buildSuggestions(
     for (const f of found) {
       if (!f) continue;
       const [, d] = f;
+      tmdbDetails.set(f[0], d);
       details.set(f[0], {
         tmdbId: d.tmdbId,
         title: d.title,
@@ -716,23 +718,10 @@ async function buildSuggestions(
     }
   }
 
-  // Note Letterboxd des candidats retenus, pour la note de qualité.
-  // Letterboxd ne suit que les films : les séries gardent la note TMDB seule.
-  // politeFetchText sérialise les appels (~1 par seconde) et le cache de 30 jours
-  // évite de relire les mêmes pages à chaque analyse.
-  const letterboxd = new Map<number, LetterboxdRating>();
-  if (kind === "film" && !options.skipLetterboxd) {
-    await Promise.all(
-      shortlist.slice(0, LETTERBOXD_RATING_LIMIT).map(async (c) => {
-        letterboxd.set(c.tmdbId, await letterboxdRating(c.tmdbId));
-      }),
-    );
-  }
-
   const candidates: Candidate[] = shortlist
-    .filter((c) => details.has(c.tmdbId))
+    .filter((c) => details.has(c.tmdbId) && tmdbDetails.has(c.tmdbId))
     .map((c) => {
-      const d = details.get(c.tmdbId)!;
+      const d = tmdbDetails.get(c.tmdbId)!;
       return {
         tmdbId: c.tmdbId,
         title: d.title || c.title,
@@ -741,10 +730,9 @@ async function buildSuggestions(
         countryName: d.countryName,
         director: d.director,
         kind,
-        voteAverage: c.voteAverage,
-        voteCount: c.voteCount,
-        popularity: c.popularity,
-        letterboxd: letterboxd.get(c.tmdbId) ?? null,
+        voteAverage: d.voteAverage,
+        voteCount: d.voteCount,
+        popularity: d.popularity,
         seriesGraph: seriesGraph?.get(c.tmdbId) ?? null,
         seeds: c.seeds,
       };
@@ -757,13 +745,25 @@ async function buildSuggestions(
       return true;
     });
 
+  const rankOptions = { watched, watchlist: new Set<number>(), minVotes: 20 };
   // La watchlist n'est pas exclue ici : elle est stockée avec un drapeau,
   // pour que l'option « Inclure ma watchlist » fonctionne sans refaire l'analyse.
-  const ranked = rankCandidates(candidates, entries, {
-    watched,
-    watchlist: new Set<number>(),
-    minVotes: 20,
-  })
+  // Films : première passe sans Letterboxd pour choisir les candidats à noter,
+  // puis note Letterboxd complète (cache 30 jours) et classement définitif.
+  if (kind === "film") {
+    const pool = rankCandidates(candidates, entries, rankOptions)
+      .filter((c) => c.score >= MIN_SCORE - 5)
+      .slice(0, LETTERBOXD_POOL_LIMIT);
+    const poolDetails = pool
+      .map((c) => tmdbDetails.get(c.tmdbId))
+      .filter((d): d is TmdbTitle => Boolean(d));
+    const canonical = await canonicalCandidates("film", poolDetails);
+    for (const candidate of candidates) {
+      const rated = canonical.get(candidate.tmdbId);
+      if (rated) candidate.letterboxd = rated.letterboxd ?? null;
+    }
+  }
+  const ranked = rankCandidates(candidates, entries, rankOptions)
     .filter((c) => c.score >= MIN_SCORE)
     .slice(0, 60);
 
@@ -784,6 +784,7 @@ async function buildSuggestions(
     const meta = grouped.get(item.tmdbId);
     if (!meta) continue;
     const detail = details.get(item.tmdbId);
+    const full = tmdbDetails.get(item.tmdbId);
     rows.push({
       profileId,
       tmdbId: item.tmdbId,
@@ -804,9 +805,9 @@ async function buildSuggestions(
       seedTmdbId: null,
       seedTitle: item.bestSeed?.title ?? null,
       seedRating: item.bestSeed?.rating ?? null,
-      voteAverage: meta.voteAverage,
-      voteCount: meta.voteCount,
-      popularity: meta.popularity,
+      voteAverage: full?.voteAverage ?? meta.voteAverage,
+      voteCount: full?.voteCount ?? meta.voteCount,
+      popularity: full?.popularity ?? meta.popularity,
       tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${item.tmdbId}`,
     });
   }
@@ -853,7 +854,7 @@ export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId
 
   const rows = await db.entry.findMany({ where: { profileId } });
   if (!rows.length) throw new AnalyzeError("Ce profil n'a aucun titre enregistré. Réimporte ton fichier.");
-  const buildOptions = profile.source === NOTES_SOURCE ? { seedMinRating: 6, skipLetterboxd: true } : undefined;
+  const buildOptions = profile.source === NOTES_SOURCE ? { seedMinRating: 6 } : undefined;
   const entries: EnrichedTitle[] = rows.map((r) => ({
     tmdbId: r.tmdbId,
     title: r.title,
@@ -1512,6 +1513,7 @@ export async function buildPlatformSuggestions(kind: MediaKind, ownerId: string)
   // Fiches détaillées (genres, pays, réalisateur) : six requêtes à la fois.
   const candidates: Candidate[] = [];
   const meta = new Map<number, DiscoverCandidate>();
+  const detailById = new Map<number, TmdbTitle>();
   const poolList = [...pool.values()];
   for (let i = 0; i < poolList.length; i += 6) {
     const chunk = poolList.slice(i, i + 6);
@@ -1529,6 +1531,7 @@ export async function buildPlatformSuggestions(kind: MediaKind, ownerId: string)
       const [c, d] = f;
       if (isWatched({ tmdbId: d.tmdbId, title: d.title, year: d.year }, exclusions)) continue;
       meta.set(c.tmdbId, c);
+      detailById.set(c.tmdbId, d);
       candidates.push({
         tmdbId: c.tmdbId,
         title: d.title || c.title,
@@ -1537,9 +1540,9 @@ export async function buildPlatformSuggestions(kind: MediaKind, ownerId: string)
         countryName: d.countryName,
         director: d.director,
         kind,
-        voteAverage: c.voteAverage,
-        voteCount: c.voteCount,
-        popularity: c.popularity,
+        voteAverage: d.voteAverage,
+        voteCount: d.voteCount,
+        popularity: d.popularity,
         seeds: [],
       });
     }
@@ -1565,8 +1568,25 @@ export async function buildPlatformSuggestions(kind: MediaKind, ownerId: string)
     }
   }
 
-  const items = chosen.map((item) => {
+  // Score canonique : fiche TMDB complète + Letterboxd (films) ou Series Graph (séries).
+  const chosenDetails = chosen
+    .map((item) => detailById.get(item.tmdbId))
+    .filter((d): d is TmdbTitle => Boolean(d));
+  const canonical = await canonicalCandidates(kind, chosenDetails);
+  const platformAffinities = buildAffinities(entries);
+  const finalChosen: typeof chosen = [];
+  for (const item of chosen) {
+    const base = canonical.get(item.tmdbId);
+    if (!base) continue;
+    const scored = scoreCandidate({ ...base, seeds: [] }, platformAffinities);
+    if (scored.score < MIN_SCORE) continue;
+    finalChosen.push({ ...item, ...scored });
+  }
+  finalChosen.sort((a, b) => b.score - a.score);
+
+  const items = finalChosen.map((item) => {
     const src = meta.get(item.tmdbId);
+    const full = detailById.get(item.tmdbId);
     return {
       id: `plat-${kind}-${item.tmdbId}`,
       tmdbId: item.tmdbId,
@@ -1585,8 +1605,8 @@ export async function buildPlatformSuggestions(kind: MediaKind, ownerId: string)
       common: item.common,
       seedTitle: item.bestSeed?.title ?? null,
       seedRating: item.bestSeed?.rating ?? null,
-      voteAverage: src?.voteAverage ?? item.voteAverage,
-      popularity: src?.popularity ?? item.popularity,
+      voteAverage: full?.voteAverage ?? src?.voteAverage ?? item.voteAverage,
+      popularity: full?.popularity ?? src?.popularity ?? item.popularity,
       tmdbLink: `https://www.themoviedb.org/${kind === "film" ? "movie" : "tv"}/${item.tmdbId}`,
       inWatchlist: watchlistIds.has(item.tmdbId),
     };
