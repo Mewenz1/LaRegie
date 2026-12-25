@@ -57,7 +57,7 @@ export function ProfileHero({
       </div>
       <div
         className={`relative mx-auto flex max-w-6xl flex-col justify-end px-5 pb-6 pt-14 sm:min-h-[760px] sm:pb-10 sm:pt-28 ${
-          favourites.length > 0 ? "min-h-[370px]" : "min-h-[260px]"
+          favourites.length > 0 ? "min-h-[430px]" : "min-h-[320px]"
         }`}
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
