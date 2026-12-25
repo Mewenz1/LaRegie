@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
 import { hasSeriesGraphKey } from "@/lib/seriesgraph";
+import { isScoreVersionStale } from "@/lib/score-version";
 import { CountrySelect } from "./country-select";
 import { cleanImportWarning, profileOwnerName } from "@/lib/profile";
 import { GenreExclude } from "./genre-exclude";
@@ -67,6 +68,8 @@ export async function ResultsPage({
     countWatchlist(viewer?.ownerId ?? null, kind),
   ]);
   if (!profile) return <NoProfile kind={kind} />;
+  // Suggestions calculées avec une ancienne formule : recalcul automatique à l'arrivée sur la page.
+  const scoreStale = await isScoreVersionStale(kind, profile);
 
   const rawBackdrop = (kind === "film" ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   // Image en pleine résolution : la version 1280 px devient floue sur un téléphone (grande densité).
@@ -243,7 +246,7 @@ export async function ResultsPage({
             <RefreshButton kind={kind} />
           </div>
 
-          <SuggestionExplorer items={sorted} rateable needsSync={profile.prefsDirty} />
+          <SuggestionExplorer items={sorted} rateable needsSync={profile.prefsDirty || scoreStale} />
           <p className="max-w-3xl text-[11px] leading-relaxed text-faint">
             Comment c&apos;est calculé : {weights}.{" "}
             {kind === "film"

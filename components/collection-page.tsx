@@ -13,6 +13,7 @@ import { excludeGenres } from "@/lib/collections";
 import { loadExcluded, withoutExcluded } from "@/lib/excluded";
 import { getViewer } from "@/lib/owner";
 import { getPrefs } from "@/lib/prefs";
+import { isScoreVersionStale } from "@/lib/score-version";
 import {
   applyPlatformFilter,
   hrefWith,
@@ -55,6 +56,7 @@ export async function CollectionPage({
   const prefs = await getPrefs();
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
+  const scoreStale = await isScoreVersionStale(kind, profile);
 
   const viewer = await getViewer();
   const excludedRows = viewer ? await loadExcluded(viewer.ownerId) : [];
@@ -165,7 +167,7 @@ export async function CollectionPage({
       </div>
 
       <div className="mt-8">
-        <SuggestionExplorer items={items} rateable needsSync={profile.prefsDirty} />
+        <SuggestionExplorer items={items} rateable needsSync={profile.prefsDirty || scoreStale} />
         {items.length === 0 && (
           <p className="mt-4 text-xs text-faint">
             Aucun titre pour ce {type === "genre" ? "genre" : type === "pays" ? "pays" : "continent"} avec les

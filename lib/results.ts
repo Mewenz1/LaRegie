@@ -106,7 +106,44 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
   // Anciens profils : on retombe sur les entrées enrichies.
   const exclusions = buildExclusions(keys.length ? keys : profile.entries);
 
-  const rows = await db.suggestion.findMany({ where: { profileId: id }, orderBy: { score: "desc" } });
+  let rows = await db.suggestion.findMany({ where: { profileId: id }, orderBy: { score: "desc" } });
+  // Démo : les scores enregistrés peuvent dater d'une ancienne formule. La démo
+  // ne se recalcule pas par le réseau : on applique le moteur ici, sans
+  // Letterboxd (ces titres fictifs n'ont pas de note Letterboxd).
+  if (kind === "film" && profile.source === "demo") {
+    const entries = await db.entry.findMany({ where: { profileId: id } }).catch(() => []);
+    const affinities = buildAffinities(
+      entries.map((e) => ({
+        tmdbId: e.tmdbId,
+        title: e.title,
+        year: e.year,
+        rating: e.rating,
+        poster: e.poster,
+        genres: parseJson<string[]>(e.genres, []),
+        countryCode: e.countryCode,
+        countryName: e.countryName,
+        director: e.director,
+      })),
+    );
+    rows = rows
+      .map((r) => {
+        const candidate: Candidate = {
+          tmdbId: r.tmdbId,
+          title: r.title,
+          year: r.year,
+          genres: parseJson<string[]>(r.genres, []),
+          countryName: r.countryName,
+          director: r.director,
+          voteAverage: r.voteAverage,
+          voteCount: r.voteCount,
+          seeds: [],
+          kind: "film",
+        };
+        return { ...r, score: scoreCandidate(candidate, affinities).score };
+      })
+      .filter((r) => r.score >= MIN_SCORE)
+      .sort((a, b) => b.score - a.score);
+  }
   const mapped = rows
     .filter((r) => p.includeWatchlist || !r.inWatchlist)
     .filter((r) => r.score >= MIN_SCORE)

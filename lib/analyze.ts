@@ -29,6 +29,7 @@ import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./e
 import { requireOwner } from "./owner";
 import { getPrefs, platformSuggestionsKey, savePrefs } from "./prefs";
 import { removeFromWatchlist, watchlistIdsFor } from "./watchlist";
+import { isScoreVersionStale, markScoreVersion } from "./score-version";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
 
 export class AnalyzeError extends Error {}
@@ -417,6 +418,7 @@ async function saveAndRecommend(
 
   // Historique partiel : on s'arrête ici, sans aucune suggestion.
   if (!historyComplete) {
+    await markScoreVersion(kind, profileId);
     await activate(kind, profileId, ownerId);
     return { profileId, warning: warnings.join(" ") };
   }
@@ -429,6 +431,7 @@ async function saveAndRecommend(
     await db.profile.update({ where: { id: profileId }, data: { lastError: warnings.join(" ") } });
   }
 
+  await markScoreVersion(kind, profileId);
   await activate(kind, profileId, ownerId);
   return { profileId, warning: warnings.length ? warnings.join(" ") : undefined };
 }
@@ -887,6 +890,7 @@ export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId
       lastError: result.warning ?? (profile.source === NOTES_SOURCE ? null : profile.lastError),
     },
   });
+  await markScoreVersion(kind, profileId);
   if (activateProfile) await activate(kind, profileId, ownerId);
   return { profileId, count: result.count, warning: result.warning };
 }
@@ -1413,7 +1417,10 @@ export async function refreshDirtyProfiles(ownerId: string, kind: MediaKind): Pr
       : notes
         ? { id: notes.id, source: notes.source, prefsDirty: notes.prefsDirty }
         : null;
-  if (!target || !target.prefsDirty) return { rebuilt: 0 };
+  if (!target) return { rebuilt: 0 };
+  // Les suggestions calculées avec une ancienne formule sont recalculées comme les notes modifiées.
+  const stale = await isScoreVersionStale(kind, target);
+  if (!target.prefsDirty && !stale) return { rebuilt: 0 };
   // La démo et les anciens profils Letterboxd ne se recalculent pas depuis la base.
   if (target.source === "demo" || target.source === "letterboxd") return { rebuilt: 0 };
   try {

@@ -76,7 +76,8 @@ export async function savePrefs(patch: Partial<PrefsView>, ownerId?: string | nu
 
 /** Clé de cache des propositions « Mes plateformes » d'un profil (table TmdbCache). */
 export function platformSuggestionsKey(kind: MediaKind, profileId: string, platforms: string[]): string {
-  return `plateformes:${kind}:${profileId}:${[...new Set(platforms)].sort().join(",")}`;
+  // Version de clé : change quand le calcul des pourcentages change, pour ne pas relire un ancien cache.
+  return `plateformes:v2:${kind}:${profileId}:${[...new Set(platforms)].sort().join(",")}`;
 }
 
 /** Liste complète des plateformes FR (films et séries), pour le choix dans le profil. */

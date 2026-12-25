@@ -263,7 +263,7 @@ export function genrePickScore(part: number, voteAverage: number, voteCount: num
 
 /** Nombre de titres chargés d'abord, puis ajoutés par paquets au défilement. */
 export const GENRE_PAGE_SIZE = 20;
-const RANK_CACHE_VERSION = "v3";
+const RANK_CACHE_VERSION = "v4";
 const RANK_CACHE_TTL = 1000 * 60 * 60 * 6;
 
 type RankedGenreCandidate = {
