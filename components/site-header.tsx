@@ -243,16 +243,6 @@ export function SiteHeader() {
                 </div>
                 <div className="p-1.5">
                   <Link
-                    href={`/sans-compte${spaceKind === "tv" ? "?type=tv" : ""}`}
-                    className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent sm:hidden"
-                  >
-                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" />
-                      <circle cx="7.5" cy="7.5" r="1.2" />
-                    </svg>
-                    Par genre
-                  </Link>
-                  <Link
                     href={profileHref}
                     role="menuitem"
                     className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
@@ -292,6 +282,16 @@ export function SiteHeader() {
                       <path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1L3.2 9.4l6.1-.9z" />
                     </svg>
                     Recommandations
+                  </Link>
+                  <Link
+                    href={`/sans-compte${spaceKind === "tv" ? "?type=tv" : ""}`}
+                    className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent sm:hidden"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" />
+                      <circle cx="7.5" cy="7.5" r="1.2" />
+                    </svg>
+                    Par genre
                   </Link>
                   <button
                     type="button"

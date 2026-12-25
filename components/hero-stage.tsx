@@ -12,8 +12,13 @@ type HeroStageProps = {
  * Le bouton coupe la vidéo et affiche l'image fixe, puis relance la lecture.
  */
 export function HeroStage({ credits, children }: HeroStageProps) {
-  const [videoOn, setVideoOn] = useState(true);
+  const [videoOn, setVideoOn] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Mobile : la vidéo reste arrêtée au départ. Ordinateur : lecture automatique.
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 640px)").matches) setVideoOn(true);
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;
