@@ -7,7 +7,9 @@ import { watchlistIdsFor } from "./watchlist";
 import { buildExclusions, filterWatched, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { getPrefs, platformSuggestionsKey, type PrefsView } from "./prefs";
 import { parseFrProviders } from "./providers";
-import { canonicalCandidates, scoreTitleIds } from "./match";
+import { canonicalCandidates } from "./match";
+import { getCachedScores, mergeScoreCache } from "./score-cache";
+import { isScoreVersionStale } from "./score-version";
 import { buildAffinities, MIN_SCORE, scoreCandidate, type Candidate, type Scored } from "./recommend";
 import { countrySlug, genreSlug, slugify } from "./slug";
 import {
@@ -66,12 +68,21 @@ function toEnrichedEntry(e: {
  */
 async function rescoreCanonical(
   kind: MediaKind,
+  profileId: string,
   items: SuggestionView[],
   entries: EnrichedTitle[],
+  opts: { seed?: boolean } = {},
 ): Promise<SuggestionView[]> {
   if (items.length === 0 || entries.length === 0) return items;
-  const scores = await scoreTitleIds(kind, items.map((i) => i.tmdbId), entries);
-  if (scores.size === 0) return items;
+  const ids = items.map((i) => i.tmdbId);
+  let scores = await getCachedScores(kind, profileId, entries, ids);
+  if (opts.seed && scores.size < ids.length) {
+    const seed = new Map(items.filter((i) => i.score != null).map((i) => [i.tmdbId, i.score]));
+    if (seed.size > 0) {
+      await mergeScoreCache(kind, profileId, entries, seed);
+      scores = new Map([...seed, ...scores]);
+    }
+  }
   return items
     .map((item) => {
       const score = scores.get(item.tmdbId);
@@ -237,9 +248,10 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
       })
       .catch(() => []);
     const entries = entryRows.map(toEnrichedEntry);
+    const stale = await isScoreVersionStale(kind, { id, source: profile.source }).catch(() => false);
     mapped =
       entries.length > 0
-        ? await rescoreCanonical(kind, mapped, entries)
+        ? await rescoreCanonical(kind, id, mapped, entries, { seed: !stale })
         : mapped.filter((i) => i.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
   }
 
@@ -307,7 +319,7 @@ export async function loadPlatformSuggestions(kind: MediaKind, prefs: PrefsView)
   const entries = entryRows.map(toEnrichedEntry);
   const scored =
     entries.length > 0
-      ? await rescoreCanonical(kind, mapped, entries)
+      ? await rescoreCanonical(kind, id, mapped, entries, { seed: true })
       : mapped.filter((i) => i.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
   return filterWatched(scored, exclusions).items;
 }
@@ -497,7 +509,7 @@ export async function loadCollection(
     const out: Scored[] = [];
     for (let i = 0; i < preliminary.length && out.length < target; i += 12) {
       const batch = preliminary.slice(i, i + 12);
-      const canonical = await canonicalCandidates(kind, batch.map((x) => x.entry.detail));
+      const canonical = await canonicalCandidates(kind, batch.map((x) => x.entry.detail), { timeoutMs: 2000 });
       for (const x of batch) {
         const base = canonical.get(x.entry.c.tmdbId);
         if (!base) continue;
@@ -575,6 +587,14 @@ export async function loadCollection(
   });
 
   const items = mergeCollection(stored, extras, { exclusions, watchlistIds, limit: COLLECTION_LIMIT });
+  if (extras.length > 0 && profile.source !== "demo") {
+    await mergeScoreCache(
+      kind,
+      profile.id,
+      profile.entries,
+      new Map(items.map((item) => [item.tmdbId, item.score])),
+    ).catch(() => undefined);
+  }
   return { items, pool, removed, historyComplete, label, extended: items.length > stored.length };
 }
 

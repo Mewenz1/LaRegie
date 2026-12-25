@@ -121,11 +121,14 @@ export function SiteHeader() {
     return "film";
   }
 
-  const profileHref = currentSpaceType() === "tv" ? "/profil?type=tv" : "/profil";
+  const spaceKind = currentSpaceType();
+  const profileHref = spaceKind === "tv" ? "/profil?type=tv" : "/profil";
+  const watchlistHref = spaceKind === "tv" ? "/watchlist/series" : "/watchlist";
+  const recoHref = spaceKind === "tv" ? "/series" : "/films";
   const space = headerSpace(pathname, search);
 
   function goEdit() {
-    const suffix = currentSpaceType() === "tv" ? "?type=tv" : "";
+    const suffix = spaceKind === "tv" ? "?type=tv" : "";
     setMenuOpen(false);
     router.push(`/profil/modifier${suffix}`);
   }
@@ -164,6 +167,7 @@ export function SiteHeader() {
                 <Link
                   key={item.key}
                   href={item.href}
+                  prefetch={false}
                   aria-current={on ? "page" : undefined}
                   className={`relative whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors duration-200 [text-shadow:0_1px_10px_rgba(0,0,0,0.65)] ${
                     on ? "text-fg" : "text-fg/70 hover:text-accent"
@@ -199,6 +203,7 @@ export function SiteHeader() {
                 {(pseudo || "M").slice(0, 1).toUpperCase()}
               </span>
               <span className="max-w-[5.5rem] truncate sm:max-w-[9rem]">{pseudo || "Mon profil"}</span>
+              <span className="sr-only">Mon profil</span>
               <svg
                 viewBox="0 0 24 24"
                 className={`h-3.5 w-3.5 transition-transform duration-200 ${menuOpen ? "rotate-180" : ""}`}
@@ -237,8 +242,7 @@ export function SiteHeader() {
                 </div>
                 <div className="p-1.5">
                   <Link
-                    href={`/sans-compte${currentSpaceType() === "tv" ? "?type=tv" : ""}`}
-                    role="menuitem"
+                    href={`/sans-compte${spaceKind === "tv" ? "?type=tv" : ""}`}
                     className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent sm:hidden"
                   >
                     <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -257,6 +261,26 @@ export function SiteHeader() {
                       <path d="M4 21a8 8 0 0116 0" />
                     </svg>
                     Mon profil
+                  </Link>
+                  <Link
+                    href={watchlistHref}
+                    role="menuitem"
+                    className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M6 4h12a1 1 0 011 1v15l-7-4-7 4V5a1 1 0 011-1z" />
+                    </svg>
+                    Watchlist
+                  </Link>
+                  <Link
+                    href={recoHref}
+                    role="menuitem"
+                    className="group flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-fg transition-colors duration-200 hover:bg-raised hover:text-accent"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-faint transition-colors duration-200 group-hover:text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1L3.2 9.4l6.1-.9z" />
+                    </svg>
+                    Recommandations
                   </Link>
                   <button
                     type="button"

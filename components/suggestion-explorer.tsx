@@ -9,7 +9,9 @@ import { COUNTRY_FR } from "@/lib/countries";
 import { formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { Poster } from "./poster";
 import { SeenToggle } from "./seen-toggle";
+import { ScoreBreakdownPanel } from "./score-breakdown";
 import { ScoreRing } from "./score-ring";
+import type { ScoreBreakdown } from "@/lib/recommend";
 import { StarPicker } from "./star-picker";
 import { WatchlistButton } from "./watchlist-button";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
@@ -223,6 +225,23 @@ function DetailPanel({
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [lengthLabel, setLengthLabel] = useState<string | null>(null);
+  const [breakdown, setBreakdown] = useState<ScoreBreakdown | null>(null);
+
+  // Détail du % de correspondance : mêmes composantes que la fiche titre.
+  useEffect(() => {
+    setBreakdown(null);
+    if (item.demo || item.tmdbId <= 0) return;
+    let alive = true;
+    fetch(`/api/match?kind=${item.mediaKind}&id=${item.tmdbId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { breakdown?: ScoreBreakdown } | null) => {
+        if (alive && json?.breakdown && Array.isArray(json.breakdown.parts)) setBreakdown(json.breakdown);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [item.mediaKind, item.tmdbId, item.demo]);
 
   // Durée (film) ou saisons et épisodes (série) : chargés à l'ouverture du panneau.
   useEffect(() => {
@@ -324,6 +343,7 @@ function DetailPanel({
                   <p className="tabular-nums">Note TMDB {item.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10</p>
                 </div>
               </div>
+              <ScoreBreakdownPanel breakdown={breakdown} />
             </div>
           </div>
 
@@ -545,6 +565,8 @@ export function SuggestionExplorer({
     ensure();
   }, [needsSync, ensure]);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const titleRef = useRef<string | null>(null);
+  const restoreFocusRef = useRef<{ title: string; until: number } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rateError, setRateError] = useState<string | null>(null);
   // Titres exclus : retirés de la liste tout de suite, sans attendre le serveur.
@@ -579,7 +601,12 @@ export function SuggestionExplorer({
     setLoadError(null);
     setExhausted(false);
   }, [items, page]);
-  const shown = visible.slice(0, shownCount);
+  const shown = (() => {
+    const pageItems = visible.slice(0, shownCount);
+    const keptIds = new Set(keptItems.map((item) => item.id));
+    const keptAfter = visible.slice(shownCount).filter((item) => keptIds.has(item.id));
+    return keptAfter.length ? [...pageItems, ...keptAfter] : pageItems;
+  })();
   const serverTotal = totalCount != null ? Math.max(totalCount, items.length) : null;
   const totalAvailable =
     serverTotal != null ? Math.max(shown.length, serverTotal - Math.min(hiddenIds.size, serverTotal)) : visible.length;
@@ -677,13 +704,43 @@ export function SuggestionExplorer({
 
   const open = useCallback((item: SuggestionView, el: HTMLButtonElement) => {
     triggerRef.current = el;
+    titleRef.current = item.title;
     setSelected(item);
   }, []);
 
   const close = useCallback(() => {
+    const previous = triggerRef.current;
+    const title = titleRef.current;
     setSelected(null);
-    triggerRef.current?.focus();
+    if (title) restoreFocusRef.current = { title, until: Date.now() + 2500 };
+    const findCurrent = () =>
+      title
+        ? [...document.querySelectorAll<HTMLButtonElement>('article.suggestion-card button[aria-label^="Voir la fiche de "]')].find(
+            (b) => b.getAttribute("aria-label") === `Voir la fiche de ${title}`,
+          ) ?? null
+        : null;
+    const target = previous?.isConnected ? previous : findCurrent();
+    target?.focus();
   }, []);
+
+  // Après une fermeture, un rafraîchissement serveur peut déplacer la carte et
+  // retirer le focus : on le rend au déclencheur tant que l'utilisateur n'a pas
+  // choisi un autre élément.
+  useEffect(() => {
+    if (selected) return;
+    const pending = restoreFocusRef.current;
+    if (!pending || Date.now() > pending.until) return;
+    const label = `Voir la fiche de ${pending.title}`;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.getAttribute("aria-label") !== label) {
+      restoreFocusRef.current = null;
+      return;
+    }
+    const button = [...document.querySelectorAll<HTMLButtonElement>('article.suggestion-card button[aria-label^="Voir la fiche de "]')].find(
+      (b) => b.getAttribute("aria-label") === label,
+    );
+    if (button && active !== button) button.focus();
+  }, [selected, visible]);
 
   // Après le rafraîchissement serveur, un titre retiré ne figure plus dans items :
   // on oublie son identifiant masqué.

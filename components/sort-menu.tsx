@@ -52,40 +52,42 @@ export function SortMenu<T extends string>({
           ▾
         </span>
       </summary>
-      <ul
+      <nav
         aria-label={ariaLabel}
         className="absolute left-0 z-30 mt-2 hidden max-h-64 w-56 max-w-[calc(100vw-2.5rem)] overflow-y-auto rounded-panel border border-line bg-panel-solid/95 p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-xl group-open:block"
       >
-        {options.map((o) => {
-          const on = o.key === value;
-          return (
-            <li key={o.key}>
-              {hrefs ? (
-                <Link
-                  href={hrefs[o.key] ?? "#"}
-                  onClick={close}
-                  aria-current={on ? "true" : undefined}
-                  className={itemClass(on)}
-                >
-                  {o.label}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelect?.(o.key);
-                    close();
-                  }}
-                  aria-current={on ? "true" : undefined}
-                  className={itemClass(on)}
-                >
-                  {o.label}
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+        <ul>
+          {options.map((o) => {
+            const on = o.key === value;
+            return (
+              <li key={o.key}>
+                {hrefs ? (
+                  <Link
+                    href={hrefs[o.key] ?? "#"}
+                    onClick={close}
+                    aria-current={on ? "true" : undefined}
+                    className={itemClass(on)}
+                  >
+                    {o.label}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelect?.(o.key);
+                      close();
+                    }}
+                    aria-current={on ? "true" : undefined}
+                    className={itemClass(on)}
+                  >
+                    {o.label}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </details>
   );
 }

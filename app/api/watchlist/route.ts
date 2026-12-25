@@ -1,9 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { userMessage } from "@/lib/errors";
 import { getViewer, requireOwner } from "@/lib/owner";
+import { warmTitleScore } from "@/lib/score-cache";
 import { addToWatchlist, loadWatchlist, removeFromWatchlist } from "@/lib/watchlist";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 /** Watchlist du propriétaire courant. `?type=film` ou `?type=tv` pour filtrer. */
 export async function GET(request: Request) {
@@ -53,6 +55,7 @@ export async function POST(request: Request) {
       year: Number.isFinite(year) ? Math.trunc(year as number) : null,
       poster,
     });
+    after(() => warmTitleScore(kind, ownerId, tmdbId).catch(() => undefined));
     return NextResponse.json({ ok: true, inWatchlist: true });
   } catch (err) {
     console.error("[watchlist:post]", err);

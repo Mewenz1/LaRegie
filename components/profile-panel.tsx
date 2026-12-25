@@ -71,6 +71,7 @@ export function ProfilePanel({ profile, stats, kind, compactExtras }: Props) {
             kind === "film" ? "from-accent-2 via-accent" : "from-accent via-accent-2"
           }`}
         />
+        <h2 className="label mb-3 text-faint">{kind === "film" ? "Profil films" : "Profil séries"}</h2>
         <dl className="grid grid-cols-3 gap-1 text-center sm:gap-2">
           <div>
             <dt className="label text-[10px] text-faint sm:text-[11px]">Vus</dt>

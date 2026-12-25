@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { normalizeTitle } from "./exclusion";
 import { canonicalCandidates, canonicalScore } from "./match";
+import { getCachedScores, mergeScoreCache } from "./score-cache";
 import { getPrefs } from "./prefs";
 import { buildAffinities } from "./recommend";
 import { getTitle, type TmdbTitle } from "./tmdb";
@@ -103,6 +104,14 @@ export async function loadWatchlistEnriched(
       }))
     : [];
   const affinities = profile ? buildAffinities(entries) : null;
+  const cachedScores = profile
+    ? await getCachedScores(
+        kind,
+        profile.id,
+        entries,
+        rows.map((r) => r.tmdbId),
+      ).catch(() => new Map<number, number>())
+    : new Map<number, number>();
 
   const meta = new Map<
     number,
@@ -128,16 +137,30 @@ export async function loadWatchlistEnriched(
     );
   }
 
-  // Même calcul que partout : fiche TMDB complète + Letterboxd (films) ou Series Graph (séries).
-  const candidates = affinities ? await canonicalCandidates(kind, [...details.values()]) : new Map();
+  // Scores déjà en cache : aucun appel Letterboxd / Series Graph. Les titres
+  // absents sont calculés une fois, puis mémorisés pour les lectures suivantes.
+  const missingDetails = [...details.entries()]
+    .filter(([tmdbId]) => !cachedScores.has(tmdbId))
+    .map(([, detail]) => detail);
+  const candidates =
+    affinities && missingDetails.length
+      ? await canonicalCandidates(kind, missingDetails, { timeoutMs: 2500 })
+      : new Map();
+  const scored = new Map<number, number>();
   for (const [tmdbId, detail] of details) {
+    const cached = cachedScores.get(tmdbId);
     const candidate = candidates.get(tmdbId);
+    const score = cached ?? (affinities && candidate ? canonicalScore(candidate, affinities) : null);
+    if (score != null) scored.set(tmdbId, score);
     meta.set(tmdbId, {
-      score: affinities && candidate ? canonicalScore(candidate, affinities) : null,
+      score,
       voteAverage: detail.voteAverage,
       runtime: kind === "film" ? detail.runtime : null,
       seasons: kind === "tv" ? detail.seasons : null,
     });
+  }
+  if (profile && scored.size > 0) {
+    await mergeScoreCache(kind, profile.id, entries, scored).catch(() => undefined);
   }
 
   return rows.map((r) => ({

@@ -76,11 +76,17 @@ export async function ResultsPage({
   const backdrop = rawBackdrop ? rawBackdrop.replace(/\/w(300|780|1280)\//, "/original/") : null;
   const excludedIds = new Set(excludedRows.filter((r) => r.kind === kind).map((r) => r.tmdbId));
 
-  const [{ items: baseItems, historyComplete }, options, platformPool] = await Promise.all([
+  const platformPool = await loadPlatformSuggestions(kind, prefs);
+  const [{ items: baseItems, historyComplete }, options] = await Promise.all([
     loadSuggestions(kind, prefs),
     platformOptions(kind),
-    loadPlatformSuggestions(kind, prefs),
   ]);
+  const platformMissing =
+    prefs.mode === "only" &&
+    prefs.platforms.length > 0 &&
+    platformPool === null &&
+    profile.source !== "demo" &&
+    historyComplete;
   // « Mes plateformes » : titres cherchés sur les plateformes choisies quand ils existent,
   // sinon les propositions de base filtrées.
   const all = platformPool ?? baseItems;
@@ -179,7 +185,13 @@ export async function ResultsPage({
             compactExtras
             accountName={viewer?.kind === "account" ? viewer.displayName ?? null : null}
           />
-          <PlatformControls options={options} prefs={prefs} kind={kind} version={platformVersion} />
+          <PlatformControls
+            options={options}
+            prefs={prefs}
+            kind={kind}
+            version={platformVersion}
+            platformMissing={platformMissing}
+          />
         </div>
 
         <div className="min-w-0 space-y-6">

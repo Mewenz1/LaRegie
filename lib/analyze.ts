@@ -31,6 +31,7 @@ import { requireOwner } from "./owner";
 import { getPrefs, platformSuggestionsKey, savePrefs } from "./prefs";
 import { removeFromWatchlist, watchlistIdsFor } from "./watchlist";
 import { isScoreVersionStale, markScoreVersion } from "./score-version";
+import { mergeScoreCache, seedSuggestionScores } from "./score-cache";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
 
 export class AnalyzeError extends Error {}
@@ -427,6 +428,12 @@ async function saveAndRecommend(
 
   const watchlistIds = new Set((await db.watchItem.findMany({ where: { profileId } })).map((w) => w.tmdbId));
   const result = await buildSuggestions(kind, profileId, report.titles, watchlistIds, watchedKeys);
+  await seedSuggestionScores(
+    kind,
+    profileId,
+    report.titles,
+    result.rows.map((r) => ({ tmdbId: r.tmdbId, score: r.score ?? 0 })),
+  );
   await db.profile.update({ where: { id: profileId }, data: { excludedCount: result.excluded } });
   if (result.warning) warnings.push(result.warning);
   if (warnings.length) {
@@ -892,6 +899,12 @@ export async function rebuildProfile(kind: MediaKind, profileId: string, ownerId
     },
   });
   await markScoreVersion(kind, profileId);
+  await seedSuggestionScores(
+    kind,
+    profileId,
+    entries,
+    result.rows.map((r) => ({ tmdbId: r.tmdbId, score: r.score ?? 0 })),
+  );
   if (activateProfile) await activate(kind, profileId, ownerId);
   return { profileId, count: result.count, warning: result.warning };
 }
@@ -1612,6 +1625,12 @@ export async function buildPlatformSuggestions(kind: MediaKind, ownerId: string)
     };
   });
   await cacheSet(platformSuggestionsKey(kind, profileId, platforms), { items });
+  await mergeScoreCache(
+    kind,
+    profileId,
+    entries,
+    new Map(finalChosen.map((item) => [item.tmdbId, item.score])),
+  );
   return { count: items.length };
 }
 

@@ -159,6 +159,7 @@ async function openFirstDetail(page: Page) {
 const SPACE_NAV = (kind: "films" | "séries") =>
   `nav[aria-label="Espace ${kind}"] a`;
 const SORT_NAV = 'nav[aria-label="Trier les recommandations"] a';
+const SORT_MENU = 'details:has(nav[aria-label="Trier les recommandations"])';
 
 /** Rectangles des paragraphes visibles dont le texte exact est donné (ou contient le texte). */
 async function visibleParagraph(page: Page, wanted: string, mode: "exact" | "contains" = "exact"): Promise<RectInfo[]> {
@@ -244,14 +245,18 @@ async function main() {
         await assertNoHorizontalOverflow(page, "reco films");
       });
 
-      await caseRun("M05", "Tri mobile : « Trier par : » au-dessus des 4 boutons, sur une ligne", async () => {
+      await caseRun("M05", "Tri mobile : menu « Trier par : » visible et 4 choix dans l'écran", async () => {
         for (const viewport of [MOBILE, MOBILE_SMALL, MOBILE_TINY]) {
           await page.setViewportSize(viewport);
           await visit(page, "/films");
-          const label = await visibleParagraph(page, "Trier par :");
-          assert(label.length === 1, `libellé « Trier par : » visible ${label.length} fois à ${viewport.width}px`);
-          const chips = await assertRowFits(page, SORT_NAV, `boutons de tri à ${viewport.width}px`, 4);
-          assert(label[0].bottom <= chips[0].top + 1, "« Trier par : » n'est pas au-dessus des boutons");
+          const summary = page.locator(`${SORT_MENU} summary`);
+          await summary.waitFor({ state: "visible", timeout: 5000 });
+          assert((await summary.innerText()).includes("Trier par :"), `libellé « Trier par : » absent à ${viewport.width}px`);
+          await summary.click();
+          const chips = await visibleRects(page, SORT_NAV);
+          assert(chips.length === 4, `${chips.length} choix de tri visibles à ${viewport.width}px`);
+          assert(Math.max(...chips.map((r) => r.right)) <= viewport.width + 0.5, `menu de tri hors écran à ${viewport.width}px`);
+          assert(chips.some((r) => r.text === "Recommandation"), `choix Recommandation absent à ${viewport.width}px`);
           await assertNoHorizontalOverflow(page, `reco films à ${viewport.width}px`);
         }
         await page.setViewportSize(MOBILE);
@@ -317,11 +322,13 @@ async function main() {
         assert(stats.bars > 0, "aucune barre dans le graphique");
       });
 
-      await caseRun("M08", "Tri « Note TMDB » : clic mobile, bouton actif et URL mise à jour", async () => {
+      await caseRun("M08", "Tri « Note TMDB » : clic mobile, choix actif et URL mise à jour", async () => {
         await visit(page, "/films");
-        const chip = page.locator(SORT_NAV).filter({ hasText: "Note TMDB" });
         let navigated = false;
         for (let attempt = 0; attempt < 3 && !navigated; attempt++) {
+          await page.locator(`${SORT_MENU} summary`).click();
+          const chip = page.locator(SORT_NAV).filter({ hasText: "Note TMDB" });
+          await chip.waitFor({ state: "visible", timeout: 3000 });
           await chip.click();
           navigated = await page
             .waitForURL(/tri=note/, { timeout: 4000 })
@@ -331,8 +338,9 @@ async function main() {
         assert(navigated, `URL sans tri=note après clic : ${page.url()}`);
         await page.waitForTimeout(300);
         assert(page.url().includes("tri=note"), `URL sans tri=note : ${page.url()}`);
+        await page.locator(`${SORT_MENU} summary`).click();
         const current = await page.locator(`${SORT_NAV}[aria-current="true"]`).innerText();
-        assert(current.trim() === "Note TMDB", `bouton actif : ${current}`);
+        assert(current.trim() === "Note TMDB", `choix actif : ${current}`);
         assert((await page.locator("article.suggestion-card").count()) > 0, "plus de suggestions après le tri");
       });
 
@@ -477,7 +485,7 @@ async function main() {
           );
           const texts = info.tabs.map((t) => t.text);
           assert(
-            texts.join("|") === "Recos|Agenda|Noter|Genres|À voir",
+            texts.join("|") === "Recos|Agenda|Noter|Mes films|À voir",
             `onglets à ${viewport.width}px : ${texts.join("|")}`,
           );
           assert(info.tabs.every((t) => t.top === info.tabs[0].top), `onglets sur plusieurs lignes à ${viewport.width}px`);
@@ -530,7 +538,11 @@ async function main() {
           const body = await mainText(page);
           assert(body.includes("Camille"), `${path} : profil démo absent`);
           assert(body.includes("Notes par étoile"), `${path} : graphique absent`);
-          await assertRowFits(page, SORT_NAV, `tri de ${path}`, 4);
+          const summary = page.locator(`${SORT_MENU} summary`);
+          await summary.waitFor({ state: "visible", timeout: 5000 });
+          await summary.click();
+          const options = await visibleRects(page, SORT_NAV);
+          assert(options.length === 4, `${path} : ${options.length} choix de tri visibles`);
           await assertNoHorizontalOverflow(page, path);
         }
       });
@@ -541,15 +553,14 @@ async function main() {
     {
       const { context, page } = await openContext(browser, DESKTOP, REAL_TOKEN, false);
 
-      await caseRun("D01", "Ordinateur : « Trier par : » au-dessus des boutons, liens d'import en haut", async () => {
+      await caseRun("D01", "Ordinateur : menu « Trier par : » visible, liens d'import en haut", async () => {
         await visit(page, "/films");
-        const label = await visibleParagraph(page, "Trier par :");
-        assert(label.length === 1, `« Trier par : » visible ${label.length} fois sur ordinateur`);
-        const navTop = await page.evaluate(() => {
-          const el = document.querySelector('nav[aria-label="Trier les recommandations"]');
-          return el ? el.getBoundingClientRect().top : -1;
-        });
-        assert(navTop > 0 && label[0].bottom <= navTop + 1, "« Trier par : » n'est pas au-dessus des boutons sur ordinateur");
+        const summary = page.locator(`${SORT_MENU} summary`);
+        await summary.waitFor({ state: "visible", timeout: 5000 });
+        assert((await summary.innerText()).includes("Trier par : Recommandation"), "menu de tri absent sur ordinateur");
+        await summary.click();
+        const options = await visibleRects(page, SORT_NAV);
+        assert(options.length === 4, `${options.length} choix de tri visibles sur ordinateur`);
         const links = (await visibleRects(page, "main a")).filter(
           (r) => r.text.startsWith("Importer un export") || r.text.startsWith("Titres exclus ("),
         );
@@ -628,7 +639,7 @@ async function main() {
             pill: pill ? visible(pill) : false,
           };
         });
-        assert(info.topChips === 5, `${info.topChips} lien(s) en haut, 5 attendus`);
+        assert(info.topChips === 6, `${info.topChips} lien(s) en haut, 6 attendus`);
         assert(
           info.topText.includes("Recommandations") && info.topText.includes("Par genre"),
           `liens du haut : ${info.topText}`,

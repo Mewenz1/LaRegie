@@ -74,10 +74,13 @@ export async function savePrefs(patch: Partial<PrefsView>, ownerId?: string | nu
   });
 }
 
+/** Version des clés de cache « Mes plateformes » (purge des anciennes versions). */
+export const PLATFORM_CACHE_VERSION = "v5";
+
 /** Clé de cache des propositions « Mes plateformes » d'un profil (table TmdbCache). */
 export function platformSuggestionsKey(kind: MediaKind, profileId: string, platforms: string[]): string {
   // Version de clé : change quand le calcul des pourcentages change, pour ne pas relire un ancien cache.
-  return `plateformes:v5:${kind}:${profileId}:${[...new Set(platforms)].sort().join(",")}`;
+  return `plateformes:${PLATFORM_CACHE_VERSION}:${kind}:${profileId}:${[...new Set(platforms)].sort().join(",")}`;
 }
 
 /** Liste complète des plateformes FR (films et séries), pour le choix dans le profil. */

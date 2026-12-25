@@ -1,9 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { AnalyzeError, setSeasonEntry } from "@/lib/analyze";
 import { userMessage } from "@/lib/errors";
 import { requireOwner } from "@/lib/owner";
+import { warmProfileScores } from "@/lib/score-cache";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 /** Enregistre la note et/ou la date de fin d'une saison de série. */
 export async function POST(request: Request) {
@@ -31,6 +33,7 @@ export async function POST(request: Request) {
 
     const { ownerId } = await requireOwner();
     const result = await setSeasonEntry(ownerId, tmdbId, season, change);
+    after(() => warmProfileScores("tv", ownerId).catch(() => undefined));
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof AnalyzeError) {

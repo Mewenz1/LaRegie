@@ -1,5 +1,5 @@
 import { letterboxdRating } from "./letterboxd-rating";
-import { buildAffinities, scoreCandidate, type Affinities, type Candidate } from "./recommend";
+import { buildAffinities, scoreBreakdown, scoreCandidate, type Affinities, type Candidate, type ScoreBreakdown } from "./recommend";
 import { seriesGraphRatings, type SeriesGraphRating } from "./seriesgraph";
 import { getTitle, type TmdbTitle } from "./tmdb";
 import type { EnrichedTitle, MediaKind } from "./types";
@@ -65,27 +65,48 @@ export async function canonicalCandidate(kind: MediaKind, detail: TmdbTitle): Pr
 export async function canonicalCandidates(
   kind: MediaKind,
   details: TmdbTitle[],
+  opts: { timeoutMs?: number } = {},
 ): Promise<Map<number, Candidate>> {
   const out = new Map<number, Candidate>();
   const list = details.filter((d) => Number.isInteger(d.tmdbId) && d.tmdbId > 0);
   if (list.length === 0) return out;
   if (kind === "tv") {
-    const ratings = await seriesGraphRatings(list.map((d) => d.tmdbId)).catch(
+    const work = seriesGraphRatings(list.map((d) => d.tmdbId)).catch(
       () => new Map<number, SeriesGraphRating>(),
     );
+    const ratings = opts.timeoutMs
+      ? await Promise.race([work, new Promise<null>((resolve) => setTimeout(() => resolve(null), opts.timeoutMs))])
+      : await work;
     for (const detail of list) {
       const candidate = matchCandidate(kind, detail);
-      candidate.seriesGraph = ratings.get(detail.tmdbId) ?? null;
+      if (ratings) candidate.seriesGraph = ratings.get(detail.tmdbId) ?? null;
       out.set(detail.tmdbId, candidate);
     }
     return out;
   }
-  await Promise.all(
+  // Films : Letterboxd est poli (une requête à la fois). Pour les listes qui ne
+  // doivent pas attendre, on garde le score sans note externe au-delà du délai.
+  const work = Promise.all(
     list.map(async (detail) => {
       out.set(detail.tmdbId, await canonicalCandidate(kind, detail));
     }),
   );
-  return out;
+  if (!opts.timeoutMs) {
+    await work;
+    return out;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const done = await Promise.race([
+    work.then(() => true),
+    new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), opts.timeoutMs);
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
+  if (done) return out;
+  const fallback = new Map<number, Candidate>();
+  for (const detail of list) fallback.set(detail.tmdbId, matchCandidate(kind, detail));
+  return fallback;
 }
 
 /** Charge les fiches TMDB d'une liste d'identifiants (six requêtes à la fois). */
@@ -140,4 +161,16 @@ export async function scoreTitle(
   const aff = affinities ?? buildAffinities(entries);
   const candidate = await canonicalCandidate(kind, detail);
   return canonicalScore(candidate, aff);
+}
+
+/** Score canonique et détail du calcul d'un titre (fiche, panneau détail). */
+export async function scoreTitleWithBreakdown(
+  kind: MediaKind,
+  detail: TmdbTitle,
+  entries: EnrichedTitle[],
+  affinities?: Affinities,
+): Promise<ScoreBreakdown> {
+  const aff = affinities ?? buildAffinities(entries);
+  const candidate = await canonicalCandidate(kind, detail);
+  return scoreBreakdown({ ...candidate, seeds: [] }, aff);
 }

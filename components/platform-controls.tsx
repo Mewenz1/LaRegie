@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import type { PlatformMode, PrefsView } from "@/lib/prefs";
 import type { MediaKind } from "@/lib/types";
 
@@ -20,12 +20,15 @@ export function PlatformControls({
   prefs,
   kind,
   version,
+  platformMissing = false,
 }: {
   options: Option[];
   prefs: PrefsView;
   kind: MediaKind;
   /** Change quand la liste ou les préférences rendues par le serveur changent. */
   version: string;
+  /** Mode « Mes plateformes » sans liste en cache : on la recalcule automatiquement. */
+  platformMissing?: boolean;
 }) {
   const router = useRouter();
   const isFilm = kind === "film";
@@ -34,6 +37,7 @@ export function PlatformControls({
   const [hint, setHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const [autoTried, setAutoTried] = useState(false);
   const editHref = isFilm ? "/profil/modifier#plateformes" : "/profil/modifier?type=tv#plateformes";
   const names = prefs.platforms.map((code) => options.find((o) => o.code === code)?.name ?? code);
   const modes: { value: PlatformMode; label: string; hint: string }[] = [
@@ -51,6 +55,35 @@ export function PlatformControls({
   useEffect(() => {
     setRefreshing(false);
   }, [version]);
+
+  const runPlatformBuild = useCallback(async () => {
+    setRefreshing(true);
+    setError(null);
+    try {
+      // Cherche jusqu'à 60 titres sur les plateformes choisies, sans toucher aux propositions de base.
+      const res = await fetch("/api/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, scope: "platforms" }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string; warning?: string };
+      if (!res.ok) setError(json.error || "Actualisation impossible.");
+      else if (json.warning) setError(json.warning);
+    } catch {
+      setError("Actualisation impossible.");
+    }
+    startTransition(() => router.refresh());
+    // Filet de sécurité si la liste rendue ne change pas (démo, erreur).
+    window.setTimeout(() => setRefreshing(false), 1500);
+  }, [kind, router, startTransition]);
+
+  // Mode « Mes plateformes » sans cache (nouvelle version de clé, profil ancien) :
+  // la liste se reconstruit toute seule une fois, sans clic.
+  useEffect(() => {
+    if (!platformMissing || autoTried || mode !== "only" || !prefs.platforms.length) return;
+    setAutoTried(true);
+    void runPlatformBuild();
+  }, [platformMissing, autoTried, mode, prefs.platforms.length, runPlatformBuild]);
 
   async function save(patch: Record<string, unknown>) {
     const res = await fetch("/api/prefs", {
@@ -94,6 +127,7 @@ export function PlatformControls({
       return;
     }
     setRefreshing(true);
+    setAutoTried(true);
     try {
       await save({ mode: "only" });
       setMode("only");
@@ -102,22 +136,7 @@ export function PlatformControls({
       setError(err instanceof Error ? err.message : "Enregistrement impossible.");
       return;
     }
-    try {
-      // Cherche jusqu'à 60 titres sur les plateformes choisies, sans toucher aux propositions de base.
-      const res = await fetch("/api/refresh", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, scope: "platforms" }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { error?: string; warning?: string };
-      if (!res.ok) setError(json.error || "Actualisation impossible.");
-      else if (json.warning) setError(json.warning);
-    } catch {
-      setError("Actualisation impossible.");
-    }
-    startTransition(() => router.refresh());
-    // Filet de sécurité si la liste rendue ne change pas (démo, erreur).
-    window.setTimeout(() => setRefreshing(false), 1500);
+    await runPlatformBuild();
   }
 
   const status = !prefs.platforms.length
@@ -183,6 +202,24 @@ export function PlatformControls({
             />
             <span>{isFilm ? "Chargement des films…" : "Chargement des séries…"}</span>
           </p>
+        )}
+        {platformMissing && !refreshing && (
+          <div className="mt-3 rounded-card border border-line-soft bg-inset px-3 py-2">
+            <p className="text-[11px] leading-relaxed text-muted">
+              Ta liste « Mes plateformes » n&apos;est pas encore calculée : la liste de base filtrée s&apos;affiche en
+              attendant.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAutoTried(true);
+                void runPlatformBuild();
+              }}
+              className="mt-2 rounded-full border border-line px-3 py-1.5 text-[11px] text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
+            >
+              Calculer ma liste plateformes
+            </button>
+          </div>
         )}
         <p className="mt-3 text-[11px] leading-relaxed text-faint">{status}</p>
         <p className="mt-2 text-[11px] leading-relaxed text-muted">

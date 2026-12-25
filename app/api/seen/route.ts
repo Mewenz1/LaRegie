@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { AnalyzeError, markSeen } from "@/lib/analyze";
 import { userMessage } from "@/lib/errors";
 import { requireOwner } from "@/lib/owner";
+import { warmProfileScores } from "@/lib/score-cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
     }
     const { ownerId } = await requireOwner();
     const result = await markSeen(ownerId, kind, tmdbId, body.seen);
+    after(() => warmProfileScores(kind, ownerId).catch(() => undefined));
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     if (err instanceof AnalyzeError) {

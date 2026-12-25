@@ -16,7 +16,7 @@ import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
 import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
-import { scoreTitle } from "@/lib/match";
+import { getCachedScores } from "@/lib/score-cache";
 import { getViewer } from "@/lib/owner";
 import { frWatchLink, parseFrProviders, providerLabelForType } from "@/lib/providers";
 import { db } from "@/lib/db";
@@ -168,8 +168,14 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
 
   const profileEntries = profile?.entries ?? [];
   const analysis = analyzeTitle(view, profileEntries, detail, kind);
-  // % de recommandation canonique : même fiche TMDB et mêmes notes Letterboxd / Series Graph que partout.
-  const baseMatch = profile && detail ? await scoreTitle(kind, detail, profileEntries) : null;
+  // Titre déjà vu : le % de recommandation est masqué.
+  const alreadySeen = Boolean(entry);
+  // % de recommandation lu dans le cache du profil : aucun appel Letterboxd bloquant.
+  // S'il manque, le client le demande à /api/match après l'affichage de la page.
+  const cachedMatch =
+    profile && detail && !alreadySeen
+      ? (await getCachedScores(kind, profile.id, profileEntries, [tmdbId]).catch(() => new Map())).get(tmdbId) ?? null
+      : null;
   const lengthLabel = detail
     ? isFilm
       ? detail.runtime
@@ -387,11 +393,21 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
         </div>
 
         <aside className="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {baseMatch != null && (
-            <section className="card-surface p-5" aria-label="Recommandation pour toi">
-              <TitleMatch kind={kind} tmdbId={tmdbId} initial={baseMatch} />
+          {alreadySeen && entry ? (
+            <section className="card-surface p-5" aria-label="Déjà vu">
+              <p className="label text-accent">Déjà vu</p>
+              <p className="mt-1 font-display text-2xl uppercase leading-none">
+                {entry.rating != null ? `Ta note : ${formatNote10(entry.rating)}` : "Vu, non noté"}
+              </p>
+              <p className="mt-2 text-[11px] leading-relaxed text-faint">
+                Le pourcentage de recommandation est masqué pour les titres déjà vus.
+              </p>
             </section>
-          )}
+          ) : profile && detail ? (
+            <section className="card-surface p-5" aria-label="Recommandation pour toi">
+              <TitleMatch kind={kind} tmdbId={tmdbId} initial={cachedMatch} />
+            </section>
+          ) : null}
 
           <section className="card-surface p-5" aria-labelledby="analyse">
             <h2 id="analyse" className="label text-accent">

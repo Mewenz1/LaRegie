@@ -354,29 +354,94 @@ export function taste(candidate: Candidate, affinities: Affinities): number {
   return Math.min(1, Math.max(0, (mean - 5) / 4));
 }
 
-export function scoreCandidate(candidate: Candidate, affinities: Affinities): Scored {
+export type ScorePartKey = "taste" | "genres" | "countries" | "director" | "quality" | "popularity";
+
+export type ScorePart = {
+  key: ScorePartKey;
+  label: string;
+  /** Part dans le score total (0 à 1). */
+  weight: number;
+  /** Valeur de la composante (0 à 1). */
+  value: number;
+  /** Explication courte et chiffrée. */
+  detail: string;
+};
+
+export type ScoreBreakdown = { score: number; parts: ScorePart[] };
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+const fmt1 = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt0 = (n: number) => Math.round(n).toLocaleString("fr-FR");
+
+function qualityDetail(candidate: Candidate): string {
+  const tmdb = `TMDB ${fmt1(candidate.voteAverage)}/10 (${fmt0(candidate.voteCount)} votes)`;
+  if ((candidate.kind ?? "film") === "tv") {
+    return candidate.seriesGraph && candidate.seriesGraph.rating > 0
+      ? `${tmdb} · Series Graph ${fmt1(candidate.seriesGraph.rating)}/10`
+      : `${tmdb} · sans note Series Graph`;
+  }
+  return candidate.letterboxd && candidate.letterboxd.rating > 0
+    ? `${tmdb} · Letterboxd ${fmt1(candidate.letterboxd.rating)}/5 (${fmt0(candidate.letterboxd.count)} notes)`
+    : `${tmdb} · sans note Letterboxd`;
+}
+
+/** Détail chiffré du score : mêmes composantes et mêmes poids que scoreCandidate. */
+export function scoreBreakdown(candidate: Candidate, affinities: Affinities): ScoreBreakdown {
   const kind = candidate.kind ?? "film";
+  const parts: ScorePart[] = [];
   let score: number;
   if (kind === "tv") {
-    // Séries : pas de réalisateur ; goût, notes et popularité pèsent plus lourd.
-    const t = taste(candidate, affinities);
-    const g = genreAffinity(candidate.genres, affinities);
-    const c = countryAffinity(candidate.countryName, affinities);
-    const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd, candidate.seriesGraph);
-    const raw = 0.3 * t + 0.22 * g + 0.09 * c + 0.27 * q + 0.12 * popularityFactor(candidate.popularity);
+    const t = clamp01(taste(candidate, affinities));
+    const g = clamp01(genreAffinity(candidate.genres, affinities));
+    const c = clamp01(countryAffinity(candidate.countryName, affinities));
+    const q = clamp01(quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd, candidate.seriesGraph));
+    const p = clamp01(popularityFactor(candidate.popularity));
+    const raw = 0.3 * t + 0.22 * g + 0.09 * c + 0.27 * q + 0.12 * p;
     score = toPercent(raw);
+    const knownGenres = candidate.genres.filter((genre) => affinities.genreNote.has(genre));
+    parts.push(
+      { key: "taste", label: "Ton goût", weight: 0.3, value: t, detail: knownGenres.length ? `Genres notés : ${knownGenres.join(", ")}` : "Aucun genre connu dans ton historique" },
+      { key: "genres", label: "Genres", weight: 0.22, value: g, detail: candidate.genres.length ? candidate.genres.join(", ") : "Genres inconnus" },
+      { key: "countries", label: "Pays", weight: 0.09, value: c, detail: candidate.countryName ? `Pays : ${candidate.countryName}` : "Pays inconnu" },
+      { key: "quality", label: "Qualité", weight: 0.27, value: q, detail: qualityDetail(candidate) },
+      { key: "popularity", label: "Popularité TMDB", weight: 0.12, value: p, detail: `Popularité ${fmt1(candidate.popularity ?? 0)}` },
+    );
   } else {
-    const t = filmTaste(candidate, affinities);
-    const g = filmGenreAffinity(candidate.genres, affinities);
-    const c = filmCountryAffinity(candidate.countryName, affinities);
-    const q = filmQuality(candidate);
-    const raw =
-      affinities.directorCount >= 5
-        ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * filmDirectorAffinity(candidate.director, affinities) + 0.2 * q
-        : 0.3 * t + 0.25 * g + 0.25 * c + 0.2 * q;
+    const withDirector = affinities.directorCount >= 5;
+    const t = clamp01(filmTaste(candidate, affinities));
+    const g = clamp01(filmGenreAffinity(candidate.genres, affinities));
+    const c = clamp01(filmCountryAffinity(candidate.countryName, affinities));
+    const q = clamp01(filmQuality(candidate));
+    const d = withDirector ? clamp01(filmDirectorAffinity(candidate.director, affinities)) : 0;
+    const raw = withDirector
+      ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * d + 0.2 * q
+      : 0.3 * t + 0.25 * g + 0.25 * c + 0.2 * q;
     score = filmPercent(raw);
+    const knownGenres = candidate.genres.filter((genre) => affinities.genreNote.has(genre));
+    const directorNote = candidate.director ? affinities.directorNote.get(candidate.director) : undefined;
+    parts.push(
+      { key: "taste", label: "Ton goût", weight: withDirector ? 0.25 : 0.3, value: t, detail: knownGenres.length ? `Genres notés : ${knownGenres.join(", ")}` : "Aucun genre connu dans ton historique" },
+      { key: "genres", label: "Genres", weight: withDirector ? 0.2 : 0.25, value: g, detail: candidate.genres.length ? candidate.genres.join(", ") : "Genres inconnus" },
+      { key: "countries", label: "Pays", weight: withDirector ? 0.2 : 0.25, value: c, detail: candidate.countryName ? `Pays : ${candidate.countryName}` : "Pays inconnu" },
+    );
+    if (withDirector) {
+      parts.push({
+        key: "director",
+        label: "Réalisateur",
+        weight: 0.15,
+        value: d,
+        detail: candidate.director
+          ? `Réalisateur : ${candidate.director}${directorNote != null ? ` (ta moyenne ${fmt1(directorNote)}/10)` : ""}`
+          : "Réalisateur inconnu",
+      });
+    }
+    parts.push({ key: "quality", label: "Qualité", weight: 0.2, value: q, detail: qualityDetail(candidate) });
   }
+  return { score, parts };
+}
 
+export function scoreCandidate(candidate: Candidate, affinities: Affinities): Scored {
+  const { score } = scoreBreakdown(candidate, affinities);
   const bestSeed = [...candidate.seeds].sort((a, b) => b.rating - a.rating)[0] ?? null;
   return {
     ...candidate,

@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { findNotesProfile } from "@/lib/analyze";
 import { db } from "@/lib/db";
 import { userMessage } from "@/lib/errors";
 import { requireOwner } from "@/lib/owner";
 import { getPrefs } from "@/lib/prefs";
+import { warmProfileScores } from "@/lib/score-cache";
+
+export const maxDuration = 300;
 
 export const runtime = "nodejs";
 
@@ -60,6 +63,7 @@ export async function POST(request: Request) {
         await db.profile.update({ where: { id: notes.id }, data: { prefsDirty: true } }).catch(() => undefined);
       }
     }
+    after(() => warmProfileScores(kind, ownerId).catch(() => undefined));
     return NextResponse.json({ ok: true, rating });
   } catch (err) {
     console.error("[entry-rating]", err);

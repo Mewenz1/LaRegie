@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { userMessage } from "@/lib/errors";
-import { scoreTitle } from "@/lib/match";
 import { loadProfile } from "@/lib/results";
+import { getTitleBreakdownCached } from "@/lib/score-cache";
 import { getTitle } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
@@ -24,8 +24,9 @@ export async function GET(request: Request) {
     const [detail, profile] = await Promise.all([getTitle(kind, tmdbId), loadProfile(kind)]);
     if (!profile) return NextResponse.json({ score: null });
 
-    const score = await scoreTitle(kind, detail, profile.entries);
-    return NextResponse.json({ score });
+    // Score canonique + détail du calcul ; le score est mémorisé pour le profil.
+    const breakdown = await getTitleBreakdownCached(kind, profile.id, profile.entries, detail);
+    return NextResponse.json({ score: breakdown.score, breakdown });
   } catch (err) {
     console.error("[match]", err);
     return NextResponse.json({ error: userMessage(err) }, { status: 500 });

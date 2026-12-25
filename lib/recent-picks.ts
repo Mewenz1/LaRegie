@@ -1,7 +1,8 @@
 import { cacheGet, cacheSet } from "./cache";
 import { countryCodeFromName, countryName } from "./countries";
 import { buildExclusions, isWatched, type WatchedKey } from "./exclusion";
-import { canonicalCandidates, scoreTitleIds } from "./match";
+import { canonicalCandidates } from "./match";
+import { getCachedScores, mergeScoreCache } from "./score-cache";
 import { parseFrProviders } from "./providers";
 import { MIN_SCORE, TV_MIN_POPULARITY, TV_MIN_VOTES, buildAffinities, scoreCandidate, type SeedLink } from "./recommend";
 import {
@@ -36,6 +37,8 @@ const DETAIL_LIMIT = 12;
 const SEED_BATCH = 5;
 /** Fiches et disponibilités traitées en même temps. */
 const DETAIL_BATCH = 6;
+/** Version des clés de cache des propositions récentes (purge des anciennes versions). */
+export const RECENT_PICKS_CACHE_VERSION = "v12";
 /** Durée de vie du résultat en base (6 h) : recalculé dès que les titres récents changent. */
 const CACHE_TTL = 1000 * 60 * 60 * 6;
 
@@ -56,17 +59,22 @@ export function sortByRecency<T extends { id: string; watchedAt: string | null }
   });
 }
 
-/** Réapplique le score canonique à des propositions déjà calculées (cache ou lecture). */
-async function rescorePicks(kind: MediaKind, items: SuggestionView[], entries: EnrichedTitle[]): Promise<SuggestionView[]> {
+/** Réapplique le score canonique en cache à des propositions déjà calculées, sans réseau. */
+async function rescorePicks(
+  kind: MediaKind,
+  profileId: string,
+  items: SuggestionView[],
+  entries: EnrichedTitle[],
+): Promise<SuggestionView[]> {
   if (items.length === 0) return items;
-  const scores = await scoreTitleIds(kind, items.map((i) => i.tmdbId), entries);
-  if (scores.size === 0) return items;
+  const scores = await getCachedScores(kind, profileId, entries, items.map((i) => i.tmdbId));
   return items
     .map((item) => {
       const score = scores.get(item.tmdbId);
       return score == null ? item : { ...item, score };
     })
-    .filter((item) => item.score >= MIN_SCORE);
+    .filter((item) => item.score >= MIN_SCORE)
+    .sort((a, b) => b.score - a.score);
 }
 
 export async function loadRecentPicks(
@@ -79,11 +87,11 @@ export async function loadRecentPicks(
   if (seeds.length === 0 || !hasTmdbKey()) return [];
   const scoringEntries = profile.entries.length ? profile.entries : seeds;
 
-  const cacheKey = `recent-picks:v12:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
+  const cacheKey = `recent-picks:${RECENT_PICKS_CACHE_VERSION}:${kind}:${profile.id}:${profile.entries.length}:${watchedKeys.length}:${seeds
     .map((e) => `${e.tmdbId}:${e.rating ?? "x"}`)
     .join(",")}`;
   const cached = await cacheGet<SuggestionView[]>(cacheKey, CACHE_TTL);
-  if (cached) return rescorePicks(kind, cached, scoringEntries);
+  if (cached) return rescorePicks(kind, profile.id, cached, scoringEntries);
 
   try {
     const exclusions = buildExclusions(watchedKeys.length ? watchedKeys : profile.entries);
@@ -358,7 +366,7 @@ export async function loadRecentPicks(
     const finalDetails = shortlist
       .map((s) => details.get(s.tmdbId))
       .filter((d): d is NonNullable<typeof d> => Boolean(d));
-    const canonical = await canonicalCandidates(kind, finalDetails);
+    const canonical = await canonicalCandidates(kind, finalDetails, { timeoutMs: 2000 });
 
     const finalScored = shortlist
       .filter((s) => details.has(s.tmdbId) && canonical.has(s.tmdbId))
@@ -430,6 +438,9 @@ export async function loadRecentPicks(
     });
 
     await cacheSet(cacheKey, items);
+    await mergeScoreCache(kind, profile.id, scoringEntries, new Map(items.map((item) => [item.tmdbId, item.score]))).catch(
+      () => undefined,
+    );
     return items;
   } catch (err) {
     console.error("[recent-picks]", kind, err);

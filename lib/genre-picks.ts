@@ -264,7 +264,9 @@ export function genrePickScore(part: number, voteAverage: number, voteCount: num
 
 /** Nombre de titres chargés d'abord, puis ajoutés par paquets au défilement. */
 export const GENRE_PAGE_SIZE = 20;
-const RANK_CACHE_VERSION = "v7";
+/** Version des clés de cache du classement par genre (purge des anciennes versions). */
+export const GENRE_RANK_CACHE_VERSION = "v7";
+const RANK_CACHE_VERSION = GENRE_RANK_CACHE_VERSION;
 const RANK_CACHE_TTL = 1000 * 60 * 60 * 6;
 
 type RankedGenreCandidate = {
@@ -421,7 +423,7 @@ export async function loadGenrePicks(
   }
 
   // Score canonique : fiche TMDB complète + Letterboxd (films) ou Series Graph (séries).
-  const canonical = await canonicalCandidates(kind, [...fullDetail.values()]);
+  const canonical = await canonicalCandidates(kind, [...fullDetail.values()], { timeoutMs: 2000 });
   const finalEntries: { item: RankedGenreCandidate; c: DiscoverCandidate; detail: TmdbTitle; scored: Scored }[] = [];
   for (const item of slice) {
     const c = item.candidate;

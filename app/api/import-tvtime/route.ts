@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { importTvTime } from "@/lib/analyze";
 import { userMessage } from "@/lib/errors";
+import { requireOwner } from "@/lib/owner";
+import { warmProfileScores } from "@/lib/score-cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -19,7 +21,9 @@ export async function POST(request: Request) {
     if (!/\.(csv|zip)$/i.test(name)) {
       return NextResponse.json({ error: "Format non pris en charge : utilise un fichier CSV ou ZIP." }, { status: 400 });
     }
+    const { ownerId } = await requireOwner();
     const result = await importTvTime(name, new Uint8Array(await file.arrayBuffer()));
+    after(() => warmProfileScores("tv", ownerId).catch(() => undefined));
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     console.error("[import-tvtime]", err);

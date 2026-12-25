@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { userMessage } from "@/lib/errors";
-import { scoreTitleIds } from "@/lib/match";
 import { loadProfile } from "@/lib/results";
+import { getCanonicalScores } from "@/lib/score-cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     const profile = await loadProfile(kind);
     if (!profile) return NextResponse.json({ scores: {} });
 
-    const found = await scoreTitleIds(kind, ids, profile.entries);
+    const found = await getCanonicalScores(kind, profile.id, profile.entries, ids);
     const scores: Record<number, number> = {};
     for (const id of ids) {
       const value = found.get(id);

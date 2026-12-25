@@ -10,6 +10,7 @@
     "test": "bun test",
     "test:mobile:db": "bun run tests/mobile-db-setup.ts",
     "test:mobile": "bun run tests/mobile-ui.ts",
+    "cache:purge": "bun run scripts/purge-cache.ts",
     "db:push": "prisma db push",
     "db:seed": "bun run prisma/seed.ts",
     "cf:build": "opennextjs-cloudflare build",

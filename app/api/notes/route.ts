@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { AnalyzeError, findNotesProfile, rateTitle, unrateTitle } from "@/lib/analyze";
 import { db } from "@/lib/db";
 import { userMessage } from "@/lib/errors";
 import { requireOwner } from "@/lib/owner";
+import { warmProfileScores } from "@/lib/score-cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
     // stars: null = retirer la note.
     if (body.stars === null) {
       const result = await unrateTitle(ownerId, kind, tmdbId);
+      after(() => warmProfileScores(kind, ownerId).catch(() => undefined));
       return NextResponse.json({ ok: true, ...result });
     }
     const stars = Number(body.stars);
@@ -33,6 +35,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Choisis une note entre 0,5 et 5 étoiles." }, { status: 400 });
     }
     const result = await rateTitle(ownerId, kind, tmdbId, stars);
+    after(() => warmProfileScores(kind, ownerId).catch(() => undefined));
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
     if (err instanceof AnalyzeError) {
