@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildAffinities, computeStats, rankCandidates, scoreCandidate, taste, toPercent } from "../lib/recommend";
+import { buildAffinities, computeStats, filmPercent, rankCandidates, scoreCandidate, taste, toPercent } from "../lib/recommend";
 import type { EnrichedTitle } from "../lib/types";
 
 const entries: EnrichedTitle[] = [
@@ -54,37 +54,55 @@ describe("moteur de recommandation", () => {
       voteCount: 500,
       seeds: [],
     };
+    // Séries : goût inchangé (moyenne des genres ramenée de 0 à 1).
     expect(taste(candidat, aff)).toBeCloseTo(1);
     expect(taste({ ...candidat, genres: ["Inconnu"] }, aff)).toBeCloseTo(0.4);
   });
 
-  test("un profil à 9/10 dépasse un profil à 8/10 sur le même candidat", () => {
-    const profil = (rating: number) =>
+  test("un profil sévère et un profil généreux donnent le même score pour un même écart de goût", () => {
+    const profil = (aime: number, aimeMoins: number) =>
       buildAffinities([
         {
           tmdbId: 1,
-          title: "Note",
+          title: "Aimé",
           year: 2020,
-          rating,
+          rating: aime,
           poster: null,
           genres: ["Drame"],
           countryCode: "FR",
           countryName: "France",
         },
+        {
+          tmdbId: 2,
+          title: "Moins aimé",
+          year: 2021,
+          rating: aimeMoins,
+          poster: null,
+          genres: ["Comédie"],
+          countryCode: "FR",
+          countryName: "France",
+        },
       ]);
-    const candidat = {
+    const candidat = (genre: string) => ({
       tmdbId: 50,
       title: "Candidat",
       year: 2021,
-      genres: ["Drame"],
+      genres: [genre],
       countryName: "Japon",
       voteAverage: 7,
       voteCount: 500,
       seeds: [],
-    };
-    const neuf = scoreCandidate(candidat, profil(9));
-    const huit = scoreCandidate(candidat, profil(8));
-    expect(neuf.score).toBeGreaterThan(huit.score);
+    });
+    // Profil sévère : 7/10 et 5,5/10 (moyenne 6,25). Profil généreux : 9/10 et 7,5/10 (moyenne 8,25).
+    const severe = profil(7, 5.5);
+    const genereux = profil(9, 7.5);
+    expect(scoreCandidate(candidat("Drame"), severe).score).toBe(scoreCandidate(candidat("Drame"), genereux).score);
+    expect(scoreCandidate(candidat("Drame"), severe).score).toBeGreaterThan(
+      scoreCandidate(candidat("Comédie"), severe).score,
+    );
+    expect(scoreCandidate(candidat("Comédie"), genereux).score).toBeLessThan(
+      scoreCandidate(candidat("Drame"), genereux).score,
+    );
   });
 
   test("phase B : le réalisateur du profil ajoute des points", () => {
@@ -160,7 +178,7 @@ describe("moteur de recommandation", () => {
     const france = scoreCandidate({ ...base, countryName: "France" }, aff);
     const japon = scoreCandidate({ ...base, countryName: "Japon" }, aff);
     expect(france.score).toBeGreaterThan(japon.score);
-    expect(france.score - japon.score).toBeGreaterThanOrEqual(5);
+    expect(france.score - japon.score).toBeGreaterThanOrEqual(3);
   });
 
   test("un pays peu fourni mais bien noté passe devant un gros pays moyen", () => {
@@ -204,13 +222,19 @@ describe("moteur de recommandation", () => {
   });
 
   test("le score est converti en pourcentage lisible", () => {
-    // Correspondance moyenne : 50 %. Haut de liste : 90 % et plus.
+    // Séries : courbe logistique, correspondance moyenne : 50 %.
     expect(toPercent(0.52)).toBe(50);
     expect(toPercent(0.77)).toBe(86);
     expect(toPercent(1)).toBe(97);
     expect(toPercent(0)).toBe(2);
     // La courbe garde l'ordre du signal pondéré.
     expect(toPercent(0.6)).toBeGreaterThan(toPercent(0.5));
+    // Films : échelle linéaire autour du goût moyen du profil (50 %).
+    expect(filmPercent(0.5)).toBe(50);
+    expect(filmPercent(0.8)).toBe(83);
+    expect(filmPercent(1)).toBe(99);
+    expect(filmPercent(0)).toBe(1);
+    expect(filmPercent(0.7)).toBeGreaterThan(filmPercent(0.6));
   });
 
   test("un genre aimé n'est plus dilué par les genres inconnus", () => {

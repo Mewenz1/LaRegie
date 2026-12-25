@@ -132,6 +132,7 @@ export async function loadSuggestions(kind: MediaKind, prefs?: PrefsView): Promi
       popularity: r.popularity,
       tmdbLink: r.tmdbLink,
       inWatchlist: r.inWatchlist,
+      demo: profile.source === "demo",
     }));
 
   const { items, removed: removedAtDisplay } = filterWatched(mapped, exclusions);

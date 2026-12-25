@@ -47,6 +47,7 @@ function affinitiesFromGenres(liked: { option: GenreOption; note: number }[]): A
     genres,
     countries: new Map(),
     directors: new Map(),
+    directorNote: new Map(),
     genreNote,
     countryNote: new Map(),
     profileNote: 7.5,

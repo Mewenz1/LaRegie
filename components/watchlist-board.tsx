@@ -161,7 +161,7 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
                   >
                     {item.title}
                   </span>
-                  <span className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-none text-faint">
+                  <span className="mt-2 flex flex-nowrap items-center gap-x-1 overflow-hidden whitespace-nowrap text-[10px] leading-none text-faint sm:gap-x-1.5 sm:text-[11px]">
                     {item.year != null && <span className="tabular-nums">{item.year}</span>}
                     {isFilm && item.runtime ? (
                       <>

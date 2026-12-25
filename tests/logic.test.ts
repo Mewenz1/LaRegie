@@ -342,6 +342,7 @@ describe("recommandations : raisons, consensus et statistiques", () => {
       genres: new Map([["Drame", 1]]),
       countries: new Map(),
       directors: new Map(),
+      directorNote: new Map(),
       genreNote: new Map([["Drame", 9]]),
       countryNote: new Map(),
       profileNote: 8,

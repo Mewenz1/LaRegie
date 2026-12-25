@@ -28,7 +28,7 @@ import { averageSeasonRatings } from "./seasons";
 import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { requireOwner } from "./owner";
 import { getPrefs, platformSuggestionsKey, savePrefs } from "./prefs";
-import { watchlistIdsFor } from "./watchlist";
+import { removeFromWatchlist, watchlistIdsFor } from "./watchlist";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
 
 export class AnalyzeError extends Error {}
@@ -1009,6 +1009,8 @@ export async function rateTitle(ownerId: string, kind: MediaKind, tmdbId: number
   await syncNotesProfile(profileId, true);
   // Un titre noté n'a plus besoin d'être exclu : il sort déjà des propositions.
   await db.excludedTitle.deleteMany({ where: { ownerId, kind, tmdbId } }).catch(() => undefined);
+  // Un titre vu disparaît de la watchlist.
+  await removeFromWatchlist(ownerId, kind, tmdbId).catch(() => undefined);
 
   // Un titre noté est aussi marqué comme vu dans le profil actif (import),
   // pour apparaître dans « Vus » et sortir des listes.
@@ -1204,6 +1206,7 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
     });
     await syncNotesProfile(profileId, true);
     await db.suggestion.deleteMany({ where: { profileId, tmdbId } }).catch(() => undefined);
+    await removeFromWatchlist(ownerId, kind, tmdbId).catch(() => undefined);
     if (await shouldActivateNotes(ownerId, kind, profileId)) await activate(kind, profileId, ownerId);
     return { seen: true };
   }
@@ -1212,6 +1215,7 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
     where: { profileId_tmdbId: { profileId: target.id, tmdbId } },
     select: { id: true },
   });
+  await removeFromWatchlist(ownerId, kind, tmdbId).catch(() => undefined);
   if (existing) return { seen: true };
   await db.entry.create({ data: { profileId: target.id, tmdbId, ...data } });
   if (target.source === NOTES_SOURCE) {

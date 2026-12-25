@@ -41,17 +41,24 @@ export function ProfileHero({
       <div className="absolute inset-0">
         {backdrop ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={backdrop} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+          <img
+            src={backdrop}
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full object-cover object-[50%_28%] sm:object-center"
+          />
         ) : (
           <div aria-hidden="true" className="h-full w-full bg-gradient-to-br from-halo via-night to-night" />
         )}
-        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night via-night/55 to-night/30" />
-        <div aria-hidden="true" className="absolute inset-y-0 left-0 w-20 bg-gradient-to-r from-night/55 to-transparent sm:w-40" />
+        {/* Voile du bas plus dense sur mobile : le pseudo reste lisible sur l'image. */}
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night via-night/65 to-night/15 sm:via-night/50 sm:to-night/25" />
+        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-night/60 to-transparent sm:h-32" />
+        <div aria-hidden="true" className="absolute inset-y-0 left-0 hidden w-40 bg-gradient-to-r from-night/55 to-transparent sm:block" />
       </div>
-      <div className="relative mx-auto flex min-h-[340px] max-w-6xl flex-col justify-end px-5 pb-10 pt-24 sm:min-h-[760px]">
+      <div className="relative mx-auto flex min-h-[420px] max-w-6xl flex-col justify-end px-5 pb-8 pt-28 sm:min-h-[760px] sm:pb-10">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <div className="min-w-0 max-w-2xl">
-            <h1 className="font-display text-[clamp(2.75rem,7vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em]">
+            <h1 className="font-display text-[clamp(2.5rem,11vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em] [text-shadow:0_2px_24px_rgba(0,0,0,0.45)]">
               {pseudo || (isFilm ? "Ton espace films." : "Ton espace séries.")}
             </h1>
           </div>

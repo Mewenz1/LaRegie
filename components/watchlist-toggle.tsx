@@ -39,13 +39,29 @@ export function WatchlistToggle({ initial, count }: { initial: boolean; count: n
         aria-pressed={on}
         disabled={busy}
         onClick={() => void toggle()}
-        title="Afficher aussi les titres de ta watchlist dans les recommandations"
-        className={`whitespace-nowrap px-2.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
-          on ? "chip chip-active" : "chip"
+        title={
+          on
+            ? "Masquer les titres de ta watchlist dans les recommandations"
+            : "Afficher aussi les titres de ta watchlist dans les recommandations"
+        }
+        className={`inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[10px] transition-colors duration-200 sm:px-3 sm:text-[11px] ${
+          on ? "chip chip-active text-fg" : "chip text-muted"
         } disabled:opacity-60`}
       >
-        {busy ? "Mise à jour…" : "Watchlist incluse"}
-        {count > 0 && <span className="ml-1 tabular-nums opacity-80">({count})</span>}
+        <span
+          aria-hidden="true"
+          className={`relative inline-block h-3 w-5 shrink-0 rounded-full border transition-colors duration-200 ${
+            on ? "border-accent-2 bg-accent-2/25" : "border-line bg-inset"
+          }`}
+        >
+          <span
+            className={`absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full transition-all duration-200 ${
+              on ? "left-[9px] bg-accent-2" : "left-[2px] bg-faint"
+            }`}
+          />
+        </span>
+        Watchlist incluse
+        {count > 0 && <span className="tabular-nums opacity-80">({count})</span>}
       </button>
       {error && (
         <span className="text-[11px] text-accent-2" role="alert">

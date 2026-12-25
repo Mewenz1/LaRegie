@@ -64,6 +64,8 @@ export type SuggestionView = {
   tmdbLink: string | null;
   /** Le titre est dans la watchlist du propriétaire. */
   inWatchlist?: boolean;
+  /** Titre de la démo (identifiant TMDB fictif, sans fiche réelle). */
+  demo?: boolean;
 };
 
 export type ProfileView = {

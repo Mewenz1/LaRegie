@@ -308,8 +308,10 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
         </div>
       </header>
 
+      {/* Mobile : résumé, casting et plateformes, puis reco / analyse / repères, puis images.
+          Ordinateur : colonne de gauche (infos puis images) et colonne de droite (reco / analyse / repères). */}
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-10">
+        <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-1">
           <section aria-labelledby="resume">
             <h2 id="resume" className="label text-faint">
               Résumé
@@ -382,47 +384,9 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
             )}
           </section>
 
-          <section aria-labelledby="images">
-            <h2 id="images" className="label text-faint">
-              Images
-            </h2>
-            <p className="mt-1 text-[11px] text-faint">
-              Photos {isFilm ? "du film" : "de la série"} et affiches, fournies par TMDB.
-            </p>
-            <ImageGallery title={view.title} backdrops={images.backdrops} posters={images.posters} />
-          </section>
-
-          {isFilm && similar.length > 0 && (
-            <section aria-labelledby="similaires">
-              <h2 id="similaires" className="label text-faint">
-                Films similaires
-              </h2>
-              <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
-                {similar.map((film) => (
-                  <li key={film.tmdbId}>
-                    <Link
-                      href={`/films/${film.tmdbId}`}
-                      aria-label={`Voir la fiche de ${film.title}`}
-                      className="group block overflow-hidden rounded-card border border-line bg-panel transition-colors duration-200 hover:border-accent"
-                    >
-                      <span className="block aspect-[2/3] overflow-hidden bg-raised">
-                        <Poster title={film.title} poster={film.poster} kindLabel="Film" year={film.year} tmdbId={film.tmdbId} kind="film" />
-                      </span>
-                      <span className="block px-2 pb-2 pt-1.5">
-                        <span className="block truncate font-display text-[12px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
-                          {film.title}
-                        </span>
-                        <span className="mt-0.5 block text-[10px] text-faint">{film.year ?? "—"}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
 
-        <aside className="space-y-4">
+        <aside className="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           {baseMatch != null && (
             <section className="card-surface p-5" aria-label="Recommandation pour toi">
               <TitleMatch kind={kind} tmdbId={tmdbId} initial={baseMatch} />
@@ -488,6 +452,47 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
           </div>
 
         </aside>
+
+        <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-2">
+          <section aria-labelledby="images">
+            <h2 id="images" className="label text-faint">
+              Images
+            </h2>
+            <p className="mt-1 text-[11px] text-faint">
+              Photos {isFilm ? "du film" : "de la série"} et affiches, fournies par TMDB.
+            </p>
+            <ImageGallery title={view.title} backdrops={images.backdrops} posters={images.posters} />
+          </section>
+
+          {isFilm && similar.length > 0 && (
+            <section aria-labelledby="similaires">
+              <h2 id="similaires" className="label text-faint">
+                Films similaires
+              </h2>
+              <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
+                {similar.map((film) => (
+                  <li key={film.tmdbId}>
+                    <Link
+                      href={`/films/${film.tmdbId}`}
+                      aria-label={`Voir la fiche de ${film.title}`}
+                      className="group block overflow-hidden rounded-card border border-line bg-panel transition-colors duration-200 hover:border-accent"
+                    >
+                      <span className="block aspect-[2/3] overflow-hidden bg-raised">
+                        <Poster title={film.title} poster={film.poster} kindLabel="Film" year={film.year} tmdbId={film.tmdbId} kind="film" />
+                      </span>
+                      <span className="block px-2 pb-2 pt-1.5">
+                        <span className="block truncate font-display text-[12px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+                          {film.title}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] text-faint">{film.year ?? "—"}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       </div>
     </main>
   );

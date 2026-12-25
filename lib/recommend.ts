@@ -5,28 +5,36 @@ import type { EnrichedTitle, MediaKind } from "./types";
  *
  * Score de correspondance (0–100), en deux temps.
  *
- * 1. Signal pondéré, entre 0 et 1 :
+ * FILMS — les composantes sont relatives à la moyenne des notes du profil
+ * (0,5 = niveau habituel de la personne, 1 = 3 points/10 au-dessus, 0 = 3
+ * points/10 en dessous). Un profil sévère et un profil généreux obtiennent
+ * donc les mêmes pourcentages pour un même écart de goût.
+ *
+ * 1. Signal pondéré, chaque composante entre 0 et 1, centrée sur 0,5 :
  *   30 % goût             (moyenne des notes du profil pour les genres du candidat,
- *                          ramenée de 0 à 1 : (moyenne - 5) / 4 ; 0,4 si aucun genre connu)
- *   25 % affinité de genre (60 % meilleur genre, 40 % moyenne des genres)
- *   25 % affinité de pays  (moyenne des notes du pays, pas son volume ; ramenée vers
- *                          la moyenne du profil quand le pays a peu de films)
+ *                          comparée à la moyenne du profil ; 0,4 si aucun genre connu)
+ *   25 % affinité de genre (60 % meilleur genre, 40 % moyenne des genres ;
+ *                          genre inconnu = 0,3)
+ *   25 % affinité de pays  (note moyenne du pays, lissée vers la moyenne du profil
+ *                          quand le pays a peu de films, puis comparée à cette moyenne)
  *   20 % qualité          (50 % note TMDB, 50 % note Letterboxd ; chacune est une
  *                          moyenne bayésienne : le nombre de votes la rend fiable)
  *
  * Phase B — quand au moins 5 entrées ont un réalisateur :
  *   25 % goût · 20 % genre · 20 % pays · 15 % réalisateur · 20 % qualité
- *   (affinité de réalisateur en racine carrée : un seul film aimé compte déjà)
+ *   (réalisateur : moyenne de ses films comparée à la moyenne du profil ;
+ *   réalisateur inconnu = 0,3)
  *
- * Séries : le réalisateur (créateur) ne compte pas. Le goût, les genres, la
+ * 2. Conversion en pourcentage : linéaire, 0,5 (goût moyen) = 50 %, chaque
+ *    écart de 0,1 = 11 points. Le haut de liste dépasse 85 %, un titre à
+ *    contre-courant descend sous 40 %.
+ *
+ * SÉRIES — le réalisateur (créateur) ne compte pas. Le goût, les genres, la
  * qualité et la popularité comptent : 30 % goût · 22 % genres · 9 % pays ·
  * 27 % qualité (note TMDB + note communautaire Series Graph) · 12 % popularité
  * TMDB. La popularité (échelle logarithmique, 100 = 1) fait remonter les séries
- * connues et écarte les séries confidentielles.
- *
- * 2. Conversion en pourcentage : courbe logistique centrée sur 0,52, donc un
- *    candidat moyen affiche 50 % et le haut de la liste se détache. La courbe
- *    ne change pas l'ordre, elle rend seulement le nombre lisible.
+ * connues et écarte les séries confidentielles. Conversion par courbe
+ * logistique centrée sur 0,52 (un candidat moyen affiche 50 %).
  *
  * Les notes de Letterboxd pèsent déjà dans le goût (genreNote), donc le consensus
  * des graines ne fait plus partie de la somme. Il sert seulement au texte de
@@ -38,6 +46,8 @@ export type Affinities = {
   countries: Map<string, number>;
   /** Affinité de réalisateur, pondérée par la note (même règle que les genres). */
   directors: Map<string, number>;
+  /** Note moyenne du profil pour chaque réalisateur, lissée vers la moyenne du profil. */
+  directorNote: Map<string, number>;
   /** Note moyenne du profil sur 10 pour chaque genre (étoiles x2). */
   genreNote: Map<string, number>;
   /** Note moyenne du profil sur 10 pour chaque pays, ramenée vers la moyenne du profil. */
@@ -58,6 +68,8 @@ export function buildAffinities(entries: EnrichedTitle[]): Affinities {
   const noteCount = new Map<string, number>();
   const countryNoteSum = new Map<string, number>();
   const countryNoteCount = new Map<string, number>();
+  const directorNoteSum = new Map<string, number>();
+  const directorNoteCount = new Map<string, number>();
   let noteTotal = 0;
   let noteEntries = 0;
   let directorCount = 0;
@@ -80,6 +92,8 @@ export function buildAffinities(entries: EnrichedTitle[]): Affinities {
     }
     if (entry.director) {
       directors.set(entry.director, (directors.get(entry.director) ?? 0) + weight);
+      directorNoteSum.set(entry.director, (directorNoteSum.get(entry.director) ?? 0) + entry.rating);
+      directorNoteCount.set(entry.director, (directorNoteCount.get(entry.director) ?? 0) + 1);
       directorCount++;
     }
   }
@@ -97,10 +111,19 @@ export function buildAffinities(entries: EnrichedTitle[]): Affinities {
     countryNote.set(name, (sum + COUNTRY_PRIOR_FILMS * profileNote) / (count + COUNTRY_PRIOR_FILMS));
   }
 
+  // Moyenne par réalisateur, lissée vers la moyenne du profil (poids d'un film).
+  const directorNote = new Map<string, number>();
+  for (const name of directors.keys()) {
+    const count = directorNoteCount.get(name) ?? 0;
+    const sum = directorNoteSum.get(name) ?? 0;
+    directorNote.set(name, (sum + profileNote) / (count + 1));
+  }
+
   return {
     genres,
     countries,
     directors,
+    directorNote,
     genreNote,
     countryNote,
     profileNote,
@@ -183,12 +206,6 @@ function countryAffinity(countryName: string | null, affinities: Affinities): nu
   return Math.min(1, Math.max(0, (note - 5) / 4));
 }
 
-/** Racine carrée : un réalisateur aimé une seule fois pèse déjà. */
-function directorAffinity(director: string | null | undefined, affinities: Affinities): number {
-  if (!director) return 0;
-  return Math.min(1, Math.sqrt((affinities.directors.get(director) ?? 0) / affinities.maxDirector));
-}
-
 /** Nombre de votes du film moyen, et note moyenne TMDB, pour la moyenne bayésienne. */
 const QUALITY_PRIOR_VOTES = 750;
 const QUALITY_PRIOR_NOTE = 6.9;
@@ -247,13 +264,70 @@ function popularityFactor(popularity?: number): number {
 /** Score minimum affiché : sous 50 %, un titre n'est pas une recommandation. */
 export const MIN_SCORE = 50;
 
-/** Signal moyen -> 50 %, signal 0,77 -> 86 %, signal 1 -> 97 %. */
+/** Signal moyen -> 50 %, signal 0,77 -> 86 %, signal 1 -> 97 %. (Séries.) */
 const SCORE_CENTER = 0.52;
 const SCORE_SLOPE = 7.2;
 
 export function toPercent(raw: number): number {
   const pct = 100 / (1 + Math.exp(-SCORE_SLOPE * (raw - SCORE_CENTER)));
   return Math.round(Math.min(99, Math.max(1, pct)));
+}
+
+/** Films : 50 % = goût moyen du profil, +0,1 de signal = +11 points. */
+export function filmPercent(raw: number): number {
+  return Math.round(Math.min(99, Math.max(1, 50 + (raw - 0.5) * 110)));
+}
+
+/** Écart de note (sur 10) qui amène de 0,5 à 1 ou 0. */
+const FILM_SPREAD = 3;
+
+/** Compare une note à la moyenne du profil : 0,5 au niveau habituel, 1 à +3 points/10. */
+function filmRelative(note: number, affinities: Affinities): number {
+  return Math.min(1, Math.max(0, 0.5 + (note - affinities.profileNote) / FILM_SPREAD));
+}
+
+/** Goût film : notes des genres du candidat comparées à la moyenne du profil. */
+function filmTaste(candidate: Candidate, affinities: Affinities): number {
+  const notes = candidate.genres
+    .map((genre) => affinities.genreNote.get(genre))
+    .filter((note): note is number => note != null);
+  if (notes.length === 0) return 0.4;
+  const mean = notes.reduce((acc, note) => acc + note, 0) / notes.length;
+  return filmRelative(mean, affinities);
+}
+
+/** Affinité de genre film : 60 % meilleur genre, 40 % moyenne ; genre inconnu = 0,3. */
+function filmGenreAffinity(genres: string[], affinities: Affinities): number {
+  if (genres.length === 0) return 0.3;
+  const scores = genres.map((genre) => {
+    const note = affinities.genreNote.get(genre);
+    return note == null ? 0.3 : filmRelative(note, affinities);
+  });
+  const best = Math.max(...scores);
+  const mean = scores.reduce((acc, s) => acc + s, 0) / scores.length;
+  return Math.min(1, best * 0.6 + mean * 0.4);
+}
+
+/** Affinité de pays film : note du pays comparée à la moyenne du profil. */
+function filmCountryAffinity(countryName: string | null, affinities: Affinities): number {
+  if (!countryName) return 0.35;
+  const note = affinities.countryNote.get(countryName);
+  if (note == null) return 0.4;
+  return filmRelative(note, affinities);
+}
+
+/** Affinité de réalisateur film : moyenne de ses films comparée à la moyenne du profil. */
+function filmDirectorAffinity(director: string | null | undefined, affinities: Affinities): number {
+  if (!director) return 0.3;
+  const note = affinities.directorNote.get(director);
+  if (note == null) return 0.3;
+  return filmRelative(note, affinities);
+}
+
+/** Qualité film : note lissée TMDB + Letterboxd, autour de 7,2/10 = 0,5. */
+function filmQuality(candidate: Candidate): number {
+  const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd, null);
+  return Math.min(1, Math.max(0, 0.5 + (q - 0.72) / 0.24));
 }
 
 function consensus(seeds: SeedLink[]): number {
@@ -276,19 +350,27 @@ export function taste(candidate: Candidate, affinities: Affinities): number {
 }
 
 export function scoreCandidate(candidate: Candidate, affinities: Affinities): Scored {
-  const t = taste(candidate, affinities);
-  const g = genreAffinity(candidate.genres, affinities);
-  const c = countryAffinity(candidate.countryName, affinities);
   const kind = candidate.kind ?? "film";
-  const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd, candidate.seriesGraph);
-  // Séries : pas de réalisateur ; goût, notes et popularité pèsent plus lourd.
-  const raw =
-    kind === "tv"
-      ? 0.3 * t + 0.22 * g + 0.09 * c + 0.27 * q + 0.12 * popularityFactor(candidate.popularity)
-      : affinities.directorCount >= 5
-        ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * directorAffinity(candidate.director, affinities) + 0.2 * q
+  let score: number;
+  if (kind === "tv") {
+    // Séries : pas de réalisateur ; goût, notes et popularité pèsent plus lourd.
+    const t = taste(candidate, affinities);
+    const g = genreAffinity(candidate.genres, affinities);
+    const c = countryAffinity(candidate.countryName, affinities);
+    const q = quality(candidate.voteAverage, candidate.voteCount, candidate.letterboxd, candidate.seriesGraph);
+    const raw = 0.3 * t + 0.22 * g + 0.09 * c + 0.27 * q + 0.12 * popularityFactor(candidate.popularity);
+    score = toPercent(raw);
+  } else {
+    const t = filmTaste(candidate, affinities);
+    const g = filmGenreAffinity(candidate.genres, affinities);
+    const c = filmCountryAffinity(candidate.countryName, affinities);
+    const q = filmQuality(candidate);
+    const raw =
+      affinities.directorCount >= 5
+        ? 0.25 * t + 0.2 * g + 0.2 * c + 0.15 * filmDirectorAffinity(candidate.director, affinities) + 0.2 * q
         : 0.3 * t + 0.25 * g + 0.25 * c + 0.2 * q;
-  const score = toPercent(raw);
+    score = filmPercent(raw);
+  }
 
   const bestSeed = [...candidate.seeds].sort((a, b) => b.rating - a.rating)[0] ?? null;
   return {

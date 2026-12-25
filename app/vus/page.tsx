@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NoProfile } from "@/components/empty-state";
+import { NoteFilter } from "@/components/note-filter";
 import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
 import { SortMenu } from "@/components/sort-menu";
@@ -49,12 +50,28 @@ function parseOrder(value: string | string[] | undefined, tri: Sort): Order {
   return v === "asc" || v === "desc" ? v : defaultOrder(tri);
 }
 
-function pageHref(kind: MediaKind, tri: Sort, page: number, filtre: Filter = "tous", order: Order = defaultOrder(tri)) {
+/** Note exacte en étoiles (0,5 à 5 par pas de 0,5), ou null pour toutes les notes. */
+function parseNote(value: string | string[] | undefined): number | null {
+  const v = Array.isArray(value) ? value[0] : value;
+  const n = Number(v);
+  if (!v || !Number.isFinite(n) || n < 0.5 || n > 5) return null;
+  return Math.round(n * 2) / 2;
+}
+
+function pageHref(
+  kind: MediaKind,
+  tri: Sort,
+  page: number,
+  filtre: Filter = "tous",
+  order: Order = defaultOrder(tri),
+  note: number | null = null,
+) {
   const params = new URLSearchParams();
   if (kind === "tv") params.set("type", "tv");
   if (tri !== "note") params.set("tri", tri);
   if (filtre === "non-notes") params.set("filtre", "non-notes");
   if (order !== defaultOrder(tri)) params.set("ordre", order);
+  if (note != null) params.set("note", String(note));
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/vus?${query}` : "/vus";
@@ -98,20 +115,27 @@ export default async function WatchedPage({
   const tri = parseSort(sp.tri);
   const order = parseOrder(sp.ordre, tri);
   const filtre = parseFilter(sp.filtre);
+  const note = parseNote(sp.note);
   const nonRated = profile.entries.filter((e) => e.rating == null);
   const sourceEntries = filtre === "non-notes" ? nonRated : profile.entries;
-  const entries = sortEntries(sourceEntries, tri, order);
+  const filteredEntries =
+    note == null ? sourceEntries : sourceEntries.filter((e) => e.rating === Math.round(note * 2));
+  const entries = sortEntries(filteredEntries, tri, order);
   const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   const wanted = Number(Array.isArray(sp.page) ? sp.page[0] : sp.page);
   const page = Number.isFinite(wanted) ? Math.min(Math.max(1, Math.trunc(wanted)), pageCount) : 1;
   const visible = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const sortHrefs = Object.fromEntries(
-    SORTS.map((o) => [o.key, pageHref(kind, o.key, 1, filtre, order)]),
+    SORTS.map((o) => [o.key, pageHref(kind, o.key, 1, filtre, order, note)]),
   ) as Record<Sort, string>;
   const orderHrefs: Record<Order, string> = {
-    desc: pageHref(kind, tri, 1, filtre, "desc"),
-    asc: pageHref(kind, tri, 1, filtre, "asc"),
+    desc: pageHref(kind, tri, 1, filtre, "desc", note),
+    asc: pageHref(kind, tri, 1, filtre, "asc", note),
   };
+  const noteHrefs: Record<string, string> = Object.fromEntries(
+    [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => [String(n), pageHref(kind, tri, 1, filtre, order, n)]),
+  );
+  const clearNoteHref = pageHref(kind, tri, 1, filtre, order);
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
@@ -127,6 +151,8 @@ export default async function WatchedPage({
             {filtre === "non-notes"
               ? `${entries.length.toLocaleString("fr-FR")} ${noun}${entries.length > 1 ? "s" : ""} sans note dans ton historique.`
               : `${entries.length.toLocaleString("fr-FR")} ${noun}${entries.length > 1 ? "s" : ""} dans ton historique.`}
+            {note != null &&
+              ` Note : ${note.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ★.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -151,20 +177,24 @@ export default async function WatchedPage({
 
       <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Filtrer les titres vus">
         <Link
-          href={pageHref(kind, tri, 1, "tous", order)}
+          href={pageHref(kind, tri, 1, "tous", order, note)}
           aria-current={filtre === "tous" ? "true" : undefined}
           className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${filtre === "tous" ? "chip chip-active" : "chip"}`}
         >
           Tous ({profile.entries.length.toLocaleString("fr-FR")})
         </Link>
         <Link
-          href={pageHref(kind, tri, 1, "non-notes", order)}
+          href={pageHref(kind, tri, 1, "non-notes", order, note)}
           aria-current={filtre === "non-notes" ? "true" : undefined}
           className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${filtre === "non-notes" ? "chip chip-active" : "chip"}`}
         >
           Non noté{nonRated.length > 1 ? "s" : ""} ({nonRated.length.toLocaleString("fr-FR")})
         </Link>
       </nav>
+
+      <div className="mt-4">
+        <NoteFilter value={note} hrefs={noteHrefs} clearHref={clearNoteHref} />
+      </div>
 
       <div className="mt-8">
         {entries.length === 0 ? (
@@ -181,12 +211,12 @@ export default async function WatchedPage({
           </p>
           <div className="flex gap-1.5">
             {page > 1 && (
-              <Link href={pageHref(kind, tri, page - 1, filtre, order)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page - 1, filtre, order, note)} className="chip px-3 py-1.5 text-[11px]">
                 ← Précédent
               </Link>
             )}
             {page < pageCount && (
-              <Link href={pageHref(kind, tri, page + 1, filtre, order)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page + 1, filtre, order, note)} className="chip px-3 py-1.5 text-[11px]">
                 Suivant →
               </Link>
             )}

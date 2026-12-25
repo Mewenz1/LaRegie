@@ -28,11 +28,12 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   const entries = profile.entries;
   // Films : un groupe par jour. Séries : un groupe par semaine (lundi → dimanche), une ligne par saison datée.
-  // Films : dans un jour, l'ordre de saisie (ordre de création des entrées).
+  // Films : dans un jour, le dernier film saisi en haut et le premier saisi en bas
+  // (les identifiants cuid augmentent avec l'ordre de création des entrées).
   let filmDays = isFilm ? groupByWatchDay(entries) : [];
   if (isFilm) {
     const rows = await db.entry
-      .findMany({ where: { profileId: profile.id }, orderBy: { id: "asc" } })
+      .findMany({ where: { profileId: profile.id }, orderBy: { id: "desc" } })
       .catch(() => null);
     if (rows?.length) {
       const byId = new Map(entries.map((e) => [e.tmdbId, e]));

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CountryFlag } from "./country-flag";
+import { DirectorLink } from "./director-link";
 import { COUNTRY_FR } from "@/lib/countries";
 import { formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { Poster } from "./poster";
@@ -161,7 +162,7 @@ function Card({
           {item.director ? (
             <>
               <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
-              {item.director}
+              <DirectorLink name={item.director} id={item.directorId ?? null} />
             </>
           ) : (
             item.reason ?? ""
@@ -226,7 +227,7 @@ function DetailPanel({
   // Durée (film) ou saisons et épisodes (série) : chargés à l'ouverture du panneau.
   useEffect(() => {
     setLengthLabel(null);
-    if (item.tmdbId >= 900000) return;
+    if (item.demo) return;
     let alive = true;
     fetch(`/api/title-info?kind=${item.mediaKind}&id=${item.tmdbId}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -244,7 +245,7 @@ function DetailPanel({
     return () => {
       alive = false;
     };
-  }, [item.mediaKind, item.tmdbId]);
+  }, [item.mediaKind, item.tmdbId, item.demo]);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -260,7 +261,8 @@ function DetailPanel({
     };
   }, [onClose]);
 
-  const isDemo = item.tmdbId >= 900000;
+  // La démo est signalée par la source du profil : de vrais titres récents ont aussi un identifiant au-dessus de 900000.
+  const isDemo = Boolean(item.demo);
   const letterboxd = isDemo
     ? `https://letterboxd.com/search/${encodeURIComponent(item.title)}/`
     : `https://letterboxd.com/tmdb/${item.tmdbId}/`;
@@ -312,7 +314,7 @@ function DetailPanel({
               {item.director && (
                 <p className="mt-2 text-xs text-muted">
                   <span className="label mr-1.5 text-faint">{creditLabel(item)}</span>
-                  <span className="text-fg">{item.director}</span>
+                  <DirectorLink name={item.director} id={item.directorId ?? null} className="text-fg" />
                 </p>
               )}
               <div className="mt-3 flex items-center gap-3">
@@ -862,7 +864,7 @@ export function SuggestionExplorer({
 
   // Fiche ouverte : on lit le jour de visionnage déjà enregistré pour ce titre.
   useEffect(() => {
-    if (!selected || !rateable || selected.tmdbId >= 900000) return;
+    if (!selected || !rateable || selected.demo) return;
     if (selected.tmdbId in dateById) return;
     void loadDate(selected);
   }, [selected, rateable, dateById, loadDate]);
