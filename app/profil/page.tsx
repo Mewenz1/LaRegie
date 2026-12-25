@@ -62,9 +62,9 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
 
   return (
     <main className="pb-24">
-      <div className="relative">
+      <div className="relative -mt-16 sm:mt-0">
         <ProfileHero kind={kind} pseudo={pseudo} backdrop={backdrop} favourites={favourites} />
-        <div className="absolute left-1/2 top-4 z-10 -translate-x-1/2 sm:hidden">
+        <div className="absolute left-1/2 top-20 z-10 -translate-x-1/2 sm:hidden">
           <SpaceSwitchInline kind={kind} />
         </div>
       </div>
