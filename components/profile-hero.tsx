@@ -55,22 +55,26 @@ export function ProfileHero({
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-night/60 to-transparent sm:h-32" />
         <div aria-hidden="true" className="absolute inset-y-0 left-0 hidden w-40 bg-gradient-to-r from-night/55 to-transparent sm:block" />
       </div>
-      <div className="relative mx-auto flex min-h-[420px] max-w-6xl flex-col justify-end px-5 pb-8 pt-28 sm:min-h-[760px] sm:pb-10">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+      <div
+        className={`relative mx-auto flex max-w-6xl flex-col justify-end px-5 pb-6 pt-14 sm:min-h-[760px] sm:pb-10 sm:pt-28 ${
+          favourites.length > 0 ? "min-h-[310px]" : "min-h-[200px]"
+        }`}
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
           <div className="min-w-0 max-w-2xl">
-            <h1 className="font-display text-[clamp(2.5rem,11vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em] [text-shadow:0_2px_24px_rgba(0,0,0,0.45)]">
+            <h1 className="font-display text-[clamp(2.25rem,11vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em] [text-shadow:0_2px_24px_rgba(0,0,0,0.45)]">
               {pseudo || (isFilm ? "Ton espace films." : "Ton espace séries.")}
             </h1>
           </div>
           {favourites.length > 0 && (
             <ul
-              className="flex shrink-0 items-end gap-2 sm:gap-3"
+              className="flex shrink-0 items-end gap-2.5 sm:gap-3"
               aria-label={isFilm ? "Films préférés" : "Séries préférées"}
             >
               {favourites.map((item) => (
                 <li
                   key={item.tmdbId}
-                  className="aspect-[2/3] w-16 overflow-hidden rounded-card border border-wall bg-raised shadow-lg sm:w-24 lg:w-28"
+                  className="aspect-[2/3] w-20 overflow-hidden rounded-card border border-wall bg-raised shadow-lg sm:w-24 lg:w-28"
                 >
                   <MiniPoster item={item} />
                 </li>
