@@ -6,8 +6,8 @@ import type { EnrichedTitle, MediaKind } from "./types";
  * Score de correspondance (0–100), en deux temps.
  *
  * FILMS — les composantes sont relatives à la moyenne des notes du profil
- * (0,5 = niveau habituel de la personne, 1 = 3 points/10 au-dessus, 0 = 3
- * points/10 en dessous). Un profil sévère et un profil généreux obtiennent
+ * (0,5 = niveau habituel de la personne, 1 = 1,5 point/10 au-dessus, 0 = 1,5
+ * point/10 en dessous). Un profil sévère et un profil généreux obtiennent
  * donc les mêmes pourcentages pour un même écart de goût.
  *
  * 1. Signal pondéré, chaque composante entre 0 et 1, centrée sur 0,5 :
@@ -25,9 +25,10 @@ import type { EnrichedTitle, MediaKind } from "./types";
  *   (réalisateur : moyenne de ses films comparée à la moyenne du profil ;
  *   réalisateur inconnu = 0,3)
  *
- * 2. Conversion en pourcentage : linéaire, 0,5 (goût moyen) = 50 %, chaque
- *    écart de 0,1 = 11 points. Le haut de liste dépasse 85 %, un titre à
- *    contre-courant descend sous 40 %.
+ * 2. Conversion en pourcentage : courbe logistique centrée sur 0,40
+ *    (50 % = seuil de recommandation, le goût moyen du profil vaut environ
+ *    72 %, le haut de liste dépasse 90 %). Un titre à contre-courant descend
+ *    sous 40 %.
  *
  * SÉRIES — le réalisateur (créateur) ne compte pas. Le goût, les genres, la
  * qualité et la popularité comptent : 30 % goût · 22 % genres · 9 % pays ·
@@ -273,13 +274,17 @@ export function toPercent(raw: number): number {
   return Math.round(Math.min(99, Math.max(1, pct)));
 }
 
-/** Films : 50 % = goût moyen du profil, +0,1 de signal = +11 points. */
+/** Films : 50 % = seuil de recommandation, goût moyen du profil vers 72 %, 1 = 99 %. */
+const FILM_CENTER = 0.4;
+const FILM_SLOPE = 9.5;
+
 export function filmPercent(raw: number): number {
-  return Math.round(Math.min(99, Math.max(1, 50 + (raw - 0.5) * 110)));
+  const pct = 100 / (1 + Math.exp(-FILM_SLOPE * (raw - FILM_CENTER)));
+  return Math.round(Math.min(99, Math.max(1, pct)));
 }
 
 /** Écart de note (sur 10) qui amène de 0,5 à 1 ou 0. */
-const FILM_SPREAD = 3;
+const FILM_SPREAD = 1.5;
 
 /** Compare une note à la moyenne du profil : 0,5 au niveau habituel, 1 à +3 points/10. */
 function filmRelative(note: number, affinities: Affinities): number {
