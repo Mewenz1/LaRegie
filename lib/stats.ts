@@ -1,5 +1,5 @@
 import { COUNTRY_FR, countryCodeFromName } from "./countries";
-import type { EnrichedTitle } from "./types";
+import type { EnrichedTitle, MediaKind } from "./types";
 
 export type RatingBucket = { stars: number; count: number };
 export type GenreStat = { name: string; count: number; average: number | null };
@@ -9,6 +9,28 @@ export type DecadeStat = { name: string; count: number };
 export type WatchYear = { year: number; count: number; average: number | null };
 export type WatchMonth = { month: number; count: number };
 export type TitleRef = { tmdbId: number; title: string; year: number };
+
+export type RatingVerdict = "genereux" | "equilibre" | "severe";
+
+export type RatingProfile = {
+  /** Note moyenne en étoiles (sur 5). */
+  averageStars: number | null;
+  /** Note la plus fréquente (0,5 à 5), ou null si aucune note. */
+  modeStars: number | null;
+  modeCount: number;
+  /** Part des notes à 5 étoiles. */
+  favoriteShare: number;
+  /** Part des notes à 2 étoiles ou moins. */
+  lowShare: number;
+  verdict: RatingVerdict | null;
+};
+
+export type GenreTastes = {
+  /** Genres les mieux notés (au moins 2 titres notés), du plus haut au plus bas. */
+  loved: GenreStat[];
+  /** Genres notés sous ta moyenne, du plus bas au moins bas. */
+  disliked: GenreStat[];
+};
 
 export type WatchedStats = {
   count: number;
@@ -31,6 +53,13 @@ export type WatchedStats = {
   watchMonths: WatchMonth[];
   oldest: TitleRef | null;
   newest: TitleRef | null;
+  /** Analyse du profil, calculée sans appel réseau. */
+  ratingProfile: RatingProfile;
+  genreTastes: GenreTastes;
+  /** Réalisateurs (ou créateurs) vus au moins 2 fois, du plus vu au moins vu. */
+  directorFavorites: DirectorStat[];
+  /** Portrait du profil en quelques phrases. */
+  portrait: string[];
 };
 
 export const STAR_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
@@ -51,8 +80,135 @@ function byCount<T extends { name: string; count: number }>(a: T, b: T) {
   return b.count - a.count || a.name.localeCompare(b.name, "fr");
 }
 
+function buildRatingProfile(ratings: RatingBucket[], ratedCount: number, average: number | null): RatingProfile {
+  if (ratedCount === 0 || average == null) {
+    return { averageStars: null, modeStars: null, modeCount: 0, favoriteShare: 0, lowShare: 0, verdict: null };
+  }
+  const averageStars = average / 2;
+  let mode = ratings[0];
+  for (const r of ratings) {
+    // À égalité, on garde la note la plus haute.
+    if (r.count >= mode.count) mode = r;
+  }
+  const favoriteCount = ratings.find((r) => r.stars === 5)?.count ?? 0;
+  const lowCount = ratings.filter((r) => r.stars <= 2).reduce((sum, r) => sum + r.count, 0);
+  const verdict: RatingVerdict = averageStars >= 3.5 ? "genereux" : averageStars < 2.5 ? "severe" : "equilibre";
+  return {
+    averageStars,
+    modeStars: mode.count > 0 ? mode.stars : null,
+    modeCount: mode.count,
+    favoriteShare: favoriteCount / ratedCount,
+    lowShare: lowCount / ratedCount,
+    verdict,
+  };
+}
+
+/** Genres avec au moins 2 titres notés, comparés par note moyenne. */
+function buildGenreTastes(entries: EnrichedTitle[], overallAverage: number | null): GenreTastes {
+  const map = new Map<string, { count: number; ratings: number[] }>();
+  for (const e of entries) {
+    for (const g of new Set(e.genres.map((x) => x.trim()))) {
+      if (!g) continue;
+      const cur = map.get(g) ?? { count: 0, ratings: [] };
+      cur.count += 1;
+      if (starsOfRating(e.rating) != null && e.rating != null) cur.ratings.push(e.rating);
+      map.set(g, cur);
+    }
+  }
+  const all: GenreStat[] = [...map.entries()]
+    .filter(([, v]) => v.ratings.length >= 2)
+    .map(([name, v]) => ({
+      name,
+      count: v.count,
+      average: v.ratings.reduce((sum, r) => sum + r, 0) / v.ratings.length,
+    }));
+  const byAverageDesc = (a: GenreStat, b: GenreStat) =>
+    (b.average ?? 0) - (a.average ?? 0) || b.count - a.count || a.name.localeCompare(b.name, "fr");
+  const loved = [...all].sort(byAverageDesc).slice(0, 3);
+  const lovedNames = new Set(loved.map((g) => g.name));
+  const disliked =
+    overallAverage == null
+      ? []
+      : all
+          .filter((g) => !lovedNames.has(g.name) && (g.average ?? 0) < overallAverage)
+          .sort((a, b) => (a.average ?? 0) - (b.average ?? 0) || b.count - a.count || a.name.localeCompare(b.name, "fr"))
+          .slice(0, 2);
+  return { loved, disliked };
+}
+
+function buildDirectorFavorites(directorMap: Map<string, EnrichedTitle[]>): DirectorStat[] {
+  return [...directorMap.entries()]
+    .filter(([, list]) => list.length >= 2)
+    .map(([name, list]) => ({ name, count: list.length, average: averageOf(list) }))
+    .sort((a, b) => b.count - a.count || (b.average ?? -1) - (a.average ?? -1) || a.name.localeCompare(b.name, "fr"))
+    .slice(0, 8);
+}
+
+function buildPortrait(stats: WatchedStats, kind: MediaKind): string[] {
+  const out: string[] = [];
+  if (stats.count === 0) return out;
+  const isFilm = kind === "film";
+  const noun = isFilm ? "film" : "série";
+  const pl = (n: number) => (n > 1 ? "s" : "");
+  const num = (n: number) => n.toLocaleString("fr-FR");
+  const stars = (avg: number) => `${(avg / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`;
+  const pct = (share: number) => `${Math.round(share * 100).toLocaleString("fr-FR")} %`;
+
+  let first = `${num(stats.count)} ${noun}${pl(stats.count)} dans ton historique`;
+  if (stats.rated > 0 && stats.average != null) {
+    first += `, dont ${num(stats.rated)} noté${pl(stats.rated)} (moyenne ${stars(stats.average)})`;
+  }
+  out.push(`${first}.`);
+
+  const rp = stats.ratingProfile;
+  if (rp.verdict === "genereux") {
+    out.push(`Tu notes généreusement : ${pct(rp.favoriteShare)} de tes notes sont des 5 étoiles.`);
+  } else if (rp.verdict === "severe") {
+    out.push(`Tu es plutôt sévère : ${pct(rp.lowShare)} de tes notes sont à 2 étoiles ou moins.`);
+  } else if (rp.verdict === "equilibre" && rp.modeStars != null) {
+    const starLabel = `${rp.modeStars.toLocaleString("fr-FR")} étoile${rp.modeStars > 1 ? "s" : ""}`;
+    out.push(`Tu notes de façon équilibrée : ta note la plus fréquente est ${starLabel}.`);
+  }
+
+  const topGenre = stats.genres[0];
+  if (topGenre) {
+    let s = `Ton genre le plus vu est ${topGenre.name} (${num(topGenre.count)} ${noun}${pl(topGenre.count)}`;
+    if (topGenre.average != null) {
+      s += `, ${stars(topGenre.average)} en moyenne`;
+      if (stats.average != null && topGenre.average >= stats.average + 0.5) {
+        s += ", au-dessus de ta moyenne";
+      }
+    }
+    out.push(`${s}).`);
+  }
+
+  const topDirector = stats.directorFavorites[0];
+  if (topDirector) {
+    const role = isFilm ? "réalisateur" : "créateur";
+    let s = `Ton ${role} le plus vu est ${topDirector.name} (${num(topDirector.count)} ${noun}${pl(topDirector.count)}`;
+    if (topDirector.average != null) s += `, ${stars(topDirector.average)} en moyenne`;
+    out.push(`${s}).`);
+  }
+
+  if (stats.decades.length > 0) {
+    const topDecade = [...stats.decades].sort((a, b) => b.count - a.count)[0];
+    if (topDecade && topDecade.count >= 2) {
+      out.push(
+        `Tes ${noun}s viennent surtout des années ${topDecade.name.replace(/s$/, "")} (${num(topDecade.count)} titres).`,
+      );
+    }
+  }
+
+  const topCountry = stats.countries[0];
+  if (topCountry && topCountry.share >= 0.25) {
+    out.push(`Tes ${noun}s viennent surtout de ${topCountry.name} (${pct(topCountry.share)}).`);
+  }
+
+  return out;
+}
+
 /** Statistiques des titres vus, sans appel réseau : tout vient des titres importés. */
-export function computeWatchedStats(entries: EnrichedTitle[]): WatchedStats {
+export function computeWatchedStats(entries: EnrichedTitle[], kind: MediaKind = "film"): WatchedStats {
   const rated = entries.filter((e) => starsOfRating(e.rating) != null);
 
   const buckets = new Map<number, number>();
@@ -137,11 +293,12 @@ export function computeWatchedStats(entries: EnrichedTitle[]): WatchedStats {
     count: monthMap.get(i + 1) ?? 0,
   }));
 
-  return {
+  const average = averageOf(entries);
+  const stats: WatchedStats = {
     count: total,
     rated: rated.length,
     unrated: total - rated.length,
-    average: averageOf(entries),
+    average,
     favorites: ratings[ratings.length - 1]?.count ?? 0,
     ratings,
     genres,
@@ -154,5 +311,11 @@ export function computeWatchedStats(entries: EnrichedTitle[]): WatchedStats {
     watchMonths,
     oldest,
     newest,
+    ratingProfile: buildRatingProfile(ratings, rated.length, average),
+    genreTastes: buildGenreTastes(entries, average),
+    directorFavorites: buildDirectorFavorites(directorMap),
+    portrait: [],
   };
+  stats.portrait = buildPortrait(stats, kind);
+  return stats;
 }

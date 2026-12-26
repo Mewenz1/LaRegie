@@ -80,6 +80,20 @@ function SummaryCard({ label, value, hint }: { label: string; value: string; hin
   );
 }
 
+function TasteRow({ item, href }: { item: GenreStat; href: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex items-baseline justify-between gap-3 rounded-sm py-1 text-[13px] transition-colors duration-200 hover:text-accent"
+    >
+      <span className="min-w-0 truncate">{item.name}</span>
+      <span className="shrink-0 tabular-nums text-faint">
+        <span className="font-semibold text-fg">{formatStars(item.average)}</span> · {item.count.toLocaleString("fr-FR")}
+      </span>
+    </Link>
+  );
+}
+
 function TitleLine({ title, refTitle, base }: { title: string; refTitle: TitleRef | null; base: string }) {
   if (!refTitle) return null;
   return (
@@ -109,7 +123,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
 
-  const stats = computeWatchedStats(profile.entries);
+  const stats = computeWatchedStats(profile.entries, kind);
   const vusHref = isFilm ? "/vus" : "/vus?type=tv";
   const noteHref = (stars: number) =>
     `${isFilm ? "/vus" : "/vus?type=tv"}${isFilm ? "?" : "&"}note=${stars}`;
@@ -151,6 +165,125 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         <SummaryCard label="Note moyenne" value={formatStars(stats.average)} />
         <SummaryCard label="Coups de cœur" value={stats.favorites.toLocaleString("fr-FR")} hint="5 étoiles" />
       </section>
+
+      <section className="card-surface mt-4 p-4 sm:p-5" aria-labelledby="stats-portrait">
+        <h2 id="stats-portrait" className="label text-faint">
+          Portrait
+        </h2>
+        {stats.portrait.length > 0 ? (
+          <div className="mt-3 space-y-2">
+            {stats.portrait.map((sentence) => (
+              <p key={sentence} className="text-[13px] leading-relaxed text-fg">
+                {sentence}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Ajoute des titres vus pour obtenir ton portrait.</p>
+        )}
+      </section>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <section className="card-surface p-4 sm:p-5" aria-labelledby="stats-tastes">
+          <h2 id="stats-tastes" className="label text-faint">
+            Tes goûts par genre
+          </h2>
+          {stats.genreTastes.loved.length > 0 ? (
+            <div className="mt-3 space-y-3">
+              <div>
+                <p className="text-[11px] text-faint">Tu notes le plus haut</p>
+                <div className="mt-1 space-y-0.5">
+                  {stats.genreTastes.loved.map((g) => (
+                    <TasteRow key={g.name} item={g} href={`${base}/genre/${genreSlug(g.name)}`} />
+                  ))}
+                </div>
+              </div>
+              {stats.genreTastes.disliked.length > 0 && (
+                <div className="border-t border-line-soft pt-3">
+                  <p className="text-[11px] text-faint">Tu notes le moins</p>
+                  <div className="mt-1 space-y-0.5">
+                    {stats.genreTastes.disliked.map((g) => (
+                      <TasteRow key={g.name} item={g} href={`${base}/genre/${genreSlug(g.name)}`} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Note au moins 2 titres dans un genre pour comparer tes notes.</p>
+          )}
+          <p className="mt-3 text-[11px] text-faint">
+            Genres avec au moins 2 titres notés. Note moyenne et nombre de {noun}s vus.
+          </p>
+        </section>
+
+        <section className="card-surface p-4 sm:p-5" aria-labelledby="stats-favorites">
+          <h2 id="stats-favorites" className="label text-faint">
+            {isFilm ? "Réalisateurs fétiches" : "Créateurs fétiches"}
+          </h2>
+          {stats.directorFavorites.length > 0 ? (
+            <div className="mt-3 space-y-0.5">
+              {stats.directorFavorites.map((d) => (
+                <div key={d.name} className="flex items-baseline justify-between gap-3 py-1 text-[13px]">
+                  <span className="min-w-0 truncate">
+                    <DirectorLink name={d.name} />
+                  </span>
+                  <span className="shrink-0 tabular-nums text-faint">
+                    <span className="font-semibold text-fg">{formatStars(d.average)}</span> · {d.count.toLocaleString("fr-FR")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-muted">
+              Aucun {isFilm ? "réalisateur" : "créateur"} vu plusieurs fois pour l&apos;instant.
+            </p>
+          )}
+          <p className="mt-3 text-[11px] text-faint">
+            Ceux que tu as vus au moins 2 fois, du plus vu au moins vu, avec ta note moyenne.
+          </p>
+        </section>
+
+        <section className="card-surface p-4 sm:p-5" aria-labelledby="stats-rating-profile">
+          <h2 id="stats-rating-profile" className="label text-faint">
+            Profil de note
+          </h2>
+          {stats.ratingProfile.verdict ? (
+            <>
+              <p className="mt-3 font-display text-xl leading-none">
+                {stats.ratingProfile.verdict === "genereux"
+                  ? "Généreux"
+                  : stats.ratingProfile.verdict === "severe"
+                    ? "Sévère"
+                    : "Équilibré"}
+              </p>
+              <dl className="mt-3 space-y-1 text-[13px]">
+                <div className="flex items-baseline justify-between gap-3 py-1">
+                  <dt className="text-muted">Note la plus fréquente</dt>
+                  <dd className="shrink-0 tabular-nums text-fg">
+                    {stats.ratingProfile.modeStars != null
+                      ? `${stats.ratingProfile.modeStars.toLocaleString("fr-FR")} ★ (${stats.ratingProfile.modeCount.toLocaleString("fr-FR")})`
+                      : "—"}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 py-1">
+                  <dt className="text-muted">5 étoiles</dt>
+                  <dd className="shrink-0 tabular-nums text-fg">{formatPercent(stats.ratingProfile.favoriteShare)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 py-1">
+                  <dt className="text-muted">2 étoiles ou moins</dt>
+                  <dd className="shrink-0 tabular-nums text-fg">{formatPercent(stats.ratingProfile.lowShare)}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Aucune note pour l&apos;instant.</p>
+          )}
+          <p className="mt-3 text-[11px] text-faint">
+            Généreux dès 3,5 / 5 de moyenne, sévère sous 2,5 / 5.
+          </p>
+        </section>
+      </div>
 
       <section className="card-surface mt-4 p-4 sm:p-5" aria-labelledby="stats-notes">
         <h2 id="stats-notes" className="label text-faint">
