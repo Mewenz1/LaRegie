@@ -9,6 +9,8 @@ export type RawTitle = {
   watchedAt?: string | null;
   sourceId?: string | null;
   poster?: string | null;
+  /** Coup de cœur (like Letterboxd). */
+  favorite?: boolean;
 };
 
 export type ScrapedProfile = {
@@ -29,6 +31,8 @@ export type EnrichedTitle = RawTitle & {
   countryName: string | null;
   /** Réalisateur (film) ou créateur (série), quand TMDB le donne. */
   director?: string | null;
+  /** Nombre de séances supplémentaires après la première (vu 2 fois = 1). */
+  rewatchCount?: number;
 };
 
 export type Provider = {

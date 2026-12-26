@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
+import { FavoriteButton } from "./favorite-button";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -110,8 +111,20 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                     <span className="label mt-1.5 block text-faint">
                       {[entry.year, entry.genres[0]].filter(Boolean).join(" · ") || "—"}
                     </span>
+                    {(entry.rewatchCount ?? 0) > 0 && (
+                      <span className="mt-1.5 inline-block rounded-pill bg-accent-soft px-2 py-0.5 text-[10px] font-semibold tabular-nums text-accent">
+                        Vu {(entry.rewatchCount ?? 0) + 1} fois
+                      </span>
+                    )}
                   </span>
                 </Link>
+                <FavoriteButton
+                  kind={kind}
+                  tmdbId={entry.tmdbId}
+                  initialFavorite={Boolean(entry.favorite)}
+                  compact
+                  className="absolute left-2 top-2 z-10"
+                />
                 <button
                   type="button"
                   disabled={busyId === entry.tmdbId}

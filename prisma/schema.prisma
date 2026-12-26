@@ -44,6 +44,8 @@ model Entry {
   year        Int?
   rating      Float? // note ramenée sur 10 (films : étoiles x2)
   watchedAt   String?
+  rewatchCount Int     @default(0) // séances supplémentaires après la première (vu 2 fois = 1)
+  favorite    Boolean  @default(false) // coup de cœur (like Letterboxd)
   poster      String?
   genres      String   @default("[]") // JSON : noms français
   countryCode String?

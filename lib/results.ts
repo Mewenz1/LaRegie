@@ -48,6 +48,8 @@ function toEnrichedEntry(e: {
   countryCode: string | null;
   countryName: string | null;
   director: string | null;
+  rewatchCount?: number | null;
+  favorite?: boolean | null;
 }): EnrichedTitle {
   return {
     tmdbId: e.tmdbId,
@@ -59,6 +61,8 @@ function toEnrichedEntry(e: {
     countryCode: e.countryCode,
     countryName: e.countryName,
     director: e.director,
+    rewatchCount: e.rewatchCount ?? 0,
+    favorite: e.favorite ?? false,
   };
 }
 
@@ -126,6 +130,8 @@ export async function loadProfile(kind: MediaKind, prefs?: PrefsView): Promise<P
       countryCode: e.countryCode,
       countryName: e.countryName,
       director: e.director,
+      rewatchCount: e.rewatchCount,
+      favorite: e.favorite,
     })),
     watchlist: profile.watchlist.map((w) => ({ tmdbId: w.tmdbId, title: w.title, year: w.year })),
   };

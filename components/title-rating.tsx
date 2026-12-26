@@ -14,6 +14,7 @@ export function TitleRating({
   tmdbId,
   initialRating,
   initialWatchedAt = null,
+  initialRewatchCount = 0,
   seen = true,
 }: {
   kind: MediaKind;
@@ -21,12 +22,16 @@ export function TitleRating({
   initialRating: number | null;
   /** Jour de visionnage « AAAA-MM-JJ », si connu. */
   initialWatchedAt?: string | null;
+  /** Séances supplémentaires après la première (vu 2 fois = 1). */
+  initialRewatchCount?: number;
   seen?: boolean;
 }) {
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(initialRating);
   const [watchedAt, setWatchedAt] = useState<string | null>(initialWatchedAt);
   const [isSeen, setIsSeen] = useState(seen);
+  const [rewatchCount, setRewatchCount] = useState(initialRewatchCount);
+  const [rewatchOpen, setRewatchOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { syncing, schedule } = useRecommendationsSync(kind);
@@ -42,6 +47,44 @@ export function TitleRating({
   useEffect(() => {
     setWatchedAt(initialWatchedAt);
   }, [initialWatchedAt]);
+
+  useEffect(() => {
+    setRewatchCount(initialRewatchCount);
+  }, [initialRewatchCount]);
+
+  async function rewatch(stars?: number) {
+    if (busy) return;
+    const previousRating = rating;
+    const previousCount = rewatchCount;
+    setBusy(true);
+    setError(null);
+    if (stars != null) setRating(stars * 2);
+    setRewatchCount(previousCount + 1);
+    try {
+      const res = await fetch("/api/rewatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(stars != null ? { kind, tmdbId, stars } : { kind, tmdbId }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        rewatchCount?: number;
+        rating?: number | null;
+      };
+      if (!res.ok) throw new Error(json.error || "Nouvelle séance impossible à enregistrer.");
+      if (typeof json.rewatchCount === "number") setRewatchCount(json.rewatchCount);
+      if (json.rating !== undefined) setRating(json.rating);
+      setRewatchOpen(false);
+      schedule();
+      router.refresh();
+    } catch (err) {
+      setRating(previousRating);
+      setRewatchCount(previousCount);
+      setError(err instanceof Error ? err.message : "Nouvelle séance impossible à enregistrer.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function changeDate(date: string) {
     if (busy) return;
@@ -125,6 +168,7 @@ export function TitleRating({
 
   const status = rating != null ? formatNote10(rating) : isSeen ? "Vu, non noté" : "Non vu, non noté";
   const thisOne = kind === "film" ? "ce film" : "cette série";
+  const views = 1 + rewatchCount;
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-inset px-3 py-2">
@@ -136,7 +180,10 @@ export function TitleRating({
         label="Changer ma note sur 5 étoiles"
         size="lg"
       />
-      <span className="text-xs tabular-nums text-muted">{status}</span>
+      <span className="text-xs tabular-nums text-muted">
+        {status}
+        {isSeen && views > 1 && <span className="ml-1.5 font-semibold text-accent">· Vu {views} fois</span>}
+      </span>
       {isSeen && (
         <label className="flex items-center gap-1.5 text-[11px] text-muted">
           <span aria-hidden="true">Vu le</span>
@@ -149,6 +196,18 @@ export function TitleRating({
             className="rounded-[4px] border border-line bg-panel px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
           />
         </label>
+      )}
+      {isSeen && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setRewatchOpen((v) => !v)}
+          aria-expanded={rewatchOpen}
+          title={`Ajouter une séance de visionnage pour ${thisOne}`}
+          className="chip px-3 py-1.5 text-[11px] transition-colors duration-200 hover:border-accent/60 hover:text-accent disabled:opacity-60"
+        >
+          Revoir
+        </button>
       )}
       <SeenToggle
         seen={isSeen}
@@ -176,6 +235,39 @@ export function TitleRating({
         <span className="text-[11px] text-accent-2" role="alert">
           {error}
         </span>
+      )}
+      {isSeen && rewatchOpen && (
+        <div className="w-full rounded-card border border-accent/30 bg-night/40 px-3 py-3">
+          <p className="text-xs text-muted">
+            Nouvelle séance de {thisOne} : choisis une nouvelle note, ou garde la même.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="label text-faint">Nouvelle note</span>
+            <StarPicker
+              value={(rating ?? 0) / 2}
+              disabled={busy}
+              onSelect={(n) => void rewatch(n)}
+              label={`Nouvelle note pour ${thisOne} après la séance`}
+              size="md"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void rewatch()}
+              className="chip px-3 py-1 text-[11px] transition-colors duration-200 hover:border-accent/60 hover:text-accent disabled:opacity-60"
+            >
+              Garder ma note
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setRewatchOpen(false)}
+              className="text-[11px] text-muted underline decoration-dotted underline-offset-2 hover:text-fg disabled:opacity-60"
+            >
+              Annuler
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

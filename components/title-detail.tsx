@@ -12,6 +12,7 @@ import { TitleMatch } from "@/components/title-match";
 import { DirectorLink } from "@/components/director-link";
 import { TitleCast } from "@/components/title-cast";
 import { TitleRating } from "@/components/title-rating";
+import { FavoriteButton } from "@/components/favorite-button";
 import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
 import { excludedIdsFor } from "@/lib/excluded";
@@ -294,6 +295,13 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
                 tmdbId={tmdbId}
                 initialRating={view.rating}
                 initialWatchedAt={entry?.watchedAt ?? null}
+                initialRewatchCount={entry?.rewatchCount ?? 0}
+                seen={Boolean(entry)}
+              />
+              <FavoriteButton
+                kind={kind}
+                tmdbId={tmdbId}
+                initialFavorite={Boolean(entry?.favorite)}
                 seen={Boolean(entry)}
               />
               <WatchlistButton

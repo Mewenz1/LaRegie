@@ -41,6 +41,8 @@ export type AgendaEntry = {
   rating: number | null;
   poster: string | null;
   watchedAt?: string | null;
+  /** Coup de cœur (like Letterboxd). */
+  favorite?: boolean;
 };
 
 export type AgendaDay<T extends AgendaEntry> = {

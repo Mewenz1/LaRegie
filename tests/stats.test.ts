@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { computeWatchedStats, starsOfRating } from "../lib/stats";
+import { compareYearToGlobal, computeWatchedStats, starsOfRating, watchedInYear, type TitleExtra } from "../lib/stats";
 import type { EnrichedTitle } from "../lib/types";
 
 function entry(partial: Partial<EnrichedTitle> & { tmdbId: number; title: string }): EnrichedTitle {
@@ -27,8 +27,8 @@ describe("statistiques des titres vus", () => {
 
   test("répartition des notes, moyenne et coups de cœur", () => {
     const stats = computeWatchedStats([
-      entry({ tmdbId: 1, title: "A", rating: 10 }),
-      entry({ tmdbId: 2, title: "B", rating: 8 }),
+      entry({ tmdbId: 1, title: "A", rating: 10, favorite: true }),
+      entry({ tmdbId: 2, title: "B", rating: 8, favorite: true }),
       entry({ tmdbId: 3, title: "C", rating: 8 }),
       entry({ tmdbId: 4, title: "D" }),
     ]);
@@ -36,7 +36,8 @@ describe("statistiques des titres vus", () => {
     expect(stats.rated).toBe(3);
     expect(stats.unrated).toBe(1);
     expect(stats.average).toBeCloseTo(26 / 3);
-    expect(stats.favorites).toBe(1);
+    // Coups de cœur : choix manuel, pas les 5 étoiles.
+    expect(stats.favorites).toBe(2);
     expect(stats.ratings.find((r) => r.stars === 4)?.count).toBe(2);
     expect(stats.ratings.find((r) => r.stars === 5)?.count).toBe(1);
     expect(stats.ratings.find((r) => r.stars === 0.5)?.count).toBe(0);
@@ -159,6 +160,143 @@ describe("statistiques des titres vus", () => {
     expect(series.portrait[0]).toStartWith("2 séries dans ton historique");
     expect(series.portrait.some((s) => s.includes("Ton créateur le plus vu est Alice"))).toBe(true);
     expect(computeWatchedStats([]).portrait).toEqual([]);
+  });
+
+  test("page d'une année : filtre par date et comparaison avec le global", () => {
+    const entries = [
+      entry({ tmdbId: 1, title: "A", rating: 10, genres: ["Drame"], watchedAt: "2024-05-12" }),
+      entry({ tmdbId: 2, title: "B", rating: 8, genres: ["Drame"], watchedAt: "2024-06-01" }),
+      entry({ tmdbId: 3, title: "C", rating: 6, genres: ["Comédie"], watchedAt: "2023-01-03" }),
+      entry({ tmdbId: 4, title: "D", genres: ["Action"], watchedAt: "2024" }),
+      entry({ tmdbId: 5, title: "E", genres: ["Action"] }),
+    ];
+    const in2024 = watchedInYear(entries, 2024);
+    expect(in2024.map((e) => e.title)).toEqual(["A", "B"]);
+
+    const global = computeWatchedStats(entries);
+    const yearStats = computeWatchedStats(in2024);
+    const comparison = compareYearToGlobal(yearStats, global, 2024);
+    expect(comparison.count).toBe(2);
+    expect(comparison.total).toBe(5);
+    expect(comparison.countShare).toBeCloseTo(0.4);
+    expect(comparison.averageDiffStars).toBeCloseTo(0.5);
+    expect(comparison.sentences).toEqual([
+      "2 films vus en 2024, soit 40 % de ton historique (5 films).",
+      "Ta note moyenne en 2024 est plus haute de 0,5 / 5 par rapport à tout ton historique (4 / 5).",
+      "Ton genre le plus vu en 2024 est Drame (2 films), contre Action sur tout ton historique.",
+    ]);
+
+    const same = compareYearToGlobal(global, global, 2024, "tv");
+    expect(same.averageDiffStars).toBe(0);
+    expect(same.sentences[1]).toContain("la même que sur tout ton historique");
+
+    const billed = compareYearToGlobal(computeWatchedStats([]), global, 2025);
+    expect(billed.count).toBe(0);
+    expect(billed.sentences).toEqual([]);
+  });
+
+  test("données TMDB : photos, acteurs et records", () => {
+    const entries = [
+      entry({ tmdbId: 1, title: "Pop", year: 2000, rating: 6, poster: "p1", director: "Alice", watchedAt: "2024-01-10" }),
+      entry({ tmdbId: 2, title: "Best", year: 1990, rating: 10, poster: "p2", director: "Alice", watchedAt: "2024-03-05" }),
+      entry({ tmdbId: 3, title: "Worst", year: 2020, rating: 2, director: "Bob", rewatchCount: 2 }),
+    ];
+    const extra = (partial: Partial<TitleExtra> & { tmdbId: number }): TitleExtra => ({
+      popularity: 0,
+      voteAverage: 0,
+      voteCount: 0,
+      runtime: null,
+      episodes: null,
+      seasons: null,
+      directorId: null,
+      directorPhoto: null,
+      cast: [],
+      ...partial,
+    });
+    const extras = new Map<number, TitleExtra>([
+      [
+        1,
+        extra({
+          tmdbId: 1,
+          popularity: 500,
+          voteAverage: 7.2,
+          voteCount: 1000,
+          runtime: 120,
+          directorId: 10,
+          directorPhoto: "alice.jpg",
+          cast: [
+            { id: 101, name: "Acteur A", photo: "a.jpg" },
+            { id: 102, name: "Acteur B", photo: null },
+          ],
+        }),
+      ],
+      [
+        2,
+        extra({
+          tmdbId: 2,
+          popularity: 100,
+          voteAverage: 8.5,
+          voteCount: 2000,
+          runtime: 180,
+          directorId: 10,
+          directorPhoto: "alice.jpg",
+          cast: [
+            { id: 101, name: "Acteur A", photo: "a.jpg" },
+            { id: 103, name: "Acteur C", photo: "c.jpg" },
+          ],
+        }),
+      ],
+      [
+        3,
+        extra({
+          tmdbId: 3,
+          popularity: 50,
+          voteAverage: 9.1,
+          voteCount: 300,
+          runtime: 90,
+          directorId: 20,
+          directorPhoto: "bob.jpg",
+          cast: [{ id: 102, name: "Acteur B", photo: null }],
+        }),
+      ],
+    ]);
+    const stats = computeWatchedStats(entries, "film", extras);
+    expect(stats.directorFavorites[0]).toMatchObject({ name: "Alice", id: 10, photo: "alice.jpg" });
+    expect(stats.actors.map((a) => [a.name, a.count, a.photo])).toEqual([
+      ["Acteur A", 2, "a.jpg"],
+      ["Acteur B", 2, null],
+      ["Acteur C", 1, "c.jpg"],
+    ]);
+    expect(stats.highlights.mostPopular?.ref.title).toBe("Pop");
+    expect(stats.highlights.mostPopular?.voteAverage).toBe(7.2);
+    // Mieux et moins bien notés : note TMDB (Worst 9,1 malgré sa note perso de 2).
+    expect(stats.highlights.bestRated?.ref.title).toBe("Worst");
+    expect(stats.highlights.worstRated?.ref.title).toBe("Pop");
+    // Sans données TMDB, pas de titre mieux ou moins bien noté.
+    const withoutExtras = computeWatchedStats(entries);
+    expect(withoutExtras.highlights.bestRated).toBeNull();
+    expect(withoutExtras.highlights.worstRated).toBeNull();
+    expect(stats.highlights.oldest?.ref.title).toBe("Best");
+    expect(stats.highlights.newest?.ref.title).toBe("Worst");
+    expect(stats.highlights.lastWatched?.ref.title).toBe("Best");
+    expect(stats.highlights.longest?.ref.title).toBe("Best");
+    // Vu 2 fois de plus = 3 visionnages.
+    expect(stats.highlights.mostRewatched?.ref.title).toBe("Worst");
+    expect(stats.highlights.mostRewatched?.views).toBe(3);
+    expect(computeWatchedStats([entry({ tmdbId: 1, title: "A" })]).highlights.mostRewatched).toBeNull();
+    // Heures de films : 120 + 180 + 90 × 3 visionnages = 570 min, arrondi à 10 h.
+    expect(stats.watchHours).toBe(10);
+    // Séries : saisons comptées, avec les visionnages supplémentaires.
+    const tvExtras = new Map<number, TitleExtra>([
+      [1, extra({ tmdbId: 1, seasons: 3 })],
+      [2, extra({ tmdbId: 2, seasons: 5 })],
+    ]);
+    const tvStats = computeWatchedStats(
+      [entry({ tmdbId: 1, title: "S1", rewatchCount: 1 }), entry({ tmdbId: 2, title: "S2" })],
+      "tv",
+      tvExtras,
+    );
+    expect(tvStats.watchSeasons).toBe(11);
   });
 
   test("année et mois de visionnage, dates ignorées si invalides", () => {

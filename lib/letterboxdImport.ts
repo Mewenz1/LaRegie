@@ -70,6 +70,7 @@ export type LetterboxdImport = {
 export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): LetterboxdImport {
   const files = new Map<string, string>();
   const found: string[] = [];
+  const likedKeys = new Set<string>();
   let username: string | null = null;
   const lower = fileName.toLowerCase();
 
@@ -88,6 +89,19 @@ export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): Letter
       found.push(base);
       if (base === PROFILE_FILE) {
         username = profileUsername(new TextDecoder("utf-8").decode(content));
+        continue;
+      }
+      // Coups de cœur Letterboxd : likes/films.csv.
+      if (base === "films.csv" && /(^|\/)likes\//i.test(name)) {
+        const likes = rowsOf(new TextDecoder("utf-8").decode(content));
+        if (likes) {
+          for (const row of likes.rows) {
+            const title = (row[likes.nameIdx] ?? "").trim();
+            if (!title) continue;
+            const year = likes.yearIdx >= 0 ? Number((row[likes.yearIdx] ?? "").slice(0, 4)) : NaN;
+            likedKeys.add(`${normalizeTitle(title)}|${Number.isFinite(year) ? year : ""}`);
+          }
+        }
         continue;
       }
       if (!WATCHED_FILES.has(base) && !NOTE_FILES.has(base)) continue;
@@ -135,6 +149,9 @@ export function parseLetterboxdFile(fileName: string, bytes: Uint8Array): Letter
   }
 
   if (lower.endsWith(".zip") && !files.has("watched.csv")) complete = false;
+  for (const [key, t] of byKey) {
+    if (likedKeys.has(key)) t.favorite = true;
+  }
 
   return { titles: [...byKey.values()], complete, username, files: found };
 }

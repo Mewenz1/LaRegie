@@ -379,6 +379,13 @@ async function saveAndRecommend(
     },
   });
 
+  // Les séances « revoir » et coups de cœur déjà enregistrés sont gardés lors d'une nouvelle analyse.
+  const previousRows = await db.entry
+    .findMany({ where: { profileId }, select: { tmdbId: true, rewatchCount: true, favorite: true } })
+    .catch(() => []);
+  const previousRewatches = new Map(previousRows.filter((e) => e.rewatchCount > 0).map((e) => [e.tmdbId, e.rewatchCount]));
+  const previousFavorites = new Set(previousRows.filter((e) => e.favorite).map((e) => e.tmdbId));
+
   await db.entry.deleteMany({ where: { profileId } });
   await db.watchItem.deleteMany({ where: { profileId } });
   await db.suggestion.deleteMany({ where: { profileId } });
@@ -392,6 +399,8 @@ async function saveAndRecommend(
         year: e.year,
         rating: e.rating,
         watchedAt: e.watchedAt ?? null,
+        rewatchCount: previousRewatches.get(e.tmdbId) ?? 0,
+        favorite: e.favorite === true || previousFavorites.has(e.tmdbId),
         poster: e.poster,
         genres: JSON.stringify(e.genres),
         countryCode: e.countryCode,

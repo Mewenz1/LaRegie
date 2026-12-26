@@ -518,7 +518,7 @@ export type Stats = {
   count: number;
   rated: number;
   average: number | null;
-  /** Coups de cœur : titres notés 5 étoiles (10/10). */
+  /** Coups de cœur : titres marqués d'un cœur (comme les likes Letterboxd). */
   favorites: number;
   /** Nombre de titres par note, de 0,5 à 5 étoiles (par pas de 0,5). */
   ratings: { stars: number; count: number }[];
@@ -559,7 +559,7 @@ export function computeStats(entries: EnrichedTitle[]): Stats {
     count: entries.length,
     rated: rated.length,
     average: rated.length ? rated.reduce((a, e) => a + (e.rating ?? 0), 0) / rated.length : null,
-    favorites: ratings[ratings.length - 1].count,
+    favorites: entries.filter((e) => e.favorite).length,
     ratings,
     genres: sort(genres).slice(0, 8),
     countries: sort(countries).slice(0, 8),

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
+import { FavoriteButton } from "./favorite-button";
 import {
   AgendaToolbar,
   DEFAULT_AGENDA_FILTERS,
@@ -150,6 +151,12 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
           </span>
         </Link>
         <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 pl-[60px] sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
+          <FavoriteButton
+            kind={kind}
+            tmdbId={entry.tmdbId}
+            initialFavorite={Boolean(entry.favorite)}
+            compact
+          />
           <StarPicker
             value={(rating ?? 0) / 2}
             disabled={busyId === entry.tmdbId}

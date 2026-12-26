@@ -386,8 +386,8 @@ describe("recommandations : raisons, consensus et statistiques", () => {
   test("statistiques du profil : notes, coups de cœur, décennies", () => {
     const entries = [
       entry({ tmdbId: 1, title: "A", rating: 10, year: 2019, genres: ["Drame"], countryName: "France" }),
-      entry({ tmdbId: 2, title: "B", rating: 10, year: 2021, genres: ["Drame", "Thriller"], countryName: "Corée du Sud" }),
-      entry({ tmdbId: 3, title: "C", rating: 7, year: 2012, genres: ["Comédie"], countryName: "France" }),
+      entry({ tmdbId: 2, title: "B", rating: 10, favorite: true, year: 2021, genres: ["Drame", "Thriller"], countryName: "Corée du Sud" }),
+      entry({ tmdbId: 3, title: "C", rating: 7, favorite: true, year: 2012, genres: ["Comédie"], countryName: "France" }),
       entry({ tmdbId: 4, title: "D", rating: null, year: 1999, genres: ["Action"], countryName: null, countryCode: null }),
     ];
     const stats = computeStats(entries);

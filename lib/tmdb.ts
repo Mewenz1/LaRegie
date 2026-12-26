@@ -3,6 +3,7 @@ import { countryName } from "./countries";
 import { normalizeTitle } from "./exclusion";
 import { FR_PLATFORMS, platformCodeFromTmdb } from "./providers";
 import { genreSlug } from "./slug";
+import type { TitleExtra } from "./stats";
 import type { EnrichedTitle, MediaKind, RawTitle } from "./types";
 
 /**
@@ -179,7 +180,7 @@ type DetailResponse = {
   created_by?: { id?: number; name: string; profile_path?: string | null }[];
   credits?: {
     cast?: { id?: number; name?: string; character?: string; profile_path?: string | null }[];
-    crew?: { id?: number; job: string; name: string }[];
+    crew?: { id?: number; job: string; name: string; profile_path?: string | null }[];
   };
   runtime?: number | null;
   number_of_seasons?: number | null;
@@ -293,7 +294,13 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
     for (const c of d.credits?.crew ?? []) {
       if (c.job !== "Director" || !c.name) continue;
       const key = c.id != null ? String(c.id) : c.name;
-      if (!creatorMap.has(key)) creatorMap.set(key, { id: c.id ?? null, name: c.name, photo: null });
+      if (!creatorMap.has(key)) {
+        creatorMap.set(key, {
+          id: c.id ?? null,
+          name: c.name,
+          photo: c.profile_path ? `${IMG}/w185${c.profile_path}` : null,
+        });
+      }
     }
   } else {
     for (const c of d.created_by ?? []) {
@@ -361,6 +368,37 @@ export async function getTitle(kind: MediaKind, id: number): Promise<TmdbTitle> 
   const ttl = kind === "tv" ? 1000 * 60 * 60 * 24 : 1000 * 60 * 60 * 24 * 7;
   const data = await tmdbGet<DetailResponse>(path, params, ttl);
   return normalizeDetail(data, kind);
+}
+
+/**
+ * Données TMDB pour les statistiques : popularité, note publique, durée,
+ * photo du réalisateur et acteurs principaux (5). Cache TMDB habituel.
+ */
+export async function titleStatsExtras(kind: MediaKind, tmdbIds: number[]): Promise<Map<number, TitleExtra>> {
+  const out = new Map<number, TitleExtra>();
+  const unique = [...new Set(tmdbIds)];
+  if (!hasTmdbKey() || unique.length === 0) return out;
+  await limitMap(unique, 8, async (id) => {
+    try {
+      const d = await getTitle(kind, id);
+      const director = d.creators.find((c) => c.name === d.director) ?? d.creators[0] ?? null;
+      out.set(id, {
+        tmdbId: id,
+        popularity: d.popularity,
+        voteAverage: d.voteAverage,
+        voteCount: d.voteCount,
+        runtime: d.runtime,
+        episodes: d.episodes,
+        seasons: d.seasons,
+        directorId: d.directorId ?? director?.id ?? null,
+        directorPhoto: director?.photo ?? null,
+        cast: d.cast.slice(0, 5).map((c) => ({ id: c.id, name: c.name, photo: c.photo })),
+      });
+    } catch {
+      // TMDB indisponible pour ce titre : les stats restent calculées sans lui.
+    }
+  });
+  return out;
 }
 
 /**

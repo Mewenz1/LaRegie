@@ -3,12 +3,67 @@ import type { EnrichedTitle, MediaKind } from "./types";
 
 export type RatingBucket = { stars: number; count: number };
 export type GenreStat = { name: string; count: number; average: number | null };
-export type DirectorStat = { name: string; count: number; average: number | null };
+export type DirectorStat = {
+  name: string;
+  count: number;
+  average: number | null;
+  /** Identifiant et photo TMDB, quand les données complémentaires sont fournies. */
+  id?: number | null;
+  photo?: string | null;
+};
+export type ActorStat = {
+  id: number | null;
+  name: string;
+  count: number;
+  average: number | null;
+  photo: string | null;
+};
 export type CountryStat = { name: string; count: number; share: number };
 export type DecadeStat = { name: string; count: number };
 export type WatchYear = { year: number; count: number; average: number | null };
 export type WatchMonth = { month: number; count: number };
 export type TitleRef = { tmdbId: number; title: string; year: number };
+
+/** Données TMDB facultatives d'un titre, pour les stats (photos, acteurs, popularité...). */
+export type TitleExtra = {
+  tmdbId: number;
+  popularity: number;
+  voteAverage: number;
+  voteCount: number;
+  runtime: number | null;
+  episodes: number | null;
+  /** Nombre de saisons (séries). */
+  seasons: number | null;
+  directorId: number | null;
+  directorPhoto: string | null;
+  cast: { id: number; name: string; photo: string | null }[];
+};
+
+export type TitleHighlight = {
+  ref: TitleRef;
+  poster: string | null;
+  rating: number | null;
+  voteAverage: number | null;
+  voteCount: number;
+  popularity: number | null;
+  watchedAt: string | null;
+  runtime: number | null;
+  episodes: number | null;
+  /** Nombre total de visionnages (1 + séances supplémentaires). */
+  views: number;
+};
+
+export type StatsHighlights = {
+  mostPopular: TitleHighlight | null;
+  bestRated: TitleHighlight | null;
+  worstRated: TitleHighlight | null;
+  oldest: TitleHighlight | null;
+  newest: TitleHighlight | null;
+  lastWatched: TitleHighlight | null;
+  /** Titre revu le plus de fois (au moins 2 visionnages). */
+  mostRewatched: TitleHighlight | null;
+  longest: TitleHighlight | null;
+};
 
 export type RatingVerdict = "genereux" | "equilibre" | "severe";
 
@@ -38,8 +93,12 @@ export type WatchedStats = {
   unrated: number;
   /** Note moyenne sur 10, ou null si aucun titre n'est noté. */
   average: number | null;
-  /** Coups de cœur : titres notés 5 étoiles (10/10). */
+  /** Coups de cœur : titres marqués d'un cœur (comme les likes Letterboxd). */
   favorites: number;
+  /** Heures totales de films vus (durée TMDB × nombre de visionnages), arrondies. */
+  watchHours: number;
+  /** Nombre total de saisons de séries vues (saisons TMDB × nombre de visionnages). */
+  watchSeasons: number;
   ratings: RatingBucket[];
   genres: GenreStat[];
   directors: DirectorStat[];
@@ -58,6 +117,10 @@ export type WatchedStats = {
   genreTastes: GenreTastes;
   /** Réalisateurs (ou créateurs) vus au moins 2 fois, du plus vu au moins vu. */
   directorFavorites: DirectorStat[];
+  /** Acteurs les plus vus (données TMDB si disponibles). */
+  actors: ActorStat[];
+  /** Records du profil : plus populaire, mieux et moins bien noté, etc. */
+  highlights: StatsHighlights;
   /** Portrait du profil en quelques phrases. */
   portrait: string[];
 };
@@ -144,6 +207,109 @@ function buildDirectorFavorites(directorMap: Map<string, EnrichedTitle[]>): Dire
     .slice(0, 8);
 }
 
+function highlightOf(e: EnrichedTitle, extra?: TitleExtra): TitleHighlight {
+  return {
+    ref: { tmdbId: e.tmdbId, title: e.title, year: e.year ?? 0 },
+    poster: e.poster ?? null,
+    rating: e.rating ?? null,
+    voteAverage: extra?.voteAverage ?? null,
+    voteCount: extra?.voteCount ?? 0,
+    popularity: extra?.popularity ?? null,
+    watchedAt: e.watchedAt ?? null,
+    runtime: extra?.runtime ?? null,
+    episodes: extra?.episodes ?? null,
+    views: 1 + (e.rewatchCount ?? 0),
+  };
+}
+
+function pickBest(entries: EnrichedTitle[], score: (e: EnrichedTitle) => number | null, tie: (a: EnrichedTitle, b: EnrichedTitle) => number): EnrichedTitle | null {
+  let best: EnrichedTitle | null = null;
+  let bestScore: number | null = null;
+  for (const e of entries) {
+    const s = score(e);
+    if (s == null) continue;
+    if (best == null || bestScore == null || s > bestScore || (s === bestScore && tie(e, best) < 0)) {
+      best = e;
+      bestScore = s;
+    }
+  }
+  return best;
+}
+
+function buildHighlights(entries: EnrichedTitle[], kind: MediaKind, extras?: Map<number, TitleExtra>): StatsHighlights {
+  const extraOf = (e: EnrichedTitle) => extras?.get(e.tmdbId);
+  const mostPopular = pickBest(
+    entries,
+    (e) => {
+      const p = extraOf(e)?.popularity;
+      return p != null && p > 0 ? p : null;
+    },
+    (a, b) => a.title.localeCompare(b.title, "fr"),
+  );
+  // Mieux et moins bien notés : d'après la note publique TMDB, pas la note du profil.
+  const tmdbScore = (e: EnrichedTitle) => {
+    const extra = extraOf(e);
+    return extra && extra.voteCount > 0 && extra.voteAverage > 0 ? extra.voteAverage : null;
+  };
+  const bestRated = pickBest(entries, tmdbScore, (a, b) => {
+    const diff = (extraOf(b)?.voteCount ?? 0) - (extraOf(a)?.voteCount ?? 0);
+    return diff || a.title.localeCompare(b.title, "fr");
+  });
+  let worstRated: EnrichedTitle | null = null;
+  let worstScore: number | null = null;
+  for (const e of entries) {
+    const score = tmdbScore(e);
+    if (score == null) continue;
+    if (worstRated == null || worstScore == null || score < worstScore) {
+      worstRated = e;
+      worstScore = score;
+    }
+  }
+  let oldest: EnrichedTitle | null = null;
+  let newest: EnrichedTitle | null = null;
+  for (const e of entries) {
+    if (!e.year) continue;
+    if (!oldest || e.year < (oldest.year ?? Infinity)) oldest = e;
+    if (!newest || e.year > (newest.year ?? -Infinity)) newest = e;
+  }
+  const lastWatched = pickBest(
+    entries,
+    (e) => {
+      const m = e.watchedAt ? /^(\d{4})-(\d{2})-(\d{2})/.exec(e.watchedAt) : null;
+      return m ? Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]) : null;
+    },
+    () => 0,
+  );
+  const mostRewatched = pickBest(
+    entries,
+    (e) => {
+      const extra = e.rewatchCount ?? 0;
+      return extra > 0 ? extra : null;
+    },
+    (a, b) => a.title.localeCompare(b.title, "fr"),
+  );
+  const longest = pickBest(
+    entries,
+    (e) => {
+      const extra = extraOf(e);
+      if (!extra) return null;
+      const value = kind === "film" ? extra.runtime : extra.episodes;
+      return value != null && value > 0 ? value : null;
+    },
+    (a, b) => a.title.localeCompare(b.title, "fr"),
+  );
+  return {
+    mostPopular: mostPopular ? highlightOf(mostPopular, extraOf(mostPopular)) : null,
+    bestRated: bestRated ? highlightOf(bestRated, extraOf(bestRated)) : null,
+    worstRated: worstRated ? highlightOf(worstRated, extraOf(worstRated)) : null,
+    oldest: oldest ? highlightOf(oldest, extraOf(oldest)) : null,
+    newest: newest ? highlightOf(newest, extraOf(newest)) : null,
+    lastWatched: lastWatched ? highlightOf(lastWatched, extraOf(lastWatched)) : null,
+    mostRewatched: mostRewatched ? highlightOf(mostRewatched, extraOf(mostRewatched)) : null,
+    longest: longest ? highlightOf(longest, extraOf(longest)) : null,
+  };
+}
+
 function buildPortrait(stats: WatchedStats, kind: MediaKind): string[] {
   const out: string[] = [];
   if (stats.count === 0) return out;
@@ -190,6 +356,13 @@ function buildPortrait(stats: WatchedStats, kind: MediaKind): string[] {
     out.push(`${s}).`);
   }
 
+  const topActor = stats.actors[0];
+  if (topActor) {
+    let s = `Ton acteur le plus vu est ${topActor.name} (${num(topActor.count)} ${noun}${pl(topActor.count)}`;
+    if (topActor.average != null) s += `, ${stars(topActor.average)} en moyenne`;
+    out.push(`${s}).`);
+  }
+
   if (stats.decades.length > 0) {
     const topDecade = [...stats.decades].sort((a, b) => b.count - a.count)[0];
     if (topDecade && topDecade.count >= 2) {
@@ -207,8 +380,93 @@ function buildPortrait(stats: WatchedStats, kind: MediaKind): string[] {
   return out;
 }
 
-/** Statistiques des titres vus, sans appel réseau : tout vient des titres importés. */
-export function computeWatchedStats(entries: EnrichedTitle[], kind: MediaKind = "film"): WatchedStats {
+/** Titres dont la date de visionnage tombe dans l'année donnée. */
+export function watchedInYear(entries: EnrichedTitle[], year: number): EnrichedTitle[] {
+  const prefix = `${year}-`;
+  return entries.filter((e) => typeof e.watchedAt === "string" && e.watchedAt.startsWith(prefix));
+}
+
+export type YearComparison = {
+  count: number;
+  total: number;
+  /** Part des titres de l'année dans tout l'historique daté et non daté. */
+  countShare: number;
+  /** Écart de note moyenne en étoiles (année moins global), ou null. */
+  averageDiffStars: number | null;
+  sentences: string[];
+};
+
+/** Compare les statistiques d'une année à celles de tout l'historique. */
+export function compareYearToGlobal(
+  yearStats: WatchedStats,
+  globalStats: WatchedStats,
+  year: number,
+  kind: MediaKind = "film",
+): YearComparison {
+  const noun = kind === "film" ? "film" : "série";
+  const pl = (n: number) => (n > 1 ? "s" : "");
+  const num = (n: number) => n.toLocaleString("fr-FR");
+  const stars = (avg: number) => `${(avg / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`;
+  const pct = (share: number) => `${Math.round(share * 100).toLocaleString("fr-FR")} %`;
+  const total = globalStats.count;
+  const count = yearStats.count;
+  const countShare = total > 0 ? count / total : 0;
+  const sentences: string[] = [];
+
+  const averageDiffStars =
+    yearStats.average != null && globalStats.average != null
+      ? (yearStats.average - globalStats.average) / 2
+      : null;
+
+  if (count > 0) {
+    sentences.push(
+      `${num(count)} ${noun}${pl(count)} vu${pl(count)} en ${year}, soit ${pct(countShare)} de ton historique (${num(total)} ${noun}${pl(total)}).`,
+    );
+  }
+  if (averageDiffStars != null && globalStats.average != null) {
+    const rounded = Math.round(averageDiffStars * 10) / 10;
+    if (Math.abs(rounded) < 0.05) {
+      sentences.push(
+        `Ta note moyenne en ${year} est la même que sur tout ton historique (${stars(globalStats.average)}).`,
+      );
+    } else {
+      const abs = Math.abs(rounded).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+      sentences.push(
+        `Ta note moyenne en ${year} est ${rounded > 0 ? "plus haute" : "plus basse"} de ${abs} / 5 par rapport à tout ton historique (${stars(globalStats.average)}).`,
+      );
+    }
+  } else if (yearStats.average != null) {
+    sentences.push(`Ta note moyenne en ${year} est de ${stars(yearStats.average)}.`);
+  } else if (count > 0) {
+    sentences.push(`Aucun ${noun} noté en ${year}.`);
+  }
+  const topYearGenre = yearStats.genres[0];
+  const topGlobalGenre = globalStats.genres[0];
+  if (topYearGenre) {
+    let s = `Ton genre le plus vu en ${year} est ${topYearGenre.name} (${num(topYearGenre.count)} ${noun}${pl(topYearGenre.count)})`;
+    if (topGlobalGenre) {
+      s +=
+        topGlobalGenre.name === topYearGenre.name
+          ? ", comme sur tout ton historique."
+          : `, contre ${topGlobalGenre.name} sur tout ton historique.`;
+    } else {
+      s += ".";
+    }
+    sentences.push(s);
+  }
+  return { count, total, countShare, averageDiffStars, sentences };
+}
+
+/**
+ * Statistiques des titres vus. Tout vient des titres importés, plus des données
+ * TMDB facultatives (`extras`) pour les photos, les acteurs et la popularité.
+ */
+export function computeWatchedStats(
+  entries: EnrichedTitle[],
+  kind: MediaKind = "film",
+  extras?: Map<number, TitleExtra>,
+): WatchedStats {
+  const extraOf = (e: EnrichedTitle) => extras?.get(e.tmdbId);
   const rated = entries.filter((e) => starsOfRating(e.rating) != null);
 
   const buckets = new Map<number, number>();
@@ -221,12 +479,16 @@ export function computeWatchedStats(entries: EnrichedTitle[], kind: MediaKind = 
 
   const genreMap = new Map<string, EnrichedTitle[]>();
   const directorMap = new Map<string, EnrichedTitle[]>();
+  const directorMeta = new Map<string, { id: number | null; photo: string | null }>();
+  const actorMap = new Map<string, { id: number | null; photo: string | null; entries: EnrichedTitle[] }>();
   const countryMap = new Map<string, number>();
   const countryCodeSet = new Set<string>();
   const decadeMap = new Map<number, number>();
   const yearMap = new Map<number, EnrichedTitle[]>();
   const monthMap = new Map<number, number>();
   let dated = 0;
+  let runtimeMinutes = 0;
+  let seasonsCount = 0;
   let oldest: TitleRef | null = null;
   let newest: TitleRef | null = null;
 
@@ -238,6 +500,29 @@ export function computeWatchedStats(entries: EnrichedTitle[], kind: MediaKind = 
     const director = e.director?.trim();
     if (director) {
       directorMap.set(director, [...(directorMap.get(director) ?? []), e]);
+      const extra = extraOf(e);
+      if (extra && !directorMeta.has(director)) {
+        directorMeta.set(director, { id: extra.directorId, photo: extra.directorPhoto });
+      }
+    }
+    const extra = extraOf(e);
+    const views = 1 + (e.rewatchCount ?? 0);
+    if (kind === "film") {
+      if (extra?.runtime) runtimeMinutes += extra.runtime * views;
+    } else if (extra?.seasons) {
+      seasonsCount += extra.seasons * views;
+    }
+    if (extra) {
+      const seen = new Set<string>();
+      for (const c of extra.cast) {
+        const name = c.name.trim();
+        if (!name || seen.has(name)) continue;
+        seen.add(name);
+        const cur = actorMap.get(name) ?? { id: c.id, photo: c.photo, entries: [] };
+        if (!cur.photo && c.photo) cur.photo = c.photo;
+        cur.entries.push(e);
+        actorMap.set(name, cur);
+      }
     }
     if (e.countryName) {
       const name = e.countryName.trim();
@@ -269,9 +554,28 @@ export function computeWatchedStats(entries: EnrichedTitle[], kind: MediaKind = 
     .sort(byCount)
     .slice(0, 10);
 
+  const withDirectorMeta = (d: DirectorStat): DirectorStat => {
+    const meta = directorMeta.get(d.name);
+    return meta ? { ...d, id: meta.id, photo: meta.photo } : d;
+  };
   const directors: DirectorStat[] = [...directorMap.entries()]
     .map(([name, list]) => ({ name, count: list.length, average: averageOf(list) }))
     .sort(byCount)
+    .slice(0, 10)
+    .map(withDirectorMeta);
+
+  const actors: ActorStat[] = [...actorMap.entries()]
+    .map(([name, v]) => ({
+      id: v.id,
+      name,
+      count: v.entries.length,
+      average: averageOf(v.entries),
+      photo: v.photo,
+    }))
+    .sort(
+      (a, b) =>
+        b.count - a.count || (b.average ?? -1) - (a.average ?? -1) || a.name.localeCompare(b.name, "fr"),
+    )
     .slice(0, 10);
 
   const total = entries.length;
@@ -299,7 +603,9 @@ export function computeWatchedStats(entries: EnrichedTitle[], kind: MediaKind = 
     rated: rated.length,
     unrated: total - rated.length,
     average,
-    favorites: ratings[ratings.length - 1]?.count ?? 0,
+    favorites: entries.filter((e) => e.favorite).length,
+    watchHours: Math.round(runtimeMinutes / 60),
+    watchSeasons: seasonsCount,
     ratings,
     genres,
     directors,
@@ -313,7 +619,9 @@ export function computeWatchedStats(entries: EnrichedTitle[], kind: MediaKind = 
     newest,
     ratingProfile: buildRatingProfile(ratings, rated.length, average),
     genreTastes: buildGenreTastes(entries, average),
-    directorFavorites: buildDirectorFavorites(directorMap),
+    directorFavorites: buildDirectorFavorites(directorMap).map(withDirectorMeta),
+    actors,
+    highlights: buildHighlights(entries, kind, extras),
     portrait: [],
   };
   stats.portrait = buildPortrait(stats, kind);
