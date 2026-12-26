@@ -1,3 +1,4 @@
+import { COUNTRY_FR, countryCodeFromName } from "./countries";
 import type { EnrichedTitle } from "./types";
 
 export type RatingBucket = { stars: number; count: number };
@@ -21,6 +22,8 @@ export type WatchedStats = {
   genres: GenreStat[];
   directors: DirectorStat[];
   countries: CountryStat[];
+  /** Codes ISO de tous les pays vus, pour la carte du monde. */
+  countryCodes: string[];
   decades: DecadeStat[];
   /** Dates de visionnage (imports) : titres datés, années et mois. */
   dated: number;
@@ -63,6 +66,7 @@ export function computeWatchedStats(entries: EnrichedTitle[]): WatchedStats {
   const genreMap = new Map<string, EnrichedTitle[]>();
   const directorMap = new Map<string, EnrichedTitle[]>();
   const countryMap = new Map<string, number>();
+  const countryCodeSet = new Set<string>();
   const decadeMap = new Map<number, number>();
   const yearMap = new Map<number, EnrichedTitle[]>();
   const monthMap = new Map<number, number>();
@@ -83,6 +87,8 @@ export function computeWatchedStats(entries: EnrichedTitle[]): WatchedStats {
       const name = e.countryName.trim();
       if (name) countryMap.set(name, (countryMap.get(name) ?? 0) + 1);
     }
+    const countryCode = e.countryCode?.toUpperCase() ?? countryCodeFromName(e.countryName);
+    if (countryCode && COUNTRY_FR[countryCode]) countryCodeSet.add(countryCode);
     if (e.year) {
       const decade = Math.floor(e.year / 10) * 10;
       decadeMap.set(decade, (decadeMap.get(decade) ?? 0) + 1);
@@ -141,6 +147,7 @@ export function computeWatchedStats(entries: EnrichedTitle[]): WatchedStats {
     genres,
     directors,
     countries,
+    countryCodes: [...countryCodeSet].sort(),
     decades,
     dated,
     watchYears,

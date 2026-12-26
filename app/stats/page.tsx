@@ -5,6 +5,7 @@ import { DirectorLink } from "@/components/director-link";
 import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
+import { StatsCountryMap } from "@/components/stats-country-map";
 import { StatsRatingChart } from "@/components/stats-rating-chart";
 import { loadProfile } from "@/lib/results";
 import { countrySlug, genreSlug } from "@/lib/slug";
@@ -166,6 +167,25 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <p className="mt-3 text-sm text-muted">Aucune note pour l&apos;instant.</p>
         )}
       </section>
+
+      {stats.countryCodes.length > 0 && (
+        <section className="card-surface mt-4 p-4 sm:p-5" aria-labelledby="stats-map">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="stats-map" className="label text-faint">
+              Carte des pays
+            </h2>
+            <span className="text-[11px] tabular-nums text-faint">
+              {stats.countryCodes.length} pays
+            </span>
+          </div>
+          <div className="mt-3">
+            <StatsCountryMap codes={stats.countryCodes} />
+          </div>
+          <p className="mt-3 text-[11px] text-faint">
+            Les pays en couleur sont ceux où tu as déjà vu au moins un {noun}.
+          </p>
+        </section>
+      )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section className="card-surface p-4 sm:p-5" aria-labelledby="stats-genres">

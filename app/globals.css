@@ -556,6 +556,24 @@
   }
 
   /* Graphique « Notes par étoile » : barres néon aux couleurs de l'espace. */
+  /* Carte du monde des pays vus : pays neutres, puis pays vus en couleur d'accent. */
+  .stats-map .stats-map-country {
+    fill: var(--color-raised);
+    stroke: var(--color-line);
+    stroke-width: 0.4;
+    vector-effect: non-scaling-stroke;
+    transition: fill var(--motion) ease;
+  }
+
+  .stats-map .stats-map-on {
+    fill: var(--color-accent);
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-accent) 55%, transparent));
+  }
+
+  .stats-map .stats-map-on:hover {
+    fill: var(--color-accent-2);
+  }
+
   .rating-chart .rating-bar {
     background: var(--gradient-bar);
     box-shadow: 0 0 12px color-mix(in srgb, var(--color-accent) 55%, transparent);
