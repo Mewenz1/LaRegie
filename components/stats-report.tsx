@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CountryFlag } from "@/components/country-flag";
 import { PersonAvatar } from "@/components/person-avatar";
 import { Poster } from "@/components/poster";
 import { SpaceNav } from "@/components/space-nav";
@@ -286,6 +287,7 @@ function CountryShares({ items, hrefFor }: { items: CountryStat[]; hrefFor: (nam
                 className="stats-share-swatch"
                 style={{ background: toneOf(i) }}
               />
+              <CountryFlag name={c.name} />
               <span className="truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
                 {c.name}
               </span>
@@ -714,6 +716,7 @@ export async function StatsReport({
                     {topCountry && (
                       <Link href={`${base}/pays/${countrySlug(topCountry.name)}`} className="chip px-3 py-1.5 text-[11px] hover:border-accent/60">
                         <span className="text-faint">Pays</span>
+                        <CountryFlag name={topCountry.name} />
                         <span className="font-semibold text-fg">{topCountry.name}</span>
                       </Link>
                     )}
