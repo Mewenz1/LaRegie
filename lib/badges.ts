@@ -83,7 +83,8 @@ export function buildRewards(input: RewardsInput): RewardsState {
       media,
       months,
       label: TITLE_LADDER[media][months],
-      earned: streakOf(media).current >= months,
+      // Le titre reste acquis : il suit la meilleure série, même terminée.
+      earned: streakOf(media).best >= months,
     })),
   );
 

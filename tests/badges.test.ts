@@ -70,6 +70,19 @@ describe("titres évolutifs séparés films / séries", () => {
     expect(r.titles.find((t) => t.id === "tv-18")?.earned).toBe(false);
   });
 
+  test("une série de 7 mois terminée garde son titre", () => {
+    const past = Array.from({ length: 7 }, (_, i) => {
+      const month = String(i + 1).padStart(2, "0");
+      return film(i + 1, `2025-${month}-10`);
+    });
+    const r = buildRewards({ ...base, filmEntries: past });
+    expect(r.filmStreak.current).toBe(0);
+    expect(r.filmStreak.best).toBe(7);
+    const earned = r.titles.filter((t) => t.media === "film" && t.earned).map((t) => t.months);
+    expect(earned).toEqual([3, 6]);
+    expect(bestTitleId(r.titles, "film")).toBe("film-6");
+  });
+
   test("choix : titre obtenu, aucun, ou repli dans le même espace si le titre n'est plus obtenu", () => {
     const r = buildRewards({
       ...base,

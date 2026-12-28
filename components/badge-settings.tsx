@@ -97,24 +97,29 @@ export function BadgeSettings({
           >
             Aucun
           </button>
-          {earnedTitles.map((t) => (
+          {titles.map((t) => (
             <button
               key={t.id}
               type="button"
-              disabled={busy !== null}
-              aria-pressed={title === t.id}
-              onClick={() => void save("title", t.id, { title, badge })}
-              className={`chip px-3 py-1.5 text-xs ${title === t.id ? "chip-active" : ""}`}
+              disabled={busy !== null || !t.earned}
+              aria-pressed={t.earned && title === t.id}
+              title={t.earned ? undefined : "À débloquer"}
+              onClick={() => {
+                if (t.earned) void save("title", t.id, { title, badge });
+              }}
+              className={`chip px-3 py-1.5 text-xs ${
+                t.earned && title === t.id ? "chip-active" : ""
+              } ${t.earned ? "" : "cursor-default border-dashed opacity-55"}`}
             >
               {t.media === "film" ? "Cinéma" : "Séries"} · {t.label}
               <span className="ml-1 text-[10px] opacity-70">{t.months} mois</span>
+              {!t.earned && <span className="ml-1 text-[10px] opacity-70">· à débloquer</span>}
             </button>
           ))}
         </div>
         {earnedTitles.length === 0 && (
           <p className="mt-2 text-[11px] text-muted">
-            Aucun titre pour l&apos;instant. Atteins 3 mois d&apos;affilée au cinéma ou en séries pour
-            débloquer le premier.
+            Atteins 3 mois d&apos;affilée au cinéma ou en séries pour débloquer le premier titre.
           </p>
         )}
       </div>
@@ -122,7 +127,7 @@ export function BadgeSettings({
       <div>
         <p className="label text-faint">Badge affiché sur ton profil</p>
         <Collapsible
-          title={`${badge === "none" ? "Aucun" : (badges.find((b) => b.id === badge)?.label ?? "Aucun")} · ${earnedBadgeCount} badge${earnedBadgeCount > 1 ? "s" : ""} obtenu${earnedBadgeCount > 1 ? "s" : ""}`}
+          title={`${badge === "none" ? "Aucun" : (badges.find((b) => b.id === badge)?.label ?? "Aucun")} · ${earnedBadgeCount}/${badges.length} obtenus`}
           className="mt-2"
         >
           <button
@@ -135,28 +140,39 @@ export function BadgeSettings({
             Aucun
           </button>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {earnedBadges.map((b) => {
-              const active = badge === b.id;
+            {badges.map((b) => {
+              const active = b.earned && badge === b.id;
               return (
                 <li key={b.id}>
                   <button
                     type="button"
-                    disabled={busy !== null}
+                    disabled={busy !== null || !b.earned}
                     aria-pressed={active}
-                    onClick={() => void save("badge", b.id, { title, badge })}
-                    className={`flex h-full w-full cursor-pointer items-center gap-3 rounded-card border px-3 py-2.5 text-left transition-colors duration-200 ${
-                      active
-                        ? "border-accent-2 ring-1 ring-accent-2"
-                        : "border-line bg-raised hover:border-accent-2"
+                    title={b.earned ? undefined : "À débloquer"}
+                    onClick={() => {
+                      if (b.earned) void save("badge", b.id, { title, badge });
+                    }}
+                    className={`flex h-full w-full items-center gap-3 rounded-card border px-3 py-2.5 text-left transition-colors duration-200 ${
+                      b.earned
+                        ? `cursor-pointer ${
+                            active
+                              ? "border-accent-2 ring-1 ring-accent-2"
+                              : "border-line bg-raised hover:border-accent-2"
+                          }`
+                        : "cursor-default border-dashed border-line-soft bg-inset opacity-60"
                     }`}
                   >
-                    <BadgeMedal id={b.id} earned size="sm" />
+                    <BadgeMedal id={b.id} earned={b.earned} size="sm" />
                     <span className="min-w-0 flex-1">
-                      <span className={`block text-xs font-semibold ${badgeColor(b.id)}`}>
+                      <span
+                        className={`block text-xs font-semibold ${
+                          b.earned ? badgeColor(b.id) : "text-muted"
+                        }`}
+                      >
                         {b.label}
                       </span>
                       <span className="mt-0.5 block text-[11px] leading-snug text-faint">
-                        {b.description}
+                        {b.earned ? b.description : `À débloquer : ${b.description}`}
                       </span>
                     </span>
                     {active && (
@@ -170,7 +186,9 @@ export function BadgeSettings({
             })}
           </ul>
           {earnedBadgeCount === 0 && (
-            <p className="mt-2 text-[11px] text-muted">Aucun badge obtenu pour l&apos;instant.</p>
+            <p className="mt-2 text-[11px] text-muted">
+              Aucun badge obtenu pour l&apos;instant. Les badges grisés se débloquent plus tard.
+            </p>
           )}
         </Collapsible>
       </div>
