@@ -57,9 +57,17 @@ export function SiteHeader() {
   const [isAccount, setIsAccount] = useState(false);
   const [pseudo, setPseudo] = useState("");
   const [email, setEmail] = useState("");
+  const [statusVersion, setStatusVersion] = useState(0);
   const [search, setSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // Après un changement de profil (titre, badge…), recharge l'état du compte sans changer de page.
+  useEffect(() => {
+    const refresh = () => setStatusVersion((v) => v + 1);
+    window.addEventListener("regie:account-updated", refresh);
+    return () => window.removeEventListener("regie:account-updated", refresh);
+  }, []);
 
   // Bouton de compte : « Créer un compte » pour un invité, menu « Mon profil » une fois connecté.
   useEffect(() => {
@@ -67,7 +75,13 @@ export function SiteHeader() {
     fetch("/api/account/status")
       .then((res) => (res.ok ? res.json() : null))
       .then(
-        (json: { viewer?: { kind?: string; displayName?: string | null; email?: string | null } | null } | null) => {
+        (json: {
+          viewer?: {
+            kind?: string;
+            displayName?: string | null;
+            email?: string | null;
+          } | null;
+        } | null) => {
           if (!alive) return;
           setIsAccount(json?.viewer?.kind === "account");
           setPseudo(json?.viewer?.displayName?.trim() ?? "");
@@ -78,7 +92,7 @@ export function SiteHeader() {
     return () => {
       alive = false;
     };
-  }, [pathname]);
+  }, [pathname, statusVersion]);
 
   useEffect(() => {
     setMenuOpen(false);

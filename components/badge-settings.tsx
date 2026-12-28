@@ -1,0 +1,175 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { BadgeMedal, badgeColor } from "./badge-icon";
+import { Collapsible } from "./collapsible";
+import type { RewardBadge, RewardTitle } from "@/lib/badges";
+
+type Choice = string; // "none" ou identifiant
+
+function normalize(value: string | null): Choice {
+  return value ? value : "none";
+}
+
+/** Choix du titre évolutif et du badge affichés à côté du pseudo (page Modifier mon profil). */
+export function BadgeSettings({
+  titles,
+  badges,
+  initialTitle,
+  initialBadge,
+}: {
+  titles: RewardTitle[];
+  badges: RewardBadge[];
+  /** Titre et badge actuellement affichés : "" = aucun, sinon identifiant. */
+  initialTitle: string | null;
+  initialBadge: string | null;
+}) {
+  const router = useRouter();
+  const [title, setTitle] = useState<Choice>(normalize(initialTitle));
+  const [badge, setBadge] = useState<Choice>(normalize(initialBadge));
+  const [busy, setBusy] = useState<"title" | "badge" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+
+  const earnedTitles = titles.filter((t) => t.earned);
+  const earnedBadges = badges.filter((b) => b.earned);
+  const earnedBadgeCount = earnedBadges.length;
+
+  async function save(kind: "title" | "badge", value: Choice, other: { title: Choice; badge: Choice }) {
+    setBusy(kind);
+    setError(null);
+    setOk(false);
+    const toStored = (v: Choice) => (v === "none" ? "" : v);
+    const nextTitle = kind === "title" ? value : other.title;
+    const nextBadge = kind === "badge" ? value : other.badge;
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "badges",
+          title: toStored(nextTitle),
+          badge: toStored(nextBadge),
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Choix impossible à enregistrer.");
+      if (kind === "title") setTitle(value);
+      else setBadge(value);
+      setOk(true);
+      // L'en-tête recharge tout de suite l'état du compte.
+      window.dispatchEvent(new Event("regie:account-updated"));
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Choix impossible à enregistrer.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <p className="rounded-card border border-accent-2/40 bg-accent-2/10 px-3 py-2 text-xs text-accent-2" role="alert">
+          {error}
+        </p>
+      )}
+      {ok && !busy && (
+        <p className="text-xs text-accent" role="status">
+          Choix enregistré.
+        </p>
+      )}
+
+      <div>
+        <p className="label text-faint">Titre affiché à côté du pseudo</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy !== null}
+            aria-pressed={title === "none"}
+            onClick={() => void save("title", "none", { title, badge })}
+            className={`chip px-3 py-1.5 text-xs ${title === "none" ? "chip-active" : ""}`}
+          >
+            Aucun
+          </button>
+          {earnedTitles.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              disabled={busy !== null}
+              aria-pressed={title === t.id}
+              onClick={() => void save("title", t.id, { title, badge })}
+              className={`chip px-3 py-1.5 text-xs ${title === t.id ? "chip-active" : ""}`}
+            >
+              {t.media === "film" ? "Cinéma" : "Séries"} · {t.label}
+              <span className="ml-1 text-[10px] opacity-70">{t.months} mois</span>
+            </button>
+          ))}
+        </div>
+        {earnedTitles.length === 0 && (
+          <p className="mt-2 text-[11px] text-muted">
+            Aucun titre pour l&apos;instant. Atteins 3 mois d&apos;affilée au cinéma ou en séries pour
+            débloquer le premier.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <p className="label text-faint">Badge affiché sur ton profil</p>
+        <Collapsible
+          title={`${badge === "none" ? "Aucun" : (badges.find((b) => b.id === badge)?.label ?? "Aucun")} · ${earnedBadgeCount} badge${earnedBadgeCount > 1 ? "s" : ""} obtenu${earnedBadgeCount > 1 ? "s" : ""}`}
+          className="mt-2"
+        >
+          <button
+            type="button"
+            disabled={busy !== null}
+            aria-pressed={badge === "none"}
+            onClick={() => void save("badge", "none", { title, badge })}
+            className={`chip px-3 py-1.5 text-xs ${badge === "none" ? "chip-active" : ""}`}
+          >
+            Aucun
+          </button>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {earnedBadges.map((b) => {
+              const active = badge === b.id;
+              return (
+                <li key={b.id}>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    aria-pressed={active}
+                    onClick={() => void save("badge", b.id, { title, badge })}
+                    className={`flex h-full w-full cursor-pointer items-center gap-3 rounded-card border px-3 py-2.5 text-left transition-colors duration-200 ${
+                      active
+                        ? "border-accent-2 ring-1 ring-accent-2"
+                        : "border-line bg-raised hover:border-accent-2"
+                    }`}
+                  >
+                    <BadgeMedal id={b.id} earned size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-xs font-semibold ${badgeColor(b.id)}`}>
+                        {b.label}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-faint">
+                        {b.description}
+                      </span>
+                    </span>
+                    {active && (
+                      <span className="shrink-0 rounded-pill bg-accent-2 px-2 py-0.5 text-[9px] font-semibold text-ink">
+                        Affiché
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {earnedBadgeCount === 0 && (
+            <p className="mt-2 text-[11px] text-muted">Aucun badge obtenu pour l&apos;instant.</p>
+          )}
+        </Collapsible>
+      </div>
+    </div>
+  );
+}

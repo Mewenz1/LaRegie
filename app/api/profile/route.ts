@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hashPassword, isValidEmail, normalizeEmail, verifyPassword } from "@/lib/account";
 import { db } from "@/lib/db";
 import { userMessage } from "@/lib/errors";
+import { getAccountRewards } from "@/lib/account-badges";
 import { getViewer } from "@/lib/owner";
 import { sanitizeFavourites, sanitizeList } from "@/lib/profile";
 
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
       items?: unknown;
       url?: unknown;
       height?: unknown;
+      title?: unknown;
+      badge?: unknown;
     };
 
     if (body.action === "displayName") {
@@ -87,6 +90,40 @@ export async function POST(request: Request) {
         },
       });
       return NextResponse.json({ ok: true, displayName, email });
+    }
+
+    if (body.action === "badges") {
+      const rewards = await getAccountRewards(accountId, viewer.ownerId);
+      function parseChoice(
+        raw: unknown,
+        options: { id: string; earned: boolean }[],
+        noun: string,
+      ): { ok: true; value: string | null } | { ok: false; error: string } {
+        if (raw === null) return { ok: true, value: null };
+        if (typeof raw !== "string") return { ok: false, error: `Choix de ${noun} invalide.` };
+        if (raw === "") return { ok: true, value: "" };
+        if (!options.some((o) => o.id === raw && o.earned)) {
+          return { ok: false, error: `Ce ${noun} n'est pas encore obtenu.` };
+        }
+        return { ok: true, value: raw };
+      }
+      // Seuls les champs envoyés sont modifiés.
+      const data: { shownTitle?: string | null; shownBadge?: string | null } = {};
+      if (body.title !== undefined) {
+        const title = parseChoice(body.title, rewards.titles, "titre");
+        if (!title.ok) return NextResponse.json({ error: title.error }, { status: 400 });
+        data.shownTitle = title.value;
+      }
+      if (body.badge !== undefined) {
+        const badge = parseChoice(body.badge, rewards.badges, "badge");
+        if (!badge.ok) return NextResponse.json({ error: badge.error }, { status: 400 });
+        data.shownBadge = badge.value;
+      }
+      if (Object.keys(data).length === 0) {
+        return NextResponse.json({ error: "Aucun choix à enregistrer." }, { status: 400 });
+      }
+      await db.account.update({ where: { id: accountId }, data });
+      return NextResponse.json({ ok: true, ...data });
     }
 
     if (body.action === "favourites") {

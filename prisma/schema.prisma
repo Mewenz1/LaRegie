@@ -133,6 +133,8 @@ model Account {
   tvBackdrop     String?
   filmList       String?
   tvList         String?
+  shownTitle     String? // titre évolutif affiché à côté du pseudo (null = automatique, "" = aucun)
+  shownBadge     String? // badge affiché à côté du pseudo (null = automatique, "" = aucun)
   backdropHeight Int       @default(320)
   createdAt      DateTime  @default(now())
   sessions       Session[]

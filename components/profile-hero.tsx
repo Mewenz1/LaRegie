@@ -1,3 +1,4 @@
+import { PseudoRewards, type RewardTitleDisplay } from "./pseudo-rewards";
 import type { FavouriteItem } from "@/lib/profile";
 import type { MediaKind } from "@/lib/types";
 
@@ -27,11 +28,13 @@ export function ProfileHero({
   pseudo,
   backdrop,
   favourites,
+  title,
 }: {
   kind: MediaKind;
   pseudo: string;
   backdrop: string | null;
   favourites: FavouriteItem[];
+  title?: RewardTitleDisplay | null;
 }) {
   const isFilm = kind === "film";
 
@@ -65,6 +68,7 @@ export function ProfileHero({
             <h1 className="font-display text-[clamp(2.25rem,11vw,5rem)] uppercase leading-[0.9] tracking-[-0.015em] [text-shadow:0_2px_24px_rgba(0,0,0,0.45)]">
               {pseudo || (isFilm ? "Ton espace films." : "Ton espace séries.")}
             </h1>
+            <PseudoRewards title={title} size="md" className="mt-2" />
           </div>
           {favourites.length > 0 && (
             <ul

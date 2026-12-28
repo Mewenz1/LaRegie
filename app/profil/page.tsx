@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ProfileBadges } from "@/components/profile-badges";
 import { ProfileHero } from "@/components/profile-hero";
 import { SpaceSwitchInline } from "@/components/space-switch-inline";
 import { StreakCard } from "@/components/streak-card";
+import { getAccountRewards } from "@/lib/account-badges";
 import { cinemaStreak, seriesStreak, type CinemaStreak } from "@/lib/agenda";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
@@ -29,7 +31,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   if (!viewer || viewer.kind !== "account" || !viewer.accountId) redirect("/compte");
   const accountId = viewer.accountId;
 
-  const [account, posterOverrides] = await Promise.all([
+  const [account, posterOverrides, rewards] = await Promise.all([
     db.account.findUnique({
       where: { id: accountId },
       select: {
@@ -43,6 +45,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
       },
     }),
     loadPosterOverrides(viewer.ownerId),
+    getAccountRewards(accountId, viewer.ownerId),
   ]);
   const isFilm = kind === "film";
   const activeProfile = await loadProfile(kind).catch(() => null);
@@ -80,7 +83,13 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   return (
     <main className="pb-24">
       <div className="relative -mt-16 sm:mt-0">
-        <ProfileHero kind={kind} pseudo={pseudo} backdrop={backdrop} favourites={favourites} />
+        <ProfileHero
+          kind={kind}
+          pseudo={pseudo}
+          backdrop={backdrop}
+          favourites={favourites}
+          title={rewards.title}
+        />
         <div className="absolute left-1/2 top-20 z-10 -translate-x-1/2 sm:hidden">
           <SpaceSwitchInline kind={kind} />
         </div>
@@ -88,6 +97,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
 
       <div className="mx-auto max-w-6xl px-5">
         {streak && <StreakCard kind={kind} streak={streak} className="mt-6" />}
+        <ProfileBadges rewards={rewards} />
         <section className="mt-7 sm:mt-10" aria-labelledby="liste-titre">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">

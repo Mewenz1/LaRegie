@@ -5,11 +5,13 @@ import { NoProfile } from "./empty-state";
 import { HistoryIncomplete } from "./history-incomplete";
 import { PlatformControls } from "./platform-controls";
 import { ProfilePanel } from "./profile-panel";
+import { PseudoRewards } from "./pseudo-rewards";
 import { RefreshButton } from "./refresh-button";
 import { SpaceNav } from "./space-nav";
 import { SuggestionExplorer } from "./suggestion-explorer";
 import { WatchlistToggle } from "./watchlist-toggle";
 import { countWatchlist } from "@/lib/watchlist";
+import { getAccountRewards } from "@/lib/account-badges";
 import { db } from "@/lib/db";
 import { getPrefs, platformOptions } from "@/lib/prefs";
 import { computeStats } from "@/lib/recommend";
@@ -68,6 +70,10 @@ export async function ResultsPage({
     countWatchlist(viewer?.ownerId ?? null, kind),
   ]);
   if (!profile) return <NoProfile kind={kind} />;
+  const rewards =
+    viewer?.kind === "account" && viewer.accountId
+      ? await getAccountRewards(viewer.accountId, viewer.ownerId).catch(() => null)
+      : null;
   // Suggestions calculées avec une ancienne formule : recalcul automatique à l'arrivée sur la page.
   const scoreStale = await isScoreVersionStale(kind, profile);
 
@@ -150,6 +156,7 @@ export async function ResultsPage({
           <h1 className="break-words font-display text-[clamp(1.75rem,5vw,2.75rem)] uppercase leading-[0.95] tracking-[-0.01em] text-muted">
             {profileName}
           </h1>
+          {rewards && <PseudoRewards title={rewards.title} size="sm" className="mt-1.5" />}
           {profile.source !== "notes" && profile.bio && !/^Import (de l'export|du fichier)/i.test(profile.bio) && (
             <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>
           )}

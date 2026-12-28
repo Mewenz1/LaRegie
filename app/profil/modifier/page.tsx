@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountSettingsForm } from "@/components/account-settings";
+import { BadgeSettings } from "@/components/badge-settings";
 import { PlatformSettings } from "@/components/platform-settings";
 import { BackdropPicker, FavouritesEditor } from "@/components/profile-controls";
+import { getAccountRewards } from "@/lib/account-badges";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
 import { getPrefs, platformOptionsAll } from "@/lib/prefs";
@@ -25,7 +27,7 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
   if (!viewer || viewer.kind !== "account" || !viewer.accountId) redirect("/compte");
   const accountId = viewer.accountId;
 
-  const [account, prefs, platformList] = await Promise.all([
+  const [account, prefs, platformList, rewards] = await Promise.all([
     db.account.findUnique({
       where: { id: accountId },
       select: {
@@ -41,6 +43,7 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
     }),
     getPrefs(viewer.ownerId),
     platformOptionsAll(),
+    getAccountRewards(accountId, viewer.ownerId),
   ]);
   const profile = await loadProfile(kind, prefs);
   const isFilm = kind === "film";
@@ -93,6 +96,25 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
           Pseudo, e-mail et mot de passe
         </h2>
         <AccountSettingsForm initialName={pseudo} initialEmail={email} />
+      </section>
+
+      <section id="badges" className="mt-12" aria-labelledby="badges-titre">
+        <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>Récompenses</p>
+        <h2 id="badges-titre" className="mt-2 font-display text-[clamp(2rem,4vw,2.8rem)] uppercase leading-none">
+          Titre et badge affichés
+        </h2>
+        <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
+          Choisis le titre affiché à côté de ton pseudo sur tout le site, et le badge mis en avant
+          sur ton profil. Tous les titres et badges obtenus sont sur ton profil.
+        </p>
+        <div className="mt-4">
+          <BadgeSettings
+            titles={rewards.titles}
+            badges={rewards.badges}
+            initialTitle={rewards.title?.id ?? ""}
+            initialBadge={rewards.badge?.id ?? ""}
+          />
+        </div>
       </section>
 
       <section id="plateformes" className="mt-12" aria-labelledby="plateformes-titre">
