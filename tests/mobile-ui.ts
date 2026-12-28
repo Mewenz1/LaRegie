@@ -440,14 +440,22 @@ async function main() {
                   text: (a.textContent ?? "").trim(),
                   active: a.getAttribute("aria-current"),
                   top: Math.round(a.getBoundingClientRect().top),
+                  left: Math.round(a.getBoundingClientRect().left),
+                  width: Math.round(a.getBoundingClientRect().width),
                   right: Math.round(a.getBoundingClientRect().right),
+                  hasIcon: Boolean(a.querySelector(".bottom-nav-icon svg")),
                 }))
               : [];
+            const ind = tabsNav?.querySelector(".bottom-nav-indicator");
+            const ir = ind?.getBoundingClientRect();
+            const nav = tabsNav?.getBoundingClientRect();
             return {
               hasDock: Boolean(dock),
               dockBottom: dr ? Math.round(dr.bottom) : null,
               dockTop: dr ? Math.round(dr.top) : null,
               innerHeight: window.innerHeight,
+              navRect: nav ? { left: Math.round(nav.left), right: Math.round(nav.right), bottom: Math.round(nav.bottom) } : null,
+              indicator: ir ? { left: Math.round(ir.left), width: Math.round(ir.width), opacity: getComputedStyle(ind!).opacity } : null,
               tabs,
               hasTopSwitch: Boolean(topSwitch),
               switchHrefs: topSwitch
@@ -468,6 +476,18 @@ async function main() {
             info.dockBottom != null && Math.abs(info.dockBottom - info.innerHeight) <= 1,
             `barre pas collée en bas à ${viewport.width}px (bas ${info.dockBottom}, écran ${info.innerHeight})`,
           );
+          // Barre flottante : elle reste à 10 px du bord, avec un curseur sous l'onglet actif.
+          assert(
+            info.navRect != null && info.innerHeight - info.navRect.bottom >= 8 && info.innerHeight - info.navRect.bottom <= 12,
+            `barre pas flottante à ${viewport.width}px (écart ${info.innerHeight - (info.navRect?.bottom ?? 0)}px)`,
+          );
+          assert(info.indicator != null && info.indicator.opacity === "1", `curseur de l'onglet actif absent à ${viewport.width}px`);
+          const firstTab = info.tabs[0];
+          assert(
+            info.indicator != null && firstTab != null && Math.abs(info.indicator.left - firstTab.left) <= 1 && Math.abs(info.indicator.width - firstTab.width) <= 1,
+            `curseur pas sous l'onglet actif à ${viewport.width}px (curseur ${info.indicator?.left}/${info.indicator?.width}, onglet ${firstTab?.left}/${firstTab?.width})`,
+          );
+          assert(info.tabs.every((t) => t.hasIcon), `icône manquante dans la barre à ${viewport.width}px`);
           assert(info.hasTopSwitch, `choix Films / Séries absent en haut à ${viewport.width}px`);
           assert(info.switchCount === 1, `${info.switchCount} choix Films / Séries visibles à ${viewport.width}px`);
           assert(!info.switchInDock, `le choix Films / Séries est encore dans la barre du bas à ${viewport.width}px`);
@@ -523,6 +543,16 @@ async function main() {
           return { active, hrefs: sw ? Array.from(sw.querySelectorAll("a")).map((a) => a.getAttribute("href")) : [] };
         });
         assert(agenda.active.join("|") === "Agenda", `onglet actif de l'agenda : ${agenda.active.join("|") || "aucun"}`);
+        const ind = await page.evaluate(() => {
+          const nav = document.querySelector("nav.bottom-nav");
+          const link = nav?.querySelector('a[aria-current="page"]');
+          const bar = nav?.querySelector(".bottom-nav-indicator");
+          if (!link || !bar) return null;
+          const l = link.getBoundingClientRect();
+          const b = bar.getBoundingClientRect();
+          return { gap: Math.abs(Math.round(l.left) - Math.round(b.left)), opacity: getComputedStyle(bar).opacity };
+        });
+        assert(ind != null && ind.opacity === "1" && ind.gap <= 1, `curseur pas sous l'onglet Agenda (${JSON.stringify(ind)})`);
         assert(agenda.hrefs.join("|") === "/agenda|/agenda?type=tv", `liens Films / Séries sur l'agenda : ${agenda.hrefs.join("|")}`);
       });
 

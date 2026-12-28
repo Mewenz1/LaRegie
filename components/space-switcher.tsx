@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { MouseEvent } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { SpaceTabIcon, spaceTabs } from "./space-tab-items";
 
 export type SpaceKey = "film" | "tv";
@@ -101,6 +101,8 @@ export function SpaceSwitchPill({
   onSelect?: (key: SpaceKey, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const isTv = active === "tv";
+  const tabs = spaceTabs(active).filter((tab) => tab.key !== "genres");
+  const activeIndex = tabs.findIndex((tab) => tab.key === activeTab);
 
   return (
     <>
@@ -146,33 +148,34 @@ export function SpaceSwitchPill({
         })}
       </nav>
     </div>
-    {/* Mobile : barre d'onglets fixée en bas de l'écran. */}
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[env(safe-area-inset-bottom)] sm:hidden">
+    {/* Mobile : barre d'onglets flottante en bas de l'écran, avec un curseur qui glisse sous l'onglet actif. */}
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(10px+env(safe-area-inset-bottom))] sm:hidden">
       <nav
         aria-label={isTv ? "Espace séries" : "Espace films"}
-        className="pointer-events-auto mx-auto flex w-full max-w-md items-stretch gap-1 rounded-full border border-white/10 bg-nav p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.55)] backdrop-blur-2xl"
+        className="bottom-nav pointer-events-auto mx-auto w-full max-w-[520px]"
+        style={{ "--nav-index": activeIndex < 0 ? 0 : activeIndex } as CSSProperties}
       >
-        {spaceTabs(active)
-          .filter((tab) => tab.key !== "genres")
-          .map((tab) => {
-            const on = activeTab === tab.key;
-            return (
-              <Link
-                key={tab.key}
-                href={tab.href}
-                aria-current={on ? "page" : undefined}
-                aria-label={tab.label}
-                className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full px-1 py-2 text-[10px] font-medium leading-none transition-[color,background-color,transform] duration-200 ease-out active:scale-[0.97] ${
-                  on
-                    ? "bg-white/[0.09] text-accent shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
-                    : "text-muted hover:text-fg"
-                }`}
-              >
+        <span
+          aria-hidden="true"
+          className={`bottom-nav-indicator${activeIndex < 0 ? " bottom-nav-indicator-off" : ""}`}
+        />
+        {tabs.map((tab) => {
+          const on = activeTab === tab.key;
+          return (
+            <Link
+              key={tab.key}
+              href={tab.href}
+              aria-current={on ? "page" : undefined}
+              aria-label={tab.label}
+              className={`bottom-nav-item${on ? " active" : ""}`}
+            >
+              <span className="bottom-nav-icon">
                 <SpaceTabIcon name={tab.key} />
-                <span className="max-w-full truncate">{tab.short}</span>
-              </Link>
-            );
-          })}
+              </span>
+              <span className="bottom-nav-label">{tab.short}</span>
+            </Link>
+          );
+        })}
       </nav>
     </div>
     </>
