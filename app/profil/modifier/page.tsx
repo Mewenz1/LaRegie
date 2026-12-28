@@ -52,6 +52,7 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
   const backdrop = (isFilm ? account?.filmBackdrop : account?.tvBackdrop) ?? null;
   const pseudo = account?.displayName?.trim() ?? "";
   const email = account?.email ?? viewer.email ?? "";
+  const spaceRewards = rewards[kind];
   const backHref = isFilm ? "/profil" : "/profil?type=tv";
   const suggestions = (profile?.entries ?? [])
     .filter((e) => e.rating != null)
@@ -104,15 +105,16 @@ export default async function ModifierProfilPage({ searchParams }: { searchParam
           Titre et badge affichés
         </h2>
         <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
-          Choisis le titre affiché à côté de ton pseudo sur tout le site, et le badge mis en avant
-          sur ton profil. Tous les titres et badges obtenus sont sur ton profil.
+          Choisis le titre affiché à côté de ton pseudo et le badge mis en avant sur ton profil pour
+          l&apos;espace {isFilm ? "films" : "séries"}. Les collections films et séries sont séparées.
         </p>
         <div className="mt-4">
           <BadgeSettings
-            titles={rewards.titles}
-            badges={rewards.badges}
-            initialTitle={rewards.title?.id ?? ""}
-            initialBadge={rewards.badge?.id ?? ""}
+            kind={kind}
+            titles={spaceRewards.titles}
+            badges={spaceRewards.badges}
+            initialTitle={spaceRewards.title?.id ?? ""}
+            initialBadge={spaceRewards.badge?.id ?? ""}
           />
         </div>
       </section>

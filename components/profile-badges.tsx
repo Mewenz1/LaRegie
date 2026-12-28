@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { Collapsible } from "./collapsible";
 import { BadgeMedal, badgeColor } from "./badge-icon";
-import type { AccountRewards } from "@/lib/account-badges";
+import type { SpaceRewards } from "@/lib/account-badges";
 
-const MEDIA_LABEL = {
-  film: "Série cinéma",
-  tv: "Série séries",
-} as const;
-
-/** Badge affiché sur le profil, puis dépliant avec tous les titres et badges. */
-export function ProfileBadges({ rewards }: { rewards: AccountRewards }) {
+/** Badge de l'espace affiché sur le profil, puis dépliant avec ses titres et badges. */
+export function ProfileBadges({
+  rewards,
+  editHref = "/profil/modifier",
+}: {
+  rewards: SpaceRewards;
+  editHref?: string;
+}) {
+  const isTv = rewards.media === "tv";
   const earnedTitles = rewards.titles.filter((t) => t.earned).length;
   const earnedBadges = rewards.badges.filter((b) => b.earned).length;
 
@@ -17,13 +19,15 @@ export function ProfileBadges({ rewards }: { rewards: AccountRewards }) {
     <section className="card-surface mt-6 p-5" aria-labelledby="badges-titre">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="label text-accent">Récompenses</p>
+          <p className={`label ${isTv ? "text-accent-2" : "text-accent"}`}>
+            {isTv ? "Espace séries" : "Espace films"}
+          </p>
           <h2 id="badges-titre" className="mt-1 font-display text-2xl uppercase leading-none">
             Mes badges
           </h2>
         </div>
         <Link
-          href="/profil/modifier"
+          href={editHref}
           className="rounded-full border border-line px-3 py-1.5 text-xs text-fg transition-colors duration-200 hover:border-accent hover:text-accent"
         >
           Choisir titre et badge
@@ -50,7 +54,7 @@ export function ProfileBadges({ rewards }: { rewards: AccountRewards }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted">Aucun badge affiché pour l&apos;instant.</p>
             <Link
-              href="/profil/modifier"
+              href={editHref}
               className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-ink transition-colors duration-200 hover:bg-accent/90"
             >
               Choisir un badge
@@ -64,33 +68,32 @@ export function ProfileBadges({ rewards }: { rewards: AccountRewards }) {
           <div className="min-w-0">
             <h3 className="label text-faint">Titres obtenus · {earnedTitles}</h3>
             {earnedTitles > 0 ? (
-              (["film", "tv"] as const).map((media) => {
-                const earned = rewards.titles.filter((t) => t.media === media && t.earned);
-                if (earned.length === 0) return null;
-                return (
-                  <div key={media} className="mt-3">
-                    <p className="text-[11px] font-medium text-muted">{MEDIA_LABEL[media]}</p>
-                    <ul className="mt-2 flex flex-wrap gap-1.5">
-                      {earned.map((t) => {
-                        const shown = rewards.title?.id === t.id;
-                        return (
-                          <li key={t.id}>
-                            <span className="inline-flex items-center gap-1.5 rounded-pill border border-accent/40 bg-accent-soft px-2 py-1 text-[10px] leading-none text-accent">
-                              <span className="tabular-nums">{t.months} mois</span>
-                              <span className="font-semibold">{t.label}</span>
-                              {shown && (
-                                <span className="rounded-pill bg-accent px-1.5 py-0.5 text-[8px] font-bold uppercase text-ink">
-                                  Affiché
-                                </span>
-                              )}
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {rewards.titles
+                  .filter((t) => t.earned)
+                  .map((t) => {
+                    const shown = rewards.title?.id === t.id;
+                    return (
+                      <li key={t.id}>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-pill border px-2 py-1 text-[10px] leading-none ${
+                            isTv
+                              ? "border-accent-2/40 bg-accent-2/10 text-accent-2"
+                              : "border-accent/40 bg-accent-soft text-accent"
+                          }`}
+                        >
+                          <span className="tabular-nums">{t.months} mois</span>
+                          <span className="font-semibold">{t.label}</span>
+                          {shown && (
+                            <span className="rounded-pill bg-accent px-1.5 py-0.5 text-[8px] font-bold uppercase text-ink">
+                              Affiché
                             </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+              </ul>
             ) : (
               <p className="mt-3 text-xs text-muted">Aucun titre obtenu pour l&apos;instant.</p>
             )}

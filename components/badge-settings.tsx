@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BadgeMedal, badgeColor } from "./badge-icon";
 import { Collapsible } from "./collapsible";
 import type { RewardBadge, RewardTitle } from "@/lib/badges";
+import type { MediaKind } from "@/lib/types";
 
 type Choice = string; // "none" ou identifiant
 
@@ -14,11 +15,13 @@ function normalize(value: string | null): Choice {
 
 /** Choix du titre évolutif et du badge affichés à côté du pseudo (page Modifier mon profil). */
 export function BadgeSettings({
+  kind,
   titles,
   badges,
   initialTitle,
   initialBadge,
 }: {
+  kind: MediaKind;
   titles: RewardTitle[];
   badges: RewardBadge[];
   /** Titre et badge actuellement affichés : "" = aucun, sinon identifiant. */
@@ -49,6 +52,7 @@ export function BadgeSettings({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "badges",
+          kind,
           title: toStored(nextTitle),
           badge: toStored(nextBadge),
         }),

@@ -4,13 +4,17 @@ export function badgeColor(id: string): string {
   switch (id) {
     case "goal":
       return "text-accent";
-    case "double-3":
-      return "text-accent-2";
     case "mois-charge":
       return "text-accent";
     case "record-12":
       return "text-accent";
     case "record-24":
+      return "text-accent-2";
+    case "tv-12":
+      return "text-accent-2";
+    case "tv-24":
+      return "text-accent";
+    case "series-10":
       return "text-accent-2";
     case "cinema-10":
       return "text-accent-2";
@@ -29,7 +33,12 @@ export function badgeColor(id: string): string {
 
 /** Couleur de remplissage douce (mêmes teintes que la couleur du badge). */
 function badgeTint(id: string): string {
-  return id === "goal" || id === "mois-charge" || id === "record-12" || id === "cinema-50" || id === "saisons-10"
+  return id === "goal" ||
+    id === "mois-charge" ||
+    id === "record-12" ||
+    id === "cinema-50" ||
+    id === "saisons-10" ||
+    id === "tv-24"
     ? "var(--color-accent-soft)"
     : "color-mix(in srgb, var(--color-accent-2) 18%, transparent)";
 }
@@ -146,6 +155,7 @@ export function BadgeIcon({ id, className = "h-3 w-3" }: { id: string; className
         </svg>
       );
     case "record-12":
+    case "tv-12":
       // Flamme avec sa flamme intérieure.
       return (
         <svg {...common}>
@@ -155,6 +165,7 @@ export function BadgeIcon({ id, className = "h-3 w-3" }: { id: string; className
         </svg>
       );
     case "record-24":
+    case "tv-24":
       // Trophée avec étoile.
       return (
         <svg {...common}>
@@ -198,6 +209,7 @@ export function BadgeIcon({ id, className = "h-3 w-3" }: { id: string; className
         </svg>
       );
     case "tv-50":
+    case "series-10":
       // Téléviseur avec antenne et bouton lecture.
       return (
         <svg {...common}>

@@ -93,7 +93,10 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "badges") {
+      const kind = body.kind === "tv" ? "tv" : body.kind === "film" || body.kind === undefined ? "film" : null;
+      if (!kind) return NextResponse.json({ error: "Type de titre inconnu." }, { status: 400 });
       const rewards = await getAccountRewards(accountId, viewer.ownerId);
+      const space = rewards[kind];
       function parseChoice(
         raw: unknown,
         options: { id: string; earned: boolean }[],
@@ -107,17 +110,24 @@ export async function POST(request: Request) {
         }
         return { ok: true, value: raw };
       }
-      // Seuls les champs envoyés sont modifiés.
-      const data: { shownTitle?: string | null; shownBadge?: string | null } = {};
+      // Seuls les champs envoyés sont modifiés, dans l'espace demandé.
+      const data: {
+        shownTitle?: string | null;
+        shownBadge?: string | null;
+        shownTvTitle?: string | null;
+        shownTvBadge?: string | null;
+      } = {};
+      const titleField = kind === "tv" ? "shownTvTitle" : "shownTitle";
+      const badgeField = kind === "tv" ? "shownTvBadge" : "shownBadge";
       if (body.title !== undefined) {
-        const title = parseChoice(body.title, rewards.titles, "titre");
+        const title = parseChoice(body.title, space.titles, "titre");
         if (!title.ok) return NextResponse.json({ error: title.error }, { status: 400 });
-        data.shownTitle = title.value;
+        data[titleField] = title.value;
       }
       if (body.badge !== undefined) {
-        const badge = parseChoice(body.badge, rewards.badges, "badge");
+        const badge = parseChoice(body.badge, space.badges, "badge");
         if (!badge.ok) return NextResponse.json({ error: badge.error }, { status: 400 });
-        data.shownBadge = badge.value;
+        data[badgeField] = badge.value;
       }
       if (Object.keys(data).length === 0) {
         return NextResponse.json({ error: "Aucun choix à enregistrer." }, { status: 400 });

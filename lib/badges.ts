@@ -9,9 +9,9 @@ import {
 import type { MediaKind } from "./types";
 
 /**
- * Titres évolutifs et badges du profil.
- * Un titre se gagne avec la série de mois en cours (cinéma ou séries) ;
- * le plus haut palier atteint remplace le précédent.
+ * Titres évolutifs et badges du profil, séparés par espace (films / séries).
+ * Un titre se gagne avec la série de mois en cours ; le plus haut palier
+ * atteint remplace le précédent.
  */
 
 export const TITLE_MILESTONES = [3, 6, 12, 18, 24, 36, 48, 60] as const;
@@ -49,6 +49,7 @@ export type RewardTitle = {
 
 export type RewardBadge = {
   id: string;
+  media: MediaKind;
   label: string;
   description: string;
   earned: boolean;
@@ -59,10 +60,6 @@ export type RewardsState = {
   tvStreak: CinemaStreak;
   titles: RewardTitle[];
   badges: RewardBadge[];
-  /** Titre affiché par défaut : plus haut palier atteint (films puis séries à égalité). */
-  defaultTitleId: string | null;
-  /** Badge affiché par défaut : premier badge obtenu. */
-  defaultBadgeId: string | null;
 };
 
 export type RewardsInput = {
@@ -89,21 +86,11 @@ export function buildRewards(input: RewardsInput): RewardsState {
       earned: streakOf(media).current >= months,
     })),
   );
-  // Le titre évolue avec la série en cours : on garde le palier le plus haut atteint.
-  let defaultTitleId: string | null = null;
-  let defaultMonths = 0;
-  for (const t of titles) {
-    if (t.earned && t.months > defaultMonths) {
-      defaultTitleId = t.id;
-      defaultMonths = t.months;
-    }
-  }
 
   const seances = input.filmEntries.filter((e) => e.cinema === true).length;
   const year = now.getFullYear();
   const yearSeances =
     cinemaStats(input.filmEntries).years.find((y) => y.year === year)?.seances ?? 0;
-  const bestStreak = Math.max(filmStreak.best, tvStreak.best);
   // Séances au cinéma par mois : un mois chargé donne un badge.
   const monthCounts = new Map<string, number>();
   for (const e of input.filmEntries) {
@@ -117,70 +104,113 @@ export function buildRewards(input: RewardsInput): RewardsState {
   const datedSeasons = input.tvSeasons.filter((s) => watchDateKey(s.watchedAt)).length;
 
   const badges: RewardBadge[] = [
+    // Espace films : cinéma.
     {
       id: "goal",
+      media: "film",
       label: "Objectif annuel atteint",
       description: "Ton objectif de séances de l'année est rempli.",
       earned: input.cinemaGoal != null && input.cinemaGoal > 0 && yearSeances >= input.cinemaGoal,
     },
     {
-      id: "double-3",
-      label: "Double série",
-      description: "3 mois d'affilée au cinéma et en séries en même temps.",
-      earned: filmStreak.current >= 3 && tvStreak.current >= 3,
-    },
-    {
       id: "mois-charge",
+      media: "film",
       label: "Mois chargé",
       description: "3 séances au cinéma dans le même mois.",
       earned: maxMonthSeances >= 3,
     },
     {
       id: "record-12",
+      media: "film",
       label: "Un an d'affilée",
-      description: "12 mois de suite au cinéma ou en séries au moins une fois.",
-      earned: bestStreak >= 12,
+      description: "12 mois de suite avec au moins une séance au cinéma.",
+      earned: filmStreak.best >= 12,
     },
     {
       id: "record-24",
+      media: "film",
       label: "Deux ans d'affilée",
-      description: "24 mois de suite au cinéma ou en séries au moins une fois.",
-      earned: bestStreak >= 24,
+      description: "24 mois de suite avec au moins une séance au cinéma.",
+      earned: filmStreak.best >= 24,
     },
     {
       id: "cinema-10",
+      media: "film",
       label: "10 séances au cinéma",
       description: "10 films vus au cinéma.",
       earned: seances >= 10,
     },
     {
       id: "cinema-50",
+      media: "film",
       label: "50 séances au cinéma",
       description: "50 films vus au cinéma.",
       earned: seances >= 50,
     },
     {
       id: "cinema-100",
+      media: "film",
       label: "100 séances au cinéma",
       description: "100 films vus au cinéma.",
       earned: seances >= 100,
     },
+    // Espace séries.
+    {
+      id: "tv-12",
+      media: "tv",
+      label: "Un an d'affilée",
+      description: "12 mois de suite avec au moins une saison vue.",
+      earned: tvStreak.best >= 12,
+    },
+    {
+      id: "tv-24",
+      media: "tv",
+      label: "Deux ans d'affilée",
+      description: "24 mois de suite avec au moins une saison vue.",
+      earned: tvStreak.best >= 24,
+    },
     {
       id: "saisons-10",
+      media: "tv",
       label: "10 saisons vues",
       description: "10 saisons datées dans ton agenda.",
       earned: datedSeasons >= 10,
     },
     {
+      id: "series-10",
+      media: "tv",
+      label: "10 séries suivies",
+      description: "10 séries dans ton historique.",
+      earned: input.tvCount >= 10,
+    },
+    {
       id: "tv-50",
+      media: "tv",
       label: "50 séries suivies",
       description: "50 séries dans ton historique.",
       earned: input.tvCount >= 50,
     },
   ];
-  const defaultBadgeId = badges.find((b) => b.earned)?.id ?? null;
 
-  return { filmStreak, tvStreak, titles, badges, defaultTitleId, defaultBadgeId };
+  return { filmStreak, tvStreak, titles, badges };
+}
+
+/** Plus haut titre obtenu pour un espace (films ou séries). */
+export function bestTitleId(titles: RewardTitle[], media: MediaKind): string | null {
+  let id: string | null = null;
+  let months = 0;
+  for (const t of titles) {
+    if (t.media === media && t.earned && t.months > months) {
+      id = t.id;
+      months = t.months;
+    }
+  }
+  return id;
+}
+
+/** Premier badge obtenu pour un espace (films ou séries). */
+export function bestBadgeId(badges: RewardBadge[], media: MediaKind): string | null {
+  return badges.find((b) => b.media === media && b.earned)?.id ?? null;
 }
 
 /**

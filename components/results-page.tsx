@@ -156,7 +156,7 @@ export async function ResultsPage({
           <h1 className="break-words font-display text-[clamp(1.75rem,5vw,2.75rem)] uppercase leading-[0.95] tracking-[-0.01em] text-muted">
             {profileName}
           </h1>
-          {rewards && <PseudoRewards title={rewards.title} size="sm" className="mt-1.5" />}
+          {rewards && <PseudoRewards title={rewards[kind].title} size="sm" className="mt-1.5" />}
           {profile.source !== "notes" && profile.bio && !/^Import (de l'export|du fichier)/i.test(profile.bio) && (
             <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-muted">{profile.bio}</p>
           )}

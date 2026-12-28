@@ -76,6 +76,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
   const backdrop = rawBackdrop ? rawBackdrop.replace(/\/w(300|780|1280)\//, "/original/") : null;
   const pseudo = account?.displayName?.trim() ?? "";
   const editHref = isFilm ? "/profil/modifier" : "/profil/modifier?type=tv";
+  const spaceRewards = rewards[kind];
   const emptyLabel = isFilm ? "Choisis un film à recommander" : "Choisis une série à recommander";
   const slots: Array<(typeof recoList)[number] | null> = Array.from({ length: 10 }, (_, i) => recoList[i] ?? null);
   const firstEmptyIndex = Math.min(recoList.length, 10);
@@ -88,7 +89,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
           pseudo={pseudo}
           backdrop={backdrop}
           favourites={favourites}
-          title={rewards.title}
+          title={spaceRewards.title}
         />
         <div className="absolute left-1/2 top-20 z-10 -translate-x-1/2 sm:hidden">
           <SpaceSwitchInline kind={kind} />
@@ -97,7 +98,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
 
       <div className="mx-auto max-w-6xl px-5">
         {streak && <StreakCard kind={kind} streak={streak} className="mt-6" />}
-        <ProfileBadges rewards={rewards} />
+        <ProfileBadges rewards={spaceRewards} editHref={editHref} />
         <section className="mt-7 sm:mt-10" aria-labelledby="liste-titre">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">

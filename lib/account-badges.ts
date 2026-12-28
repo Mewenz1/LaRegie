@@ -1,27 +1,57 @@
 import { db } from "./db";
 import { getPrefs } from "./prefs";
 import {
+  bestBadgeId,
+  bestTitleId,
   buildRewards,
   selectedBadge,
   selectedTitle,
   type RewardBadge,
   type RewardTitle,
+  type RewardsState,
 } from "./badges";
+import type { MediaKind } from "./types";
 
-export type AccountRewards = {
+export type SpaceRewards = {
+  media: MediaKind;
   titles: RewardTitle[];
   badges: RewardBadge[];
-  defaultTitleId: string | null;
-  defaultBadgeId: string | null;
   /** Choix enregistré : null = automatique, "" = aucun, sinon identifiant. */
   storedTitle: string | null;
   storedBadge: string | null;
-  /** Titre et badge réellement affichés à côté du pseudo. */
+  defaultTitleId: string | null;
+  defaultBadgeId: string | null;
+  /** Titre et badge réellement affichés pour cet espace. */
   title: RewardTitle | null;
   badge: RewardBadge | null;
 };
 
-/** Titres et badges d'un compte, avec le choix affiché à côté du pseudo. */
+export type AccountRewards = Record<MediaKind, SpaceRewards>;
+
+function spaceRewards(
+  state: RewardsState,
+  media: MediaKind,
+  storedTitle: string | null,
+  storedBadge: string | null,
+): SpaceRewards {
+  const titles = state.titles.filter((t) => t.media === media);
+  const badges = state.badges.filter((b) => b.media === media);
+  const defaultTitleId = bestTitleId(titles, media);
+  const defaultBadgeId = bestBadgeId(badges, media);
+  return {
+    media,
+    titles,
+    badges,
+    storedTitle,
+    storedBadge,
+    defaultTitleId,
+    defaultBadgeId,
+    title: selectedTitle(titles, storedTitle, defaultTitleId),
+    badge: selectedBadge(badges, storedBadge, defaultBadgeId),
+  };
+}
+
+/** Titres et badges d'un compte, séparés entre films et séries. */
 export async function getAccountRewards(
   accountId: string,
   ownerId?: string | null,
@@ -31,7 +61,12 @@ export async function getAccountRewards(
     getPrefs(owner),
     db.account.findUnique({
       where: { id: accountId },
-      select: { shownTitle: true, shownBadge: true },
+      select: {
+        shownTitle: true,
+        shownBadge: true,
+        shownTvTitle: true,
+        shownTvBadge: true,
+      },
     }),
   ]);
   const [filmEntries, tvCount, tvSeasons] = await Promise.all([
@@ -61,13 +96,8 @@ export async function getAccountRewards(
     tvCount,
     cinemaGoal: prefs.cinemaGoal,
   });
-  const storedTitle = account?.shownTitle ?? null;
-  const storedBadge = account?.shownBadge ?? null;
   return {
-    ...state,
-    storedTitle,
-    storedBadge,
-    title: selectedTitle(state.titles, storedTitle, state.defaultTitleId),
-    badge: selectedBadge(state.badges, storedBadge, state.defaultBadgeId),
+    film: spaceRewards(state, "film", account?.shownTitle ?? null, account?.shownBadge ?? null),
+    tv: spaceRewards(state, "tv", account?.shownTvTitle ?? null, account?.shownTvBadge ?? null),
   };
 }

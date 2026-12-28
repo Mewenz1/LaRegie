@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   TITLE_MILESTONES,
+  bestBadgeId,
+  bestTitleId,
   buildRewards,
   selectedBadge,
   selectedTitle,
@@ -31,15 +33,16 @@ const base: RewardsInput = {
   now: new Date(2026, 11, 27),
 };
 
-describe("titres évolutifs", () => {
+describe("titres évolutifs séparés films / séries", () => {
   test("aucun titre sans série de mois", () => {
     const r = buildRewards(base);
     expect(r.titles.every((t) => !t.earned)).toBe(true);
-    expect(r.defaultTitleId).toBeNull();
-    expect(selectedTitle(r.titles, null, r.defaultTitleId)).toBeNull();
+    expect(bestTitleId(r.titles, "film")).toBeNull();
+    expect(bestTitleId(r.titles, "tv")).toBeNull();
+    expect(selectedTitle(r.titles, null, bestTitleId(r.titles, "film"))).toBeNull();
   });
 
-  test("le titre cinéma suit la série et garde le plus haut palier atteint", () => {
+  test("le titre films suit la série cinéma et garde le plus haut palier atteint", () => {
     const r = buildRewards({
       ...base,
       filmEntries: monthsBack(7).map((d, i) => film(i + 1, d)),
@@ -49,37 +52,63 @@ describe("titres évolutifs", () => {
     expect(earned).toEqual([3, 6]);
     expect(r.titles.find((t) => t.id === "film-6")?.label).toBe("Habitué du samedi soir");
     expect(r.titles.find((t) => t.id === "film-12")?.earned).toBe(false);
-    expect(r.defaultTitleId).toBe("film-6");
-    expect(selectedTitle(r.titles, null, r.defaultTitleId)?.label).toBe("Habitué du samedi soir");
+    expect(bestTitleId(r.titles, "film")).toBe("film-6");
+    expect(bestTitleId(r.titles, "tv")).toBeNull();
   });
 
-  test("les titres séries existent aussi, jusqu'à 60 mois", () => {
+  test("le titre séries est indépendant du titre films, jusqu'à 60 mois", () => {
     expect(TITLE_MILESTONES).toEqual([3, 6, 12, 18, 24, 36, 48, 60]);
     const r = buildRewards({
       ...base,
+      filmEntries: monthsBack(4).map((d, i) => film(i + 1, d)),
       tvSeasons: monthsBack(13).map((watchedAt) => ({ watchedAt })),
     });
     expect(r.tvStreak.current).toBe(13);
+    expect(bestTitleId(r.titles, "film")).toBe("film-3");
+    expect(bestTitleId(r.titles, "tv")).toBe("tv-12");
     expect(r.titles.find((t) => t.id === "tv-12")?.label).toBe("Marathonien du canapé");
-    expect(r.titles.find((t) => t.id === "tv-12")?.earned).toBe(true);
     expect(r.titles.find((t) => t.id === "tv-18")?.earned).toBe(false);
-    expect(r.defaultTitleId).toBe("tv-12");
   });
 
-  test("choix : titre obtenu, autonomique, aucun, ou repli si le titre n'est plus obtenu", () => {
+  test("choix : titre obtenu, aucun, ou repli dans le même espace si le titre n'est plus obtenu", () => {
     const r = buildRewards({
       ...base,
       filmEntries: monthsBack(4).map((d, i) => film(i + 1, d)),
       tvSeasons: monthsBack(6).map((watchedAt) => ({ watchedAt })),
     });
-    expect(r.defaultTitleId).toBe("tv-6");
-    expect(selectedTitle(r.titles, "film-3", r.defaultTitleId)?.id).toBe("film-3");
-    expect(selectedTitle(r.titles, "", r.defaultTitleId)).toBeNull();
-    expect(selectedTitle(r.titles, "film-12", r.defaultTitleId)?.id).toBe("tv-6");
+    const filmTitles = r.titles.filter((t) => t.media === "film");
+    const tvTitles = r.titles.filter((t) => t.media === "tv");
+    const filmDefault = bestTitleId(filmTitles, "film");
+    expect(filmDefault).toBe("film-3");
+    expect(selectedTitle(filmTitles, "film-3", filmDefault)?.id).toBe("film-3");
+    expect(selectedTitle(filmTitles, "", filmDefault)).toBeNull();
+    expect(selectedTitle(filmTitles, "film-12", filmDefault)?.id).toBe("film-3");
+    expect(selectedTitle(filmTitles, "tv-6", filmDefault)?.id).toBe("film-3");
+    expect(bestTitleId(tvTitles, "tv")).toBe("tv-6");
   });
 });
 
-describe("badges", () => {
+describe("badges séparés films / séries", () => {
+  test("chaque badge appartient à un seul espace", () => {
+    const r = buildRewards(base);
+    expect(r.badges.filter((b) => b.media === "film").map((b) => b.id)).toEqual([
+      "goal",
+      "mois-charge",
+      "record-12",
+      "record-24",
+      "cinema-10",
+      "cinema-50",
+      "cinema-100",
+    ]);
+    expect(r.badges.filter((b) => b.media === "tv").map((b) => b.id)).toEqual([
+      "tv-12",
+      "tv-24",
+      "saisons-10",
+      "series-10",
+      "tv-50",
+    ]);
+  });
+
   test("objectif annuel atteint seulement avec un objectif rempli", () => {
     const entries = [film(1, "2026-03-01"), film(2, "2026-04-01"), film(3, "2025-12-01")];
     const withGoal = buildRewards({ ...base, filmEntries: entries, cinemaGoal: 2 });
@@ -90,26 +119,61 @@ describe("badges", () => {
     expect(noGoal.badges.find((b) => b.id === "goal")?.earned).toBe(false);
   });
 
-  test("double série et record d'un an", () => {
-    const r = buildRewards({
+  test("records d'un an et de deux ans : séparés films et séries", () => {
+    const filmOnly = buildRewards({
       ...base,
-      filmEntries: monthsBack(12).map((d, i) => film(i + 1, d)),
-      tvSeasons: monthsBack(3).map((watchedAt) => ({ watchedAt })),
+      filmEntries: monthsBack(24).map((d, i) => film(i + 1, d)),
     });
-    expect(r.badges.find((b) => b.id === "double-3")?.earned).toBe(true);
-    expect(r.badges.find((b) => b.id === "record-12")?.earned).toBe(true);
+    expect(filmOnly.badges.find((b) => b.id === "record-12")?.earned).toBe(true);
+    expect(filmOnly.badges.find((b) => b.id === "record-24")?.earned).toBe(true);
+    expect(filmOnly.badges.find((b) => b.id === "tv-12")?.earned).toBe(false);
+    expect(filmOnly.badges.find((b) => b.id === "tv-24")?.earned).toBe(false);
+
+    const tvOnly = buildRewards({
+      ...base,
+      tvSeasons: monthsBack(24).map((watchedAt) => ({ watchedAt })),
+    });
+    expect(tvOnly.badges.find((b) => b.id === "tv-12")?.earned).toBe(true);
+    expect(tvOnly.badges.find((b) => b.id === "tv-24")?.earned).toBe(true);
+    expect(tvOnly.badges.find((b) => b.id === "record-12")?.earned).toBe(false);
+    expect(tvOnly.badges.find((b) => b.id === "record-24")?.earned).toBe(false);
   });
 
-  test("volume : 50 et 100 séances au cinéma, 50 séries suivies", () => {
+  test("volume films : 10, 50 et 100 séances au cinéma", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => film(i + 1, "2026-01-10"));
+    const r10 = buildRewards({ ...base, filmEntries: ten });
+    expect(r10.badges.find((b) => b.id === "cinema-10")?.earned).toBe(true);
+    expect(r10.badges.find((b) => b.id === "cinema-50")?.earned).toBe(false);
+
     const fifty = Array.from({ length: 50 }, (_, i) => film(i + 1, "2026-01-10"));
-    const r50 = buildRewards({ ...base, filmEntries: fifty, tvCount: 50 });
+    const r50 = buildRewards({ ...base, filmEntries: fifty });
     expect(r50.badges.find((b) => b.id === "cinema-50")?.earned).toBe(true);
     expect(r50.badges.find((b) => b.id === "cinema-100")?.earned).toBe(false);
-    expect(r50.badges.find((b) => b.id === "tv-50")?.earned).toBe(true);
+
     const hundred = Array.from({ length: 100 }, (_, i) => film(i + 1, "2026-01-10"));
     const r100 = buildRewards({ ...base, filmEntries: hundred });
     expect(r100.badges.find((b) => b.id === "cinema-100")?.earned).toBe(true);
-    expect(r100.badges.find((b) => b.id === "tv-50")?.earned).toBe(false);
+  });
+
+  test("volume séries : 10 et 50 séries suivies, 10 saisons datées", () => {
+    const tenSeries = buildRewards({ ...base, tvCount: 10 });
+    expect(tenSeries.badges.find((b) => b.id === "series-10")?.earned).toBe(true);
+    expect(tenSeries.badges.find((b) => b.id === "tv-50")?.earned).toBe(false);
+
+    const fiftySeries = buildRewards({ ...base, tvCount: 50 });
+    expect(fiftySeries.badges.find((b) => b.id === "series-10")?.earned).toBe(true);
+    expect(fiftySeries.badges.find((b) => b.id === "tv-50")?.earned).toBe(true);
+
+    const seasons = buildRewards({
+      ...base,
+      tvSeasons: monthsBack(10).map((watchedAt) => ({ watchedAt })),
+    });
+    expect(seasons.badges.find((b) => b.id === "saisons-10")?.earned).toBe(true);
+    const nine = buildRewards({
+      ...base,
+      tvSeasons: monthsBack(9).map((watchedAt) => ({ watchedAt })),
+    });
+    expect(nine.badges.find((b) => b.id === "saisons-10")?.earned).toBe(false);
   });
 
   test("mois chargé : 3 séances au cinéma dans le même mois", () => {
@@ -120,35 +184,22 @@ describe("badges", () => {
     expect(two.badges.find((b) => b.id === "mois-charge")?.earned).toBe(false);
   });
 
-  test("deux ans d'affilée et 10 saisons datées", () => {
+  test("badge par défaut et choix enregistré, par espace", () => {
     const r = buildRewards({
       ...base,
-      tvSeasons: monthsBack(24).map((watchedAt) => ({ watchedAt })),
+      filmEntries: [
+        ...monthsBack(3).map((d, i) => film(i + 1, d)),
+        ...Array.from({ length: 10 }, (_, i) => film(100 + i, "2026-12-01")),
+      ],
+      tvSeasons: monthsBack(10).map((watchedAt) => ({ watchedAt })),
     });
-    expect(r.badges.find((b) => b.id === "record-12")?.earned).toBe(true);
-    expect(r.badges.find((b) => b.id === "record-24")?.earned).toBe(true);
-    expect(r.badges.find((b) => b.id === "saisons-10")?.earned).toBe(true);
-    const nine = buildRewards({ ...base, tvSeasons: monthsBack(9).map((watchedAt) => ({ watchedAt })) });
-    expect(nine.badges.find((b) => b.id === "saisons-10")?.earned).toBe(false);
-    expect(nine.badges.find((b) => b.id === "record-12")?.earned).toBe(false);
-  });
-
-  test("10 séances au cinéma débloque le premier palier de volume", () => {
-    const ten = Array.from({ length: 10 }, (_, i) => film(i + 1, "2026-01-10"));
-    const r = buildRewards({ ...base, filmEntries: ten });
-    expect(r.badges.find((b) => b.id === "cinema-10")?.earned).toBe(true);
-    expect(r.badges.find((b) => b.id === "cinema-50")?.earned).toBe(false);
-  });
-
-  test("badge par défaut et choix enregistré", () => {
-    const r = buildRewards({
-      ...base,
-      filmEntries: monthsBack(3).map((d, i) => film(i + 1, d)),
-      tvSeasons: monthsBack(3).map((watchedAt) => ({ watchedAt })),
-    });
-    expect(r.defaultBadgeId).toBe("double-3");
-    expect(selectedBadge(r.badges, null, r.defaultBadgeId)?.id).toBe("double-3");
-    expect(selectedBadge(r.badges, "", r.defaultBadgeId)).toBeNull();
-    expect(selectedBadge(r.badges, "goal", r.defaultBadgeId)?.id).toBe("double-3");
+    const filmBadges = r.badges.filter((b) => b.media === "film");
+    const tvBadges = r.badges.filter((b) => b.media === "tv");
+    expect(bestBadgeId(filmBadges, "film")).toBe("mois-charge");
+    expect(bestBadgeId(tvBadges, "tv")).toBe("saisons-10");
+    expect(selectedBadge(filmBadges, null, bestBadgeId(filmBadges, "film"))?.id).toBe("mois-charge");
+    expect(selectedBadge(filmBadges, "", bestBadgeId(filmBadges, "film"))).toBeNull();
+    expect(selectedBadge(filmBadges, "goal", bestBadgeId(filmBadges, "film"))?.id).toBe("mois-charge");
+    expect(selectedBadge(filmBadges, "saisons-10", bestBadgeId(filmBadges, "film"))?.id).toBe("mois-charge");
   });
 });
