@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { CSSProperties, MouseEvent } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 import { SpaceTabIcon, spaceTabs } from "./space-tab-items";
 
 export type SpaceKey = "film" | "tv";
@@ -103,6 +103,80 @@ export function SpaceSwitchPill({
   const isTv = active === "tv";
   const tabs = spaceTabs(active).filter((tab) => tab.key !== "genres");
   const activeIndex = tabs.findIndex((tab) => tab.key === activeTab);
+  const router = useRouter();
+  // Barre repliée (icônes seules) quand on fait défiler la page vers le bas, comme sur plansommet.com.
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    let last = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = Math.max(0, window.scrollY);
+        const dy = y - last;
+        if (y < 24) setCompact(false);
+        else if (dy > 6) setCompact(true);
+        else if (dy < -6) setCompact(false);
+        last = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Glisser vers la gauche ou la droite pour passer à l'onglet suivant ou précédent (mobile).
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    const links = spaceTabs(active).filter((tab) => tab.key !== "genres");
+    let startX = 0;
+    let startY = 0;
+    let startedAt = 0;
+    let tracking = false;
+    const onStart = (e: TouchEvent) => {
+      tracking = false;
+      if (!window.matchMedia("(max-width: 639.98px)").matches || e.touches.length !== 1) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const contenu = document.getElementById("contenu");
+      if (!target || !contenu || !contenu.contains(target)) return;
+      if (document.querySelector("[role='dialog']")) return;
+      if (target.closest("nav.bottom-nav, input, textarea, select, [contenteditable='true']")) return;
+      // Un carrousel ou une zone qui défile horizontalement garde son geste.
+      for (let el: Element | null = target; el && el !== contenu; el = el.parentElement) {
+        const s = getComputedStyle(el);
+        if (/(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 4) return;
+      }
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      startedAt = Date.now();
+      tracking = true;
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      if (Date.now() - startedAt > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const next = links[activeIndex + (dx < 0 ? 1 : -1)];
+      if (next) router.push(next.href);
+    };
+    const onCancel = () => {
+      tracking = false;
+    };
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onCancel);
+    };
+  }, [active, activeIndex, router]);
 
   return (
     <>
@@ -152,7 +226,7 @@ export function SpaceSwitchPill({
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(4px_+_env(safe-area-inset-bottom))] sm:hidden">
       <nav
         aria-label={isTv ? "Espace séries" : "Espace films"}
-        className="bottom-nav pointer-events-auto mx-auto w-full max-w-[520px]"
+        className={`bottom-nav pointer-events-auto${compact ? " is-compact" : ""}`}
         style={{ "--nav-index": activeIndex < 0 ? 0 : activeIndex } as CSSProperties}
       >
         <span

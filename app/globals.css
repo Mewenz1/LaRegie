@@ -898,6 +898,8 @@ html[data-space="tv"] {
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(100%, 520px);
+  margin-inline: auto;
   padding: 6px;
   border-radius: 26px;
   background-color: color-mix(in srgb, var(--color-night) 82%, transparent);
@@ -905,6 +907,15 @@ html[data-space="tv"] {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 40px -16px rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(22px) saturate(1.35);
   -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1), padding 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Barre repliée quand on fait défiler vers le bas : plus étroite, libellés masqués. */
+.bottom-nav.is-compact {
+  width: min(calc(100% - 72px), 280px);
+  padding: 4px;
+  border-radius: 22px;
 }
 
 .bottom-nav-indicator {
@@ -917,8 +928,19 @@ html[data-space="tv"] {
   background-image: var(--gradient-accent);
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--color-accent) 70%, transparent);
   transform: translateX(calc(var(--nav-index, 0) * 100%));
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease,
+    top 0.4s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.4s cubic-bezier(0.22, 1, 0.36, 1), width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+}
+
+.bottom-nav.is-compact .bottom-nav-indicator {
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 5);
+  border-radius: 18px;
 }
 
 .bottom-nav-indicator-off {
@@ -939,7 +961,14 @@ html[data-space="tv"] {
   gap: 3px;
   color: var(--color-muted);
   -webkit-tap-highlight-color: transparent;
-  transition: color 0.25s ease, transform 0.2s ease;
+  transition: color 0.25s ease, transform 0.2s ease, min-height 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.4s cubic-bezier(0.22, 1, 0.36, 1), gap 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bottom-nav.is-compact .bottom-nav-item {
+  min-height: 44px;
+  padding: 4px 2px;
+  gap: 0;
 }
 
 .bottom-nav-item:active {
@@ -974,9 +1003,20 @@ html[data-space="tv"] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-height: 12px;
+  opacity: 1;
+  transition: opacity 0.25s ease, max-height 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bottom-nav.is-compact .bottom-nav-label {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(4px);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bottom-nav,
   .bottom-nav-indicator,
   .bottom-nav-item,
   .bottom-nav-icon {

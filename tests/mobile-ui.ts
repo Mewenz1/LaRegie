@@ -652,6 +652,70 @@ async function main() {
         assert((opened?.years ?? 0) >= 1, "années absentes une fois déplié");
         await assertNoHorizontalOverflow(page, "agenda filtres dépliés");
       });
+
+      await caseRun("M15", "Barre repliée au défilement vers le bas, geste de glissement vers la gauche et la droite", async () => {
+        await page.setViewportSize(MOBILE);
+        await visit(page, "/films");
+        const barState = () =>
+          page.evaluate(() => {
+            const nav = document.querySelector("nav.bottom-nav");
+            const link = nav?.querySelector('a[aria-current="page"]');
+            const ind = nav?.querySelector(".bottom-nav-indicator");
+            const label = nav?.querySelector(".bottom-nav-label");
+            if (!nav || !link || !ind) return null;
+            const n = nav.getBoundingClientRect();
+            const l = link.getBoundingClientRect();
+            const b = ind.getBoundingClientRect();
+            return {
+              compact: nav.classList.contains("is-compact"),
+              width: Math.round(n.width),
+              height: Math.round(n.height),
+              labelOpacity: label ? getComputedStyle(label).opacity : null,
+              indGap: Math.abs(Math.round(l.left) - Math.round(b.left)),
+              indWidth: Math.abs(Math.round(l.width) - Math.round(b.width)),
+              active: (link.textContent ?? "").trim(),
+            };
+          });
+        const open = await barState();
+        assert(open != null, "barre du bas introuvable");
+        assert(!open.compact && open.width > 300, `barre dépliée attendue en haut de page (${open.width}px)`);
+        // Défilement vers le bas : la barre se replie (icônes seules).
+        await page.evaluate(() => window.scrollTo(0, 420));
+        await page.waitForTimeout(650);
+        const folded = await barState();
+        assert(folded?.compact, "la barre ne se replie pas au défilement vers le bas");
+        assert(folded.width <= 281 && folded.width < open.width, `barre repliée large de ${folded.width}px`);
+        assert(folded.labelOpacity === "0", `libellés encore visibles une fois repliée (opacité ${folded.labelOpacity})`);
+        assert(folded.indGap <= 1 && folded.indWidth <= 1, `curseur décalé une fois la barre repliée (${folded.indGap}/${folded.indWidth})`);
+        // Défilement vers le haut : la barre se redéplie.
+        await page.evaluate(() => window.scrollTo(0, 200));
+        await page.waitForTimeout(650);
+        const reopened = await barState();
+        assert(reopened != null && !reopened.compact && reopened.width > 300, "la barre ne se redéplie pas au défilement vers le haut");
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(250);
+        // Glissement vers la gauche : onglet suivant (Agenda).
+        const cdp = await context.newCDPSession(page);
+        const swipe = async (fromX: number, toX: number) => {
+          const y = 300;
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fromX, y }] });
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: (fromX + toX) / 2, y }] });
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: toX, y }] });
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        };
+        await swipe(330, 90);
+        await page.waitForURL((u) => u.pathname === "/agenda", { timeout: 6000 });
+        await page.waitForTimeout(300);
+        const afterLeft = await barState();
+        assert(afterLeft?.active === "Agenda", `glissement à gauche : onglet actif ${afterLeft?.active ?? "aucun"} au lieu d'Agenda`);
+        // Glissement vers la droite : onglet précédent (Recos).
+        await swipe(90, 330);
+        await page.waitForURL((u) => u.pathname === "/films", { timeout: 6000 });
+        await page.waitForTimeout(300);
+        const afterRight = await barState();
+        assert(afterRight?.active === "Recos", `glissement à droite : onglet actif ${afterRight?.active ?? "aucun"} au lieu de Recos`);
+        await assertNoHorizontalOverflow(page, "/films après glissement");
+      });
       await context.close();
     }
 

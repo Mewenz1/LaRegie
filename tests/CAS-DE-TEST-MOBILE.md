@@ -5,7 +5,7 @@ Deux niveaux de tests :
 | Niveau | Commande | Ce qui est testé | Nombre |
 | --- | --- | --- | --- |
 | Calculs et fonctionnalités | `bun test` | moteur de recommandation, imports, analyse de fiche, filtres, tri, plateformes, profils, démo… | 181 tests dans 20 fichiers |
-| Affichage mobile + non-régression ordinateur | `bun run test:mobile` | mise en page réelle dans Chrome au format téléphone (390, 360 et 320 px) et ordinateur (1280 px) | 19 cas (M01–M14, D01–D05) |
+| Affichage mobile + non-régression ordinateur | `bun run test:mobile` | mise en page réelle dans Chrome au format téléphone (390, 360 et 320 px) et ordinateur (1280 px) | 20 cas (M01–M15, D01–D05) |
 
 ## 1. Lancer les tests de calculs
 
@@ -64,7 +64,8 @@ Le script lance Chrome installé sur la machine (via `playwright-core`). Il est 
 | M10 | Panneau Détail | 5 étoiles visibles ; bouton « Détail » visible une fois, **hors** du bloc des étoiles (pas dedans, au-dessus) ; « Fermer » referme. |
 | M11 | Séries, Vus, Noter, Par genre, Exclus | Statut correct, barre d'espace sur une ligne, aucun débordement horizontal. |
 | M12 | Profils démo films et séries | Profil Camille affiché, graphique présent, tri sur une ligne, aucun débordement. |
-| M13 | Navigation mobile | Choix Films / Séries en haut de page, au-dessus du titre (liens `/films` et `/series`) ; barre d'onglets flottante en bas (verre dépoli, 4 px du bord, même modèle que plansommet.com) avec Recos, Agenda, Noter, Mes films, À voir, icônes et curseur en dégradé sous l'onglet actif, sans le choix Films / Séries ; onglet de la page actif ; le curseur est sous l'onglet actif (y compris Agenda sur `/agenda`) et disparaît sur les pages sans onglet ; sur l'agenda, onglet Agenda actif et liens vers `/agenda` et `/agenda?type=tv` ; pied de page au-dessus de la barre ; flèche « Remonter en haut » au-dessus de la barre, sans chevauchement ; aux 3 largeurs. |
+| M13 | Navigation mobile | Choix Films / Séries en haut de page, au-dessus du titre (liens `/films` et `/series`) ; barre d'onglets flottante en bas (verre dépoli, 4 px du bord, même modèle que plansommet.com, qui se replie en icônes seules au défilement vers le bas) avec Recos, Agenda, Noter, Mes films, À voir, icônes et curseur en dégradé sous l'onglet actif, sans le choix Films / Séries ; onglet de la page actif ; le curseur est sous l'onglet actif (y compris Agenda sur `/agenda`) et disparaît sur les pages sans onglet ; sur l'agenda, onglet Agenda actif et liens vers `/agenda` et `/agenda?type=tv` ; pied de page au-dessus de la barre ; flèche « Remonter en haut » au-dessus de la barre, sans chevauchement ; aux 3 largeurs. |
+| M15 | Barre repliée et glissement entre onglets | Au défilement vers le bas, la barre se replie (280 px de large au plus, icônes seules, libellés masqués, curseur toujours sous l'onglet actif) ; au défilement vers le haut, elle se redéplie. Glisser le doigt vers la gauche sur le contenu passe à l'onglet suivant (Recos → Agenda) ; vers la droite, à l'onglet précédent. |
 | M14 | Agenda mobile | Filtres Note et Année repliés derrière le bouton « Filtres » (dépliés au toucher), compteur de films visible ; chaque ligne d'agenda tient en 150 px au plus, étoiles de 26 px et boutons (cinéma, coup de cœur) sur une ligne, sans champ date dans la ligne ; aucun débordement ; aux 3 largeurs. |
 
 ### Cas de non-régression ordinateur (1280 × 900)
