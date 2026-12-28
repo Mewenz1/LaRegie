@@ -7,6 +7,7 @@ import { SortMenu } from "@/components/sort-menu";
 import { WatchedList } from "@/components/watched-list";
 import { WatchedStatsPreview } from "@/components/watched-stats-preview";
 import { loadProfile } from "@/lib/results";
+import { loadSeriesProgress } from "@/lib/series-progress-data";
 import { computeWatchedStats, starsOfRating } from "@/lib/stats";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -108,7 +109,8 @@ export default async function WatchedPage({
 }) {
   const sp = await searchParams;
   const kind = parseKind(sp.type);
-  const noun = kind === "film" ? "film" : "série";
+  const isFilm = kind === "film";
+  const noun = isFilm ? "film" : "série";
 
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
@@ -117,12 +119,19 @@ export default async function WatchedPage({
   const order = parseOrder(sp.ordre, tri);
   const filtre = parseFilter(sp.filtre);
   const note = parseNote(sp.note);
-  const nonRated = profile.entries.filter((e) => e.rating == null);
-  const sourceEntries = filtre === "non-notes" ? nonRated : profile.entries;
+  // Séries en cours de visionnage : retirées de « Vus » et affichées dans « En cours ».
+  const { inProgressIds } = isFilm
+    ? { inProgressIds: new Set<number>() }
+    : await loadSeriesProgress(profile);
+  const seenEntries = isFilm
+    ? profile.entries
+    : profile.entries.filter((e) => !inProgressIds.has(e.tmdbId));
+  const nonRated = seenEntries.filter((e) => e.rating == null);
+  const sourceEntries = filtre === "non-notes" ? nonRated : seenEntries;
   const filteredEntries =
     note == null ? sourceEntries : sourceEntries.filter((e) => starsOfRating(e.rating) === note);
   const entries = sortEntries(filteredEntries, tri, order);
-  const stats = computeWatchedStats(profile.entries);
+  const stats = computeWatchedStats(seenEntries);
   const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   const wanted = Number(Array.isArray(sp.page) ? sp.page[0] : sp.page);
   const page = Number.isFinite(wanted) ? Math.min(Math.max(1, Math.trunc(wanted)), pageCount) : 1;
@@ -189,7 +198,7 @@ export default async function WatchedPage({
           aria-current={filtre === "tous" ? "true" : undefined}
           className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${filtre === "tous" ? "chip chip-active" : "chip"}`}
         >
-          Tous ({profile.entries.length.toLocaleString("fr-FR")})
+          Tous ({seenEntries.length.toLocaleString("fr-FR")})
         </Link>
         <Link
           href={pageHref(kind, tri, 1, "non-notes", order, note)}

@@ -13,6 +13,7 @@ import { ScoreBreakdownPanel } from "./score-breakdown";
 import { ScoreRing } from "./score-ring";
 import type { ScoreBreakdown } from "@/lib/recommend";
 import { StarPicker } from "./star-picker";
+import { SeasonRatings, type SeasonRatingRow } from "./season-ratings";
 import { WatchlistButton } from "./watchlist-button";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { Provider, SuggestionView } from "@/lib/types";
@@ -207,6 +208,7 @@ function DetailPanel({
   onDateChange,
   error,
   onWatchlistChange,
+  onKeep,
 }: {
   item: SuggestionView;
   onClose: () => void;
@@ -222,10 +224,26 @@ function DetailPanel({
   error?: string | null;
   /** Garde la carte à l'écran quand le titre est ajouté à la watchlist. */
   onWatchlistChange?: (inWatchlist: boolean) => void;
+  /** Garde le panneau ouvert même quand le recalcul retire la série des propositions. */
+  onKeep?: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [lengthLabel, setLengthLabel] = useState<string | null>(null);
   const [breakdown, setBreakdown] = useState<ScoreBreakdown | null>(null);
+  // Séries : étoiles choisies avant de demander « Vus en entier ? », puis saisons à noter.
+  const [tvAsk, setTvAsk] = useState(false);
+  const [tvPendingStars, setTvPendingStars] = useState(0);
+  const [tvSeasons, setTvSeasons] = useState<SeasonRatingRow[] | null>(null);
+  const [tvLoading, setTvLoading] = useState(false);
+  const [tvError, setTvError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTvAsk(false);
+    setTvPendingStars(0);
+    setTvSeasons(null);
+    setTvLoading(false);
+    setTvError(null);
+  }, [item.tmdbId]);
 
   // Détail du % de correspondance : mêmes composantes que la fiche titre.
   useEffect(() => {
@@ -282,6 +300,52 @@ function DetailPanel({
 
   // La démo est signalée par la source du profil : de vrais titres récents ont aussi un identifiant au-dessus de 900000.
   const isDemo = Boolean(item.demo);
+  const isSeries = item.mediaKind === "tv" && !isDemo;
+
+  function handleStars(n: number) {
+    if (!isSeries) {
+      onRate(n);
+      return;
+    }
+    setTvPendingStars(n);
+    setTvAsk(true);
+    setTvError(null);
+    setTvSeasons(null);
+  }
+
+  function confirmWholeSeries() {
+    const n = tvPendingStars;
+    setTvAsk(false);
+    setTvPendingStars(0);
+    if (n > 0) onRate(n);
+  }
+
+  async function showSeriesSeasons() {
+    setTvAsk(false);
+    setTvLoading(true);
+    setTvError(null);
+    setTvPendingStars(0);
+    try {
+      const res = await fetch("/api/watching", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tmdbId: item.tmdbId }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Ajout impossible à enregistrer.");
+      onKeep?.();
+      const sres = await fetch(`/api/tv-seasons?tmdbId=${item.tmdbId}`);
+      const sjson = (await sres.json().catch(() => ({}))) as { seasons?: SeasonRatingRow[]; error?: string };
+      if (!sres.ok || !Array.isArray(sjson.seasons)) {
+        throw new Error(sjson.error || "Saisons indisponibles pour le moment.");
+      }
+      setTvSeasons(sjson.seasons);
+    } catch (err) {
+      setTvError(err instanceof Error ? err.message : "Saisons indisponibles pour le moment.");
+    } finally {
+      setTvLoading(false);
+    }
+  }
   const letterboxd = isDemo
     ? `https://letterboxd.com/search/${encodeURIComponent(item.title)}/`
     : `https://letterboxd.com/tmdb/${item.tmdbId}/`;
@@ -354,7 +418,7 @@ function DetailPanel({
 
           {rateable && (
             <>
-              {!isDemo && (
+              {!isDemo && !isSeries && (
                 <Link
                   href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
                   className="chip w-fit px-3.5 py-1.5 text-xs font-medium sm:hidden"
@@ -369,23 +433,84 @@ function DetailPanel({
                   isDemo ? "justify-center" : "justify-between"
                 }`}
               >
-                {!isDemo && (
-                  <Link
-                    href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
-                    className="chip hidden px-3.5 py-1.5 text-xs font-medium sm:inline-flex"
-                  >
-                    Détail
-                    <span aria-hidden="true">→</span>
-                  </Link>
+                {isSeries ? (
+                  <>
+                    <StarPicker
+                      value={tvAsk || tvLoading ? tvPendingStars : stars}
+                      disabled={busy || tvLoading}
+                      onSelect={handleStars}
+                      size="xl"
+                      className="max-sm:w-full max-sm:justify-center"
+                    />
+                    <Link
+                      href={`/series/${item.tmdbId}`}
+                      className="chip inline-flex px-3.5 py-1.5 text-xs font-medium"
+                    >
+                      Détail
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    {!isDemo && (
+                      <Link
+                        href={`${item.mediaKind === "film" ? "/films" : "/series"}/${item.tmdbId}`}
+                        className="chip hidden px-3.5 py-1.5 text-xs font-medium sm:inline-flex"
+                      >
+                        Détail
+                        <span aria-hidden="true">→</span>
+                      </Link>
+                    )}
+                    <StarPicker
+                      value={stars}
+                      disabled={busy}
+                      onSelect={onRate}
+                      size="xl"
+                      className="max-sm:w-full max-sm:justify-center"
+                    />
+                  </>
                 )}
-                <StarPicker
-                  value={stars}
-                  disabled={busy}
-                  onSelect={onRate}
-                  size="xl"
-                  className="max-sm:w-full max-sm:justify-center"
-                />
               </div>
+              {isSeries && tvAsk && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft pt-3">
+                  <span className="text-xs font-semibold text-fg">Vus en entier ?</span>
+                  <button
+                    type="button"
+                    disabled={busy || tvLoading}
+                    onClick={confirmWholeSeries}
+                    className="chip px-3 py-1 text-[11px] font-semibold transition-colors duration-200 hover:border-accent/60 hover:text-accent disabled:opacity-60"
+                  >
+                    Oui
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || tvLoading}
+                    onClick={() => void showSeriesSeasons()}
+                    className="chip px-3 py-1 text-[11px] font-semibold transition-colors duration-200 hover:border-accent/60 hover:text-accent disabled:opacity-60"
+                  >
+                    Non
+                  </button>
+                </div>
+              )}
+              {isSeries && tvLoading && (
+                <p className="mt-3 border-t border-line-soft pt-3 text-[11px] text-faint" role="status">
+                  Enregistrement…
+                </p>
+              )}
+              {isSeries && tvError && (
+                <p className="mt-3 text-[11px] text-accent-2" role="alert">
+                  {tvError}
+                </p>
+              )}
+              {isSeries && tvSeasons && (
+                <div className="mt-3 border-t border-line-soft pt-3">
+                  <p className="text-[11px] leading-relaxed text-muted">
+                    Série ajoutée à « En cours de visionnage ». Note les saisons que tu as vues.
+                  </p>
+                  <div className="mt-3">
+                    <SeasonRatings tmdbId={item.tmdbId} title={item.title} seasons={tvSeasons} />
+                  </div>
+                </div>
+              )}
               {!isDemo && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">
                   <span className="text-xs text-muted">
@@ -1080,6 +1205,7 @@ export function SuggestionExplorer({
           onWatchlistChange={(inWatchlist) => {
             if (inWatchlist) keepItem(selected);
           }}
+          onKeep={() => keepItem(selected)}
         />
       )}
     </>

@@ -1,17 +1,23 @@
 import Link from "next/link";
 import type { MediaKind } from "@/lib/types";
 
-/** Onglets « Vus » et « Exclus » de la page Mes films / Mes séries. */
+/** Onglets « Vus », « En cours », « À l'arrêt » (séries) et « Exclus » de la page Mes films / Mes séries. */
 export function SpaceTabs({
   kind,
   active,
 }: {
   kind: MediaKind;
-  active: "vus" | "exclus" | "stats";
+  active: "vus" | "encours" | "arret" | "exclus" | "stats";
 }) {
   const type = kind === "tv" ? "tv" : "film";
   const items = [
     { key: "vus" as const, href: `/vus?type=${type}`, label: "Vus" },
+    ...(kind === "tv"
+      ? [
+          { key: "encours" as const, href: "/en-cours?type=tv", label: "En cours" },
+          { key: "arret" as const, href: "/a-l-arret?type=tv", label: "À l'arrêt" },
+        ]
+      : []),
     { key: "exclus" as const, href: `/exclues?type=${type}`, label: "Exclus" },
   ];
   return (

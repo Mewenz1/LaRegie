@@ -7,11 +7,12 @@ import { SpaceTabIcon, spaceTabs } from "./space-tab-items";
 
 export type SpaceKey = "film" | "tv";
 
-const SPACE_PAGES = ["/vus", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"];
+const SPACE_PAGES = ["/vus", "/en-cours", "/a-l-arret", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"];
 
 function activeSpace(pathname: string, type: string | null): SpaceKey | null {
   if (pathname.startsWith("/series")) return "tv";
   if (pathname.startsWith("/films")) return "film";
+  if (pathname.startsWith("/en-cours") || pathname.startsWith("/a-l-arret")) return "tv";
   if (SPACE_PAGES.some((p) => pathname.startsWith(p)) || pathname.startsWith("/personnes")) {
     return type === "tv" || type === "series" ? "tv" : "film";
   }
@@ -20,7 +21,13 @@ function activeSpace(pathname: string, type: string | null): SpaceKey | null {
 
 /** Onglet de l'espace en cours, pour la barre du bas sur mobile. */
 function activeTabOf(pathname: string): string | undefined {
-  if (pathname.startsWith("/vus") || pathname.startsWith("/exclues")) return "vus";
+  if (
+    pathname.startsWith("/vus") ||
+    pathname.startsWith("/en-cours") ||
+    pathname.startsWith("/a-l-arret") ||
+    pathname.startsWith("/exclues")
+  )
+    return "vus";
   if (pathname.startsWith("/agenda")) return "agenda";
   if (pathname.startsWith("/notes")) return "notes";
   if (pathname.startsWith("/sans-compte")) return "genres";

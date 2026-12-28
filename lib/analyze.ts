@@ -1478,6 +1478,141 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
 }
 
 /**
+ * Ajoute une série à « En cours de visionnage » (l'utilisateur a répondu « Non »
+ * à « Vus en entier ? »). L'entrée porte watching = true et n'a pas de note.
+ */
+export async function markWatching(ownerId: string, tmdbId: number) {
+  const kind: MediaKind = "tv";
+  const prefs = await getPrefs(ownerId);
+  const activeId = prefs.tvProfileId;
+  const active = activeId
+    ? await db.profile.findUnique({
+        where: { id: activeId },
+        select: { id: true, source: true, watchedKeys: true, totalCount: true, historyRead: true },
+      })
+    : null;
+  const target = active && active.source !== "demo" ? active : null;
+
+  async function ensureEntry(profileId: string): Promise<boolean> {
+    const existing = await db.entry.findUnique({
+      where: { profileId_tmdbId: { profileId, tmdbId } },
+      select: { id: true, watching: true },
+    });
+    if (existing) {
+      if (!existing.watching) {
+        await db.entry.update({ where: { id: existing.id }, data: { watching: true } });
+      }
+      return false;
+    }
+    await assertTmdb();
+    const detail = await getTitle(kind, tmdbId).catch((err) => {
+      if (err instanceof TmdbError) throw err;
+      throw new AnalyzeError("Cette série est introuvable sur TMDB.");
+    });
+    await db.entry.create({
+      data: {
+        profileId,
+        tmdbId,
+        watching: true,
+        title: detail.title,
+        year: detail.year,
+        rating: null,
+        watchedAt: null,
+        poster: detail.poster,
+        genres: JSON.stringify(detail.genres),
+        countryCode: detail.countryCode,
+        countryName: detail.countryName,
+        director: detail.director,
+      },
+    });
+    return true;
+  }
+
+  if (!target) {
+    const notes = await findNotesProfile(kind, ownerId);
+    const profileId = notes?.id ?? notesProfileId(ownerId, kind);
+    if (!notes) {
+      await db.profile.create({
+        data: {
+          id: profileId,
+          kind,
+          source: NOTES_SOURCE,
+          username: ownerId,
+          displayName: "Mes notes",
+          bio: "Séries notées sur le site (étoiles sur 5).",
+          totalCount: 0,
+          historyRead: 0,
+          historyComplete: true,
+        },
+      });
+    }
+    await ensureEntry(profileId);
+    // Pas de prefsDirty : les recommandations bougeront quand une saison sera notée.
+    await syncNotesProfile(profileId, false);
+    await db.suggestion.deleteMany({ where: { profileId, tmdbId } }).catch(() => undefined);
+    await removeFromWatchlist(ownerId, kind, tmdbId).catch(() => undefined);
+    if (await shouldActivateNotes(ownerId, kind, profileId)) await activate(kind, profileId, ownerId);
+    return { watching: true };
+  }
+
+  const created = await ensureEntry(target.id);
+  await removeFromWatchlist(ownerId, kind, tmdbId).catch(() => undefined);
+  if (target.source === NOTES_SOURCE) {
+    await syncNotesProfile(target.id, false);
+  } else if (created) {
+    const keys = parseWatchedKeys(target.watchedKeys);
+    if (!keys.some((k) => k.tmdbId === tmdbId)) {
+      const detail = await getTitle(kind, tmdbId).catch(() => null);
+      keys.push({ tmdbId, title: detail?.title ?? "", year: detail?.year ?? null });
+    }
+    // Pas de prefsDirty : les recommandations bougeront quand une saison sera notée.
+    await db.profile.update({
+      where: { id: target.id },
+      data: {
+        watchedKeys: JSON.stringify(keys),
+        totalCount: { increment: 1 },
+        historyRead: { increment: 1 },
+      },
+    });
+  }
+  await db.suggestion.deleteMany({ where: { profileId: target.id, tmdbId } }).catch(() => undefined);
+  await db.excludedTitle.deleteMany({ where: { ownerId, kind, tmdbId } }).catch(() => undefined);
+  return { watching: true };
+}
+
+/**
+ * Met une série « à l'arrêt » (stopped = true) ou la remet en cours (false).
+ * Seule une série déjà présente dans l'historique du profil actif peut être
+ * arrêtée : elle a déjà des saisons saisies mais pas toutes.
+ */
+export async function setSeriesStopped(ownerId: string, tmdbId: number, stopped: boolean) {
+  const kind: MediaKind = "tv";
+  const prefs = await getPrefs(ownerId);
+  const activeId = prefs.tvProfileId;
+  const active = activeId
+    ? await db.profile.findUnique({
+        where: { id: activeId },
+        select: { id: true, source: true },
+      })
+    : null;
+  let profileId: string | undefined;
+  if (active && active.source !== "demo") {
+    profileId = active.id;
+  } else {
+    const notes = await findNotesProfile(kind, ownerId);
+    profileId = notes?.id;
+  }
+  if (!profileId) throw new AnalyzeError("Ajoute d'abord des saisons à cette série.");
+  const entry = await db.entry.findUnique({
+    where: { profileId_tmdbId: { profileId, tmdbId } },
+    select: { id: true },
+  });
+  if (!entry) throw new AnalyzeError("Ajoute d'abord des saisons à cette série.");
+  await db.entry.update({ where: { id: entry.id }, data: { stopped } });
+  return { stopped };
+}
+
+/**
  * Enregistre la note et/ou la date de fin d'une saison de série.
  * La note de la série (Entry.rating) devient la moyenne des saisons notées.
  */

@@ -6,14 +6,19 @@ import { useEffect, useRef, useState } from "react";
 import { HeaderSearch } from "./header-search";
 import { spaceTabs } from "./space-tab-items";
 
-const SPACE_PAGES = ["/films", "/series", "/vus", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist", "/personnes"];
+const SPACE_PAGES = ["/films", "/series", "/vus", "/en-cours", "/a-l-arret", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist", "/personnes"];
 
 /** Espace et onglet en cours, pour la barre transparente de l'en-tête sur ordinateur. */
 function headerSpace(pathname: string, search: string): { kind: "film" | "tv"; active?: string } | null {
   if (!SPACE_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
   const type = new URLSearchParams(search).get("type");
   const kind: "film" | "tv" =
-    pathname.startsWith("/series") || pathname.startsWith("/watchlist/series") || type === "tv" || type === "series"
+    pathname.startsWith("/series") ||
+    pathname.startsWith("/watchlist/series") ||
+    pathname.startsWith("/en-cours") ||
+    pathname.startsWith("/a-l-arret") ||
+    type === "tv" ||
+    type === "series"
       ? "tv"
       : "film";
   let active: string | undefined;
@@ -21,7 +26,7 @@ function headerSpace(pathname: string, search: string): { kind: "film" | "tv"; a
   else if (pathname.startsWith("/agenda")) active = "agenda";
   else if (pathname.startsWith("/notes")) active = "notes";
   else if (pathname.startsWith("/sans-compte")) active = "genres";
-  else if (pathname.startsWith("/vus") || pathname.startsWith("/exclues") || pathname.startsWith("/stats")) active = "vus";
+  else if (pathname.startsWith("/vus") || pathname.startsWith("/en-cours") || pathname.startsWith("/a-l-arret") || pathname.startsWith("/exclues") || pathname.startsWith("/stats")) active = "vus";
   else if (pathname === "/films" || pathname === "/series" || /^\/(films|series)\/(genre|pays|continent)\//.test(pathname)) {
     active = "reco";
   }
@@ -126,7 +131,7 @@ export function SiteHeader() {
   }, [menuOpen]);
 
   function currentSpaceType(): "tv" | "film" {
-    if (pathname.startsWith("/series") || pathname.startsWith("/watchlist/series")) return "tv";
+    if (pathname.startsWith("/series") || pathname.startsWith("/watchlist/series") || pathname.startsWith("/en-cours") || pathname.startsWith("/a-l-arret")) return "tv";
     if (pathname.startsWith("/films")) return "film";
     if (typeof window !== "undefined") {
       const type = new URLSearchParams(window.location.search).get("type");

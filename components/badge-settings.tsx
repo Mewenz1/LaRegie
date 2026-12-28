@@ -39,13 +39,13 @@ export function BadgeSettings({
   const earnedBadges = badges.filter((b) => b.earned);
   const earnedBadgeCount = earnedBadges.length;
 
-  async function save(kind: "title" | "badge", value: Choice, other: { title: Choice; badge: Choice }) {
-    setBusy(kind);
+  async function save(field: "title" | "badge", value: Choice, other: { title: Choice; badge: Choice }) {
+    setBusy(field);
     setError(null);
     setOk(false);
     const toStored = (v: Choice) => (v === "none" ? "" : v);
-    const nextTitle = kind === "title" ? value : other.title;
-    const nextBadge = kind === "badge" ? value : other.badge;
+    const nextTitle = field === "title" ? value : other.title;
+    const nextBadge = field === "badge" ? value : other.badge;
     try {
       const res = await fetch("/api/profile", {
         method: "POST",
@@ -59,7 +59,7 @@ export function BadgeSettings({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Choix impossible à enregistrer.");
-      if (kind === "title") setTitle(value);
+      if (field === "title") setTitle(value);
       else setBadge(value);
       setOk(true);
       // L'en-tête recharge tout de suite l'état du compte.

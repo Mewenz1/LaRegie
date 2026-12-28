@@ -12,10 +12,13 @@ import { TitleMatch } from "@/components/title-match";
 import { DirectorLink } from "@/components/director-link";
 import { TitleCast } from "@/components/title-cast";
 import { TitleRating } from "@/components/title-rating";
+import { SeriesDetailRating } from "@/components/series-detail-rating";
 import { FavoriteButton } from "@/components/favorite-button";
 import { CinemaPanel } from "@/components/cinema-button";
 import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
+import { todayIso } from "@/lib/agenda";
+import { buildSeasonRatings } from "@/lib/seasons";
 import { excludedIdsFor } from "@/lib/excluded";
 import { analyzeTitle, formatNote10, formatRuntime, formatSeriesLength } from "@/lib/film-analysis";
 import { getCachedScores } from "@/lib/score-cache";
@@ -42,14 +45,6 @@ function formatPhysicalDate(isoDate: string): string {
   const date = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return isoDate;
   return date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-}
-
-/** Date du jour au format AAAA-MM-JJ (heure locale), pour comparer avec une date TMDB. */
-function todayIso(): string {
-  const now = new Date();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${m}-${d}`;
 }
 
 /** « Prochain épisode » : S3 E4 · 12 janvier 2027. Null si la date est vide ou déjà passée. */
@@ -196,29 +191,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
         ]
     : [];
   // Liste des saisons : numéros TMDB + saisons déjà enregistrées (si TMDB ne répond pas).
-  const seasonByNumber = new Map(seasonRows.map((r) => [r.season, r]));
-  const tmdbSeasons = detail?.seasonList ?? [];
-  const seasonRatings = isFilm
-    ? []
-    : [...new Set([...tmdbSeasons.map((s) => s.number), ...seasonRows.map((r) => r.season)])]
-        .sort((a, b) => a - b)
-        .map((number) => {
-          const meta = tmdbSeasons.find((s) => s.number === number);
-          const row = seasonByNumber.get(number);
-          const airDate = meta?.airDate ?? null;
-          const rating = row?.rating ?? null;
-          const watchedAt = row?.watchedAt ?? null;
-          // Saison annoncée (pas encore diffusée) : on affiche seulement la date de sortie.
-          const upcoming = airDate ? airDate > todayIso() : rating == null && watchedAt == null;
-          return {
-            number,
-            year: meta?.year ?? null,
-            airDate,
-            upcoming,
-            rating,
-            watchedAt,
-          };
-        });
+  const seasonRatings = isFilm ? [] : buildSeasonRatings(detail?.seasonList ?? [], seasonRows, todayIso());
   const nextEpisode = detail && !isFilm ? nextEpisodeFact(detail) : null;
   const facts = [
     ...analysis.facts.slice(0, 1),
@@ -291,14 +264,25 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <TitleRating
-                kind={kind}
-                tmdbId={tmdbId}
-                initialRating={view.rating}
-                initialWatchedAt={entry?.watchedAt ?? null}
-                initialRewatchCount={entry?.rewatchCount ?? 0}
-                seen={Boolean(entry)}
-              />
+              {isFilm ? (
+                <TitleRating
+                  kind={kind}
+                  tmdbId={tmdbId}
+                  initialRating={view.rating}
+                  initialWatchedAt={entry?.watchedAt ?? null}
+                  initialRewatchCount={entry?.rewatchCount ?? 0}
+                  seen={Boolean(entry)}
+                />
+              ) : (
+                <SeriesDetailRating
+                  key={tmdbId}
+                  tmdbId={tmdbId}
+                  initialRating={view.rating}
+                  initialWatchedAt={entry?.watchedAt ?? null}
+                  initialRewatchCount={entry?.rewatchCount ?? 0}
+                  seen={Boolean(entry)}
+                />
+              )}
               <FavoriteButton
                 kind={kind}
                 tmdbId={tmdbId}

@@ -16,6 +16,7 @@ export function TitleRating({
   initialWatchedAt = null,
   initialRewatchCount = 0,
   seen = true,
+  onRated,
 }: {
   kind: MediaKind;
   tmdbId: number;
@@ -25,6 +26,8 @@ export function TitleRating({
   /** Séances supplémentaires après la première (vu 2 fois = 1). */
   initialRewatchCount?: number;
   seen?: boolean;
+  /** Appelé après une note enregistrée (pour demander « Vus en entier ? » sur une série). */
+  onRated?: () => void;
 }) {
   const router = useRouter();
   const [rating, setRating] = useState<number | null>(initialRating);
@@ -124,6 +127,7 @@ export function TitleRating({
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Note impossible à enregistrer.");
       setIsSeen(true);
+      onRated?.();
       schedule();
       router.refresh();
     } catch (err) {

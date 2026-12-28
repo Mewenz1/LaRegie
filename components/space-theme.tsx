@@ -15,6 +15,8 @@ export function SpaceTheme() {
       space = "tv";
     } else if (pathname.startsWith("/films")) {
       space = "film";
+    } else if (pathname.startsWith("/en-cours") || pathname.startsWith("/a-l-arret")) {
+      space = "tv";
     } else if (pathname.startsWith("/watchlist/series")) {
       space = "tv";
     } else if (pathname.startsWith("/watchlist")) {

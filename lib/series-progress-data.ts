@@ -1,0 +1,67 @@
+import { db } from "./db";
+import { seriesInProgress, type SeriesProgressItem, type SeriesSeasonMeta } from "./series-progress";
+import { getTitle, hasTmdbKey } from "./tmdb";
+import type { EnrichedTitle, ProfileView } from "./types";
+
+export type SeriesProgressResult = {
+  /** Séries en cours de visionnage. */
+  items: SeriesProgressItem<EnrichedTitle>[];
+  /** Séries mises à l'arrêt. */
+  stopped: SeriesProgressItem<EnrichedTitle>[];
+  /** Identifiants des séries à retirer de la liste « Vus » (en cours + à l'arrêt). */
+  inProgressIds: Set<number>;
+};
+
+/**
+ * Charge les séries en cours de visionnage et à l'arrêt d'un profil séries :
+ * saisons enregistrées en base, séries marquées « en cours » ou « à l'arrêt »,
+ * nombre de saisons et dates de début TMDB.
+ */
+export async function loadSeriesProgress(profile: ProfileView, today?: string): Promise<SeriesProgressResult> {
+  const empty: SeriesProgressResult = { items: [], stopped: [], inProgressIds: new Set() };
+  if (profile.kind !== "tv" || !hasTmdbKey()) return empty;
+  const [rows, watchingRows, stoppedRows] = await Promise.all([
+    db.seasonEntry
+      .findMany({
+        where: { profileId: profile.id },
+        select: { tmdbId: true, season: true, watchedAt: true },
+      })
+      .catch(() => []),
+    db.entry
+      .findMany({
+        where: { profileId: profile.id, watching: true },
+        select: { tmdbId: true },
+      })
+      .catch(() => []),
+    db.entry
+      .findMany({
+        where: { profileId: profile.id, stopped: true },
+        select: { tmdbId: true },
+      })
+      .catch(() => []),
+  ]);
+  const watchingIds = new Set(watchingRows.map((r) => r.tmdbId));
+  const stoppedIds = new Set(stoppedRows.map((r) => r.tmdbId));
+  if (rows.length === 0 && watchingIds.size === 0 && stoppedIds.size === 0) return empty;
+  const entryIds = new Set(profile.entries.map((e) => e.tmdbId));
+  const ids = [...new Set([...rows.map((r) => r.tmdbId), ...watchingIds, ...stoppedIds])].filter((id) =>
+    entryIds.has(id),
+  );
+  const metas = new Map<number, SeriesSeasonMeta>();
+  for (let i = 0; i < ids.length; i += 5) {
+    const chunk = ids.slice(i, i + 5);
+    const details = await Promise.all(chunk.map((id) => getTitle("tv", id).catch(() => null)));
+    details.forEach((detail, index) => {
+      if (!detail) return;
+      const airDates = new Map<number, string | null>();
+      for (const season of detail.seasonList) airDates.set(season.number, season.airDate);
+      metas.set(chunk[index], { totalSeasons: detail.seasons, airDates });
+    });
+  }
+  const { items, stopped } = seriesInProgress(profile.entries, rows, metas, { watchingIds, stoppedIds, today });
+  return {
+    items,
+    stopped,
+    inProgressIds: new Set([...items, ...stopped].map((item) => item.entry.tmdbId)),
+  };
+}

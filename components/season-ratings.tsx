@@ -4,15 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StarPicker } from "./star-picker";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
+import type { SeasonRatingRow } from "@/lib/seasons";
 
-export type SeasonRatingRow = {
-  number: number;
-  year: number | null;
-  airDate: string | null;
-  upcoming: boolean;
-  rating: number | null;
-  watchedAt: string | null;
-};
+export type { SeasonRatingRow };
 
 const LONG_DATE = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
