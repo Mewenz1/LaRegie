@@ -13,6 +13,7 @@ import { DirectorLink } from "@/components/director-link";
 import { TitleCast } from "@/components/title-cast";
 import { TitleRating } from "@/components/title-rating";
 import { FavoriteButton } from "@/components/favorite-button";
+import { CinemaPanel } from "@/components/cinema-button";
 import { WatchlistButton } from "@/components/watchlist-button";
 import { isInWatchlist } from "@/lib/watchlist";
 import { excludedIdsFor } from "@/lib/excluded";
@@ -416,6 +417,15 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               <TitleMatch kind={kind} tmdbId={tmdbId} initial={cachedMatch} />
             </section>
           ) : null}
+
+          {isFilm && (
+            <CinemaPanel
+              kind="film"
+              tmdbId={tmdbId}
+              initialCinema={Boolean(entry?.cinema)}
+              initialNote={entry?.cinemaNote ?? null}
+            />
+          )}
 
           <section className="card-surface p-5" aria-labelledby="analyse">
             <h2 id="analyse" className="label text-accent">

@@ -299,6 +299,40 @@ describe("statistiques des titres vus", () => {
     expect(tvStats.watchSeasons).toBe(11);
   });
 
+  test("films vus au cinéma et sorties récentes", () => {
+    const extra = (tmdbId: number, theatricalDate: string | null): TitleExtra => ({
+      tmdbId,
+      popularity: 0,
+      voteAverage: 0,
+      voteCount: 0,
+      runtime: null,
+      episodes: null,
+      seasons: null,
+      theatricalDate,
+      directorId: null,
+      directorPhoto: null,
+      cast: [],
+    });
+    const extras = new Map<number, TitleExtra>([
+      [1, extra(1, "2024-03-01")],
+      [2, extra(2, "2024-01-01")],
+    ]);
+    const stats = computeWatchedStats(
+      [
+        entry({ tmdbId: 1, title: "Cinema", cinema: true, watchedAt: "2024-03-20" }),
+        entry({ tmdbId: 2, title: "Late", watchedAt: "2024-09-01" }),
+        entry({ tmdbId: 3, title: "NoDate", cinema: true }),
+      ],
+      "film",
+      extras,
+    );
+    // Vu 19 jours après la sortie : récent. Vu 8 mois après : non.
+    expect(stats.recentReleases.map((r) => r.title)).toEqual(["Cinema"]);
+    expect(stats.recentReleases[0].theatricalDate).toBe("2024-03-01");
+    // Les séries n'ont pas de sortie en salle : rien n'est compté.
+    expect(computeWatchedStats([entry({ tmdbId: 1, title: "A", cinema: true })], "tv").recentReleases).toEqual([]);
+  });
+
   test("année et mois de visionnage, dates ignorées si invalides", () => {
     const stats = computeWatchedStats([
       entry({ tmdbId: 1, title: "A", rating: 8, watchedAt: "2024-05-12" }),

@@ -34,6 +34,8 @@ export type TitleExtra = {
   episodes: number | null;
   /** Nombre de saisons (séries). */
   seasons: number | null;
+  /** Date de sortie en salle en France (films), ou null. */
+  theatricalDate?: string | null;
   directorId: number | null;
   directorPhoto: string | null;
   cast: { id: number; name: string; photo: string | null }[];
@@ -87,6 +89,19 @@ export type GenreTastes = {
   disliked: GenreStat[];
 };
 
+/** Film vu peu après sa sortie en salle (dans les 4 mois). */
+export type RecentRelease = {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  poster: string | null;
+  rating: number | null;
+  /** Jour de visionnage « AAAA-MM-JJ ». */
+  watchedAt: string;
+  /** Date de sortie en salle en France « AAAA-MM-JJ ». */
+  theatricalDate: string;
+};
+
 export type WatchedStats = {
   count: number;
   rated: number;
@@ -95,6 +110,8 @@ export type WatchedStats = {
   average: number | null;
   /** Coups de cœur : titres marqués d'un cœur (comme les likes Letterboxd). */
   favorites: number;
+  /** Films vus dans les 4 mois après leur sortie en salle en France. */
+  recentReleases: RecentRelease[];
   /** Heures totales de films vus (durée TMDB × nombre de visionnages), arrondies. */
   watchHours: number;
   /** Nombre total de saisons de séries vues (saisons TMDB × nombre de visionnages). */
@@ -597,6 +614,28 @@ export function computeWatchedStats(
     count: monthMap.get(i + 1) ?? 0,
   }));
 
+  const recentReleases: RecentRelease[] = [];
+  if (kind === "film") {
+    for (const e of entries) {
+      const theatricalDate = extraOf(e)?.theatricalDate ?? null;
+      const m = e.watchedAt ? /^(\d{4})-(\d{2})-(\d{2})/.exec(e.watchedAt) : null;
+      if (!theatricalDate || !m) continue;
+      const watchedAt = `${m[1]}-${m[2]}-${m[3]}`;
+      const days = (Date.parse(`${watchedAt}T00:00:00Z`) - Date.parse(`${theatricalDate}T00:00:00Z`)) / 86400000;
+      if (!Number.isFinite(days) || days < 0 || days > 120) continue;
+      recentReleases.push({
+        tmdbId: e.tmdbId,
+        title: e.title,
+        year: e.year ?? null,
+        poster: e.poster ?? null,
+        rating: e.rating ?? null,
+        watchedAt,
+        theatricalDate,
+      });
+    }
+    recentReleases.sort((a, b) => b.watchedAt.localeCompare(a.watchedAt) || a.title.localeCompare(b.title, "fr"));
+  }
+
   const average = averageOf(entries);
   const stats: WatchedStats = {
     count: total,
@@ -604,6 +643,7 @@ export function computeWatchedStats(
     unrated: total - rated.length,
     average,
     favorites: entries.filter((e) => e.favorite).length,
+    recentReleases: recentReleases.slice(0, 8),
     watchHours: Math.round(runtimeMinutes / 60),
     watchSeasons: seasonsCount,
     ratings,

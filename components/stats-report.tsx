@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CinemaGoalForm } from "@/components/cinema-goal-form";
 import { CountryFlag } from "@/components/country-flag";
 import { PersonAvatar } from "@/components/person-avatar";
 import { Poster } from "@/components/poster";
@@ -18,6 +19,7 @@ import {
   type GenreStat,
   type TitleHighlight,
 } from "@/lib/stats";
+import { getPrefs } from "@/lib/prefs";
 import { titleStatsExtras } from "@/lib/tmdb";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -68,6 +70,11 @@ function formatDate(value: string | null): string | null {
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function watchedYearOf(value: string | null | undefined): number | null {
+  const m = value ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+  return m ? Number(m[1]) : null;
 }
 
 function formatRuntime(minutes: number): string {
@@ -473,6 +480,15 @@ export async function StatsReport({
   );
   const stats = computeWatchedStats(entries, kind, extras);
   const globalStats = year == null ? stats : computeWatchedStats(allEntries, kind);
+  const prefs = isFilm ? await getPrefs().catch(() => null) : null;
+  const currentYear = new Date().getFullYear();
+  const goalYear = year ?? currentYear;
+  // Objectif annuel : films marqués « vu au cinéma » avec une date de visionnage dans l'année.
+  const cinemaSeances = isFilm
+    ? (year == null ? allEntries : entries).filter(
+        (e) => e.cinema === true && watchedYearOf(e.watchedAt) === goalYear,
+      ).length
+    : 0;
   const availableYears = globalStats.watchYears.map((y) => y.year);
   const comparison = year == null ? null : compareYearToGlobal(stats, globalStats, year, kind);
   const emptyYear = year != null && stats.count === 0;
@@ -751,6 +767,51 @@ export async function StatsReport({
               </p>
             )}
           </Panel>
+
+          {isFilm && (
+            <Panel
+              id="stats-cinema"
+              title={`Objectif cinéma ${goalYear}`}
+              className="mt-4"
+              right={
+                <span className="text-[11px] tabular-nums text-faint">
+                  {cinemaSeances.toLocaleString("fr-FR")} film{cinemaSeances > 1 ? "s" : ""} au cinéma en {goalYear}
+                </span>
+              }
+            >
+              {goalYear === currentYear ? (
+                <CinemaGoalForm initialGoal={prefs?.cinemaGoal ?? null} count={cinemaSeances} year={goalYear} />
+              ) : (
+                <p className="mt-3 text-sm text-muted">
+                  L&apos;objectif annuel de séances se règle pour l&apos;année en cours.
+                </p>
+              )}
+            </Panel>
+          )}
+
+          {isFilm && stats.recentReleases.length > 0 && (
+            <Panel id="stats-recent-releases" title="Sortis récemment que tu as vus" className="mt-4">
+              <div className="mt-3 space-y-2">
+                {stats.recentReleases.map((r) => (
+                  <Link
+                    key={r.tmdbId}
+                    href={`/films/${r.tmdbId}`}
+                    className="group flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-line-soft bg-inset px-3 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                  >
+                    <span className="min-w-0 truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
+                      {r.title}
+                    </span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-faint">
+                      Sorti le {formatDate(r.theatricalDate)} · vu le {formatDate(r.watchedAt)}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              <p className="mt-3 text-[11px] text-faint">
+                Films vus dans les 4 mois après leur sortie en salle en France (dates TMDB).
+              </p>
+            </Panel>
+          )}
 
           <Panel id="stats-tastes" title="Tes goûts par genre" className="mt-4">
             {stats.genreTastes.loved.length > 0 ? (

@@ -18,6 +18,8 @@ export type WatchlistRow = {
   voteAverage: number | null;
   runtime: number | null;
   seasons: number | null;
+  /** Date de sortie en salle en France « AAAA-MM-JJ » (films), ou null. */
+  releaseDate?: string | null;
 };
 
 /** Page watchlist : Films et Séries séparés, choix en bas, couleurs de l'espace et chargement au clic. */

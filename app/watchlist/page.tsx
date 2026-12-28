@@ -30,6 +30,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
         voteAverage: i.voteAverage,
         runtime: i.runtime,
         seasons: i.seasons,
+        releaseDate: i.releaseDate,
       }))}
     />
   );

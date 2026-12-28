@@ -50,6 +50,8 @@ function toEnrichedEntry(e: {
   director: string | null;
   rewatchCount?: number | null;
   favorite?: boolean | null;
+  cinema?: boolean | null;
+  cinemaNote?: string | null;
 }): EnrichedTitle {
   return {
     tmdbId: e.tmdbId,
@@ -63,6 +65,8 @@ function toEnrichedEntry(e: {
     director: e.director,
     rewatchCount: e.rewatchCount ?? 0,
     favorite: e.favorite ?? false,
+    cinema: e.cinema ?? false,
+    cinemaNote: e.cinemaNote ?? null,
   };
 }
 
@@ -132,6 +136,8 @@ export async function loadProfile(kind: MediaKind, prefs?: PrefsView): Promise<P
       director: e.director,
       rewatchCount: e.rewatchCount,
       favorite: e.favorite,
+      cinema: e.cinema,
+      cinemaNote: e.cinemaNote,
     })),
     watchlist: profile.watchlist.map((w) => ({ tmdbId: w.tmdbId, title: w.title, year: w.year })),
   };

@@ -164,6 +164,7 @@ describe("filtres et tri des listes", () => {
       filmProfileId: null,
       tvProfileId: null,
       includeWatchlist: false,
+      cinemaGoal: null,
     });
     expect(applyPlatformFilter(items, prefs("all", [])).map((i) => i.tmdbId)).toEqual([1, 2, 3]);
     expect(applyPlatformFilter(items, prefs("only", ["netflix"])).map((i) => i.tmdbId)).toEqual([1]);

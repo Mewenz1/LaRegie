@@ -11,6 +11,8 @@ export type PrefsView = {
   filmProfileId: string | null;
   tvProfileId: string | null;
   includeWatchlist: boolean;
+  /** Objectif annuel de séances au cinéma (films), ou null. */
+  cinemaGoal: number | null;
 };
 
 const EMPTY_PREFS: PrefsView = {
@@ -19,6 +21,7 @@ const EMPTY_PREFS: PrefsView = {
   filmProfileId: null,
   tvProfileId: null,
   includeWatchlist: false,
+  cinemaGoal: null,
 };
 
 /**
@@ -46,6 +49,7 @@ export async function getPrefs(ownerId?: string | null): Promise<PrefsView> {
     filmProfileId: row.filmProfileId,
     tvProfileId: row.tvProfileId,
     includeWatchlist: row.includeWatchlist,
+    cinemaGoal: row.cinemaGoal ?? null,
   };
 }
 
@@ -61,12 +65,14 @@ export async function savePrefs(patch: Partial<PrefsView>, ownerId?: string | nu
     filmProfileId?: string | null;
     tvProfileId?: string | null;
     includeWatchlist?: boolean;
+    cinemaGoal?: number | null;
   } = {};
   if (patch.platforms) data.platforms = JSON.stringify(patch.platforms);
   if (patch.mode) data.mode = patch.mode;
   if (patch.filmProfileId !== undefined) data.filmProfileId = patch.filmProfileId;
   if (patch.tvProfileId !== undefined) data.tvProfileId = patch.tvProfileId;
   if (patch.includeWatchlist !== undefined) data.includeWatchlist = patch.includeWatchlist;
+  if (patch.cinemaGoal !== undefined) data.cinemaGoal = patch.cinemaGoal;
   await db.prefs.upsert({
     where: { id },
     create: { id, ...data },

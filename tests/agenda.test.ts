@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   agendaYearOptions,
+  cinemaStats,
+  cinemaStreak,
   filterAgenda,
+  seriesStreak,
   formatWatchDay,
   formatWatchMonth,
   formatWatchWeek,
@@ -28,6 +31,70 @@ const entry = (tmdbId: number, watchedAt: string | null) => ({
   rating: null,
   poster: null,
   watchedAt,
+});
+
+describe("streak cinéma", () => {
+  test("compte les mois consécutifs avec une séance", () => {
+    const rows = [
+      { ...entry(1, "2026-09-12"), cinema: true },
+      { ...entry(2, "2026-10-03"), cinema: true },
+      { ...entry(3, "2026-11-20"), cinema: true },
+      { ...entry(4, "2026-12-05"), cinema: true },
+      { ...entry(5, "2026-12-06"), cinema: false },
+    ];
+    const streak = cinemaStreak(rows, new Date(2026, 11, 27));
+    expect(streak.current).toBe(4);
+    expect(streak.best).toBe(4);
+    expect(streak.thisMonth).toBe(true);
+  });
+
+  test("garde la série vivante si le mois en cours n'a pas encore de séance", () => {
+    const rows = [
+      { ...entry(1, "2026-10-03"), cinema: true },
+      { ...entry(2, "2026-11-20"), cinema: true },
+    ];
+    const streak = cinemaStreak(rows, new Date(2026, 11, 27));
+    expect(streak.current).toBe(2);
+    expect(streak.thisMonth).toBe(false);
+  });
+
+  test("casse la série après un mois vide et garde le record", () => {
+    const rows = [
+      { ...entry(1, "2025-01-10"), cinema: true },
+      { ...entry(2, "2025-02-10"), cinema: true },
+      { ...entry(3, "2025-03-10"), cinema: true },
+      { ...entry(4, "2026-12-01"), cinema: true },
+    ];
+    const streak = cinemaStreak(rows, new Date(2026, 11, 27));
+    expect(streak.current).toBe(1);
+    expect(streak.best).toBe(3);
+  });
+
+  test("sans séance au cinéma, la série est nulle", () => {
+    const streak = cinemaStreak([{ ...entry(1, "2026-12-05") }], new Date(2026, 11, 27));
+    expect(streak).toEqual({ current: 0, best: 0, thisMonth: false });
+  });
+});
+
+describe("streak séries", () => {
+  test("compte les mois consécutifs avec une saison vue", () => {
+    const rows = [
+      { watchedAt: "2026-09-12" },
+      { watchedAt: "2026-10-03" },
+      { watchedAt: "2026-10-25" },
+      { watchedAt: "2026-11-20" },
+      { watchedAt: null },
+    ];
+    const streak = seriesStreak(rows, new Date(2026, 11, 27));
+    expect(streak.current).toBe(3);
+    expect(streak.best).toBe(3);
+    expect(streak.thisMonth).toBe(false);
+  });
+
+  test("sans saison datée, la série est nulle", () => {
+    const streak = seriesStreak([{ watchedAt: null }, { watchedAt: "" }], new Date(2026, 11, 27));
+    expect(streak).toEqual({ current: 0, best: 0, thisMonth: false });
+  });
 });
 
 describe("dates de visionnage", () => {
@@ -180,6 +247,25 @@ describe("agenda : tri et filtres", () => {
     expect(filterAgenda(rows, { stars: 4 }).map((e) => e.tmdbId)).toEqual([1, 3]);
     expect(filterAgenda(rows, { year: 2026, stars: 4 }).map((e) => e.tmdbId)).toEqual([1]);
     expect(filterAgenda(rows, {}).map((e) => e.tmdbId)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test("filtre « au cinéma » et compteurs par année et par mois", () => {
+    const cinemaRows = [
+      { ...entry(1, "2025-05-02"), cinema: true },
+      { ...entry(2, "2025-05-10"), cinema: true },
+      { ...entry(3, "2024-07-01"), cinema: true },
+      { ...entry(4, "2025-06-01") },
+      { ...entry(5, null), cinema: true },
+    ];
+    expect(filterAgenda(cinemaRows, { cinema: true }).map((e) => e.tmdbId)).toEqual([1, 2, 3, 5]);
+    expect(filterAgenda(cinemaRows, { cinema: true, year: 2025 }).map((e) => e.tmdbId)).toEqual([1, 2]);
+    const stats = cinemaStats(cinemaRows);
+    expect(stats.undated).toBe(1);
+    expect(stats.years.map((y) => [y.year, y.seances, y.films])).toEqual([
+      [2025, 2, 2],
+      [2024, 1, 1],
+    ]);
+    expect(stats.years[0]).toEqual({ year: 2025, seances: 2, films: 2 });
   });
 
   test("tri par date, croissant et décroissant", () => {

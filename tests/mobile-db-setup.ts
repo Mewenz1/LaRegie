@@ -35,6 +35,12 @@ const upsert = db.prepare(
 );
 upsert.run(`g_${REAL_TOKEN}`, "film-letterboxd-sam", "tv-serializd-Mewenz");
 upsert.run(`g_${DEMO_TOKEN}`, "demo-film", "demo-tv");
+// Agenda : date trois films du profil réel (invité 1111…) pour l'affichage mobile.
+const dateEntry = db.prepare(
+  `UPDATE Entry SET watchedAt = ?
+   WHERE id = (SELECT id FROM Entry WHERE profileId = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`,
+);
+["2026-12-27", "2026-12-20", "2026-12-12"].forEach((day, i) => dateEntry.run(day, "film-letterboxd-sam", i));
 db.close();
 
 console.log(`Base de test prête : ${target}`);

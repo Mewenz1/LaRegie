@@ -33,6 +33,10 @@ export type EnrichedTitle = RawTitle & {
   director?: string | null;
   /** Nombre de séances supplémentaires après la première (vu 2 fois = 1). */
   rewatchCount?: number;
+  /** Film vu au cinéma. */
+  cinema?: boolean;
+  /** Souvenir de séance (texte libre court). */
+  cinemaNote?: string | null;
 };
 
 export type Provider = {

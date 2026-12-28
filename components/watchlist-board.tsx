@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { todayIso } from "@/lib/agenda";
 import { formatRuntime } from "@/lib/film-analysis";
 import { Poster } from "./poster";
 import { ScoreRing } from "./score-ring";
@@ -20,6 +21,8 @@ export type WatchlistItem = {
   voteAverage: number | null;
   runtime: number | null;
   seasons: number | null;
+  /** Date de sortie en salle en France « AAAA-MM-JJ » (films), ou null. */
+  releaseDate?: string | null;
 };
 
 type WatchlistSort = "date" | "score" | "note" | "annee" | "duree";
@@ -43,6 +46,39 @@ const time = (value: string) => {
   return Number.isFinite(t) ? t : 0;
 };
 
+function formatReleaseDate(value: string): string {
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** Étiquette de sortie en salle : à venir, ou récente (60 jours). */
+function releaseBadge(value: string | null | undefined): { label: string; accent: boolean } | null {
+  if (!value) return null;
+  const today = todayIso();
+  if (value > today) return { label: `Sortie en salle le ${formatReleaseDate(value)}`, accent: true };
+  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${value}T00:00:00Z`)) / 86400000;
+  if (days <= 60) return { label: `En salle depuis le ${formatReleaseDate(value)}`, accent: false };
+  return null;
+}
+
+function ReleaseBadge({ date }: { date: string | null | undefined }) {
+  const badge = releaseBadge(date);
+  if (!badge) return null;
+  return (
+    <span
+      className={`mt-1.5 inline-block rounded-pill px-2 py-0.5 text-[10px] font-semibold ${
+        badge.accent ? "bg-accent-soft text-accent" : "bg-inset text-muted"
+      }`}
+    >
+      {badge.label}
+    </span>
+  );
+}
+
 /** Grille de la watchlist : tri (avec sens), durée, note TMDB et retrait. */
 export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: WatchlistItem[] }) {
   const router = useRouter();
@@ -57,6 +93,10 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sorts = SORTS.filter((s) => s.key !== "duree" || isFilm);
+  const today = todayIso();
+  const upcoming = rows
+    .filter((r) => r.releaseDate && r.releaseDate > today)
+    .sort((a, b) => (a.releaseDate ?? "").localeCompare(b.releaseDate ?? ""));
 
   const sorted = useMemo(() => {
     const copy = [...rows];
@@ -125,6 +165,26 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
           {error}
         </p>
       )}
+      {upcoming.length > 0 && (
+        <section className="rounded-card border border-line bg-panel p-4" aria-label="Sorties à venir en salle">
+          <p className="label text-faint">Sorties à venir en salle</p>
+          <ul className="mt-2 space-y-1.5">
+            {upcoming.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`${base}/${item.tmdbId}`}
+                  className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[13px] text-fg transition-colors duration-200 hover:text-accent"
+                >
+                  <span className="min-w-0 truncate font-semibold">{item.title}</span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-faint">
+                    {item.releaseDate ? formatReleaseDate(item.releaseDate) : ""}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <SortMenu value={sort} options={sorts} onSelect={setSort} ariaLabel="Trier la watchlist" />
         <SortMenu value={dir} options={DIRS} onSelect={setDir} label="Ordre" ariaLabel="Sens du tri" />
@@ -161,6 +221,7 @@ export function WatchlistBoard({ kind, items }: { kind: MediaKind; items: Watchl
                   >
                     {item.title}
                   </span>
+                  {isFilm && <ReleaseBadge date={item.releaseDate} />}
                   <span className="mt-2 flex flex-nowrap items-center gap-x-1 overflow-hidden whitespace-nowrap text-[10px] leading-none text-faint sm:gap-x-1.5 sm:text-[11px]">
                     {item.year != null && <span className="tabular-nums">{item.year}</span>}
                     {isFilm && item.runtime ? (

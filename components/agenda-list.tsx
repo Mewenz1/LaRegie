@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
 import { FavoriteButton } from "./favorite-button";
+import { CinemaButton } from "./cinema-button";
 import {
   AgendaToolbar,
   DEFAULT_AGENDA_FILTERS,
@@ -124,7 +125,7 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
     return (
       <li
         key={entry.tmdbId}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap sm:py-3"
       >
         <Link
           href={`${base}/${entry.tmdbId}`}
@@ -144,18 +145,32 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
             </span>
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-display text-[15px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
+            <span className="line-clamp-2 font-display text-[15px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent sm:line-clamp-1">
               {entry.title}
             </span>
             <span className="label mt-1 block text-faint">{entry.year ?? "—"}</span>
+            {isFilm && entry.cinema && entry.cinemaNote && (
+              <span className="mt-1 line-clamp-2 block max-w-[36ch] text-[11px] italic leading-snug text-muted">
+                « {entry.cinemaNote} »
+              </span>
+            )}
           </span>
         </Link>
-        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 pl-[60px] sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
+        <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-2 sm:w-auto sm:shrink-0 sm:flex-wrap sm:justify-end sm:gap-x-3 sm:pl-0">
+          {isFilm && (
+            <CinemaButton
+              kind={kind}
+              tmdbId={entry.tmdbId}
+              initialCinema={Boolean(entry.cinema)}
+              className="order-2 sm:order-none"
+            />
+          )}
           <FavoriteButton
             kind={kind}
             tmdbId={entry.tmdbId}
             initialFavorite={Boolean(entry.favorite)}
             compact
+            className="order-3 sm:order-none"
           />
           <StarPicker
             value={(rating ?? 0) / 2}
@@ -163,8 +178,9 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
             onSelect={(n) => void rate(entry, n)}
             label={`Changer la note de ${entry.title}`}
             size="md"
+            className="agenda-stars order-1 sm:order-none"
           />
-          <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+          <label className="hidden shrink-0 items-center gap-1.5 text-[11px] text-muted sm:flex">
             <span aria-hidden="true">Vu le</span>
             <input
               type="date"
@@ -181,7 +197,7 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <AgendaToolbar
         filters={filters}
         onChange={(next) => {
@@ -205,8 +221,8 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
       {byDate
         ? orderedDays.slice(0, visible).map((day) => (
             <section key={day.date} className="overflow-hidden rounded-panel border border-line bg-panel">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-3">
-                <h2 className="font-display text-[15px] uppercase leading-none tracking-wide text-muted sm:text-base">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-2.5 sm:py-3">
+                <h2 className="font-display text-[15px] uppercase leading-none tracking-wide text-fg sm:text-base sm:text-muted">
                   {formatWatchDay(day.date)}
                 </h2>
                 <span className="chip px-2.5 py-1 text-[10px] text-muted">
@@ -218,7 +234,7 @@ export function AgendaList({ days: allDays, kind }: { days: AgendaDay<Row>[]; ki
           ))
         : flatRows.length > 0 && (
             <section className="overflow-hidden rounded-panel border border-line bg-panel">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-2.5 sm:py-3">
                 <h2 className="font-display text-[15px] uppercase leading-none tracking-wide text-muted sm:text-base">
                   Classement par note
                 </h2>

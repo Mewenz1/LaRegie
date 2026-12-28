@@ -1,9 +1,20 @@
 import type { Metadata } from "next";
 import { AgendaList } from "@/components/agenda-list";
 import { AgendaSeasonList } from "@/components/agenda-season-list";
+import { StreakCard } from "@/components/streak-card";
+import { DiaryImport } from "@/components/diary-import";
 import { NoProfile } from "@/components/empty-state";
 import { SpaceNav } from "@/components/space-nav";
-import { groupByWatchDay, groupByWatchWeek, type AgendaSeason, type AgendaWeek } from "@/lib/agenda";
+import {
+  cinemaStats,
+  cinemaStreak,
+  groupByWatchDay,
+  groupByWatchWeek,
+  seriesStreak,
+  type AgendaSeason,
+  type AgendaWeek,
+  type CinemaStreak,
+} from "@/lib/agenda";
 import { db } from "@/lib/db";
 import { loadProfile } from "@/lib/results";
 import type { MediaKind } from "@/lib/types";
@@ -27,6 +38,19 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   if (!profile) return <NoProfile kind={kind} />;
 
   const entries = profile.entries;
+  const currentYear = new Date().getFullYear();
+  let streak: CinemaStreak | null = isFilm ? cinemaStreak(entries) : null;
+  let footnote: string | undefined;
+  if (isFilm) {
+    const cinemas = cinemaStats(entries);
+    const year = cinemas.years.find((y) => y.year === currentYear);
+    if (year) {
+      footnote = `En ${currentYear} : ${year.seances} séance${year.seances > 1 ? "s" : ""} · ${year.films} film${year.films > 1 ? "s" : ""} différent${year.films > 1 ? "s" : ""}`;
+      if (cinemas.undated > 0) {
+        footnote += ` · ${cinemas.undated} film${cinemas.undated > 1 ? "s" : ""} au cinéma sans date`;
+      }
+    }
+  }
   // Films : un groupe par jour. Séries : un groupe par semaine (lundi → dimanche), une ligne par saison datée.
   // Films : dans un jour, le dernier film saisi en haut et le premier saisi en bas
   // (les identifiants cuid augmentent avec l'ordre de création des entrées).
@@ -66,17 +90,26 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       });
     }
     allWeeks = groupByWatchWeek(seasons);
+    // On ne compte que les saisons des séries de l'historique (celles visibles dans l'agenda).
+    streak = seriesStreak(seasons);
+    const yearSeasons = seasons.filter((s) => (s.watchedAt ?? "").slice(0, 4) === String(currentYear));
+    if (yearSeasons.length > 0) {
+      const seriesCount = new Set(yearSeasons.map((r) => r.tmdbId)).size;
+      footnote = `En ${currentYear} : ${yearSeasons.length} saison${yearSeasons.length > 1 ? "s" : ""} vue${yearSeasons.length > 1 ? "s" : ""} · ${seriesCount} série${seriesCount > 1 ? "s" : ""}`;
+    }
   }
 
   const empty = isFilm ? allDays.length === 0 : allWeeks.length === 0;
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
-      <div className="mb-6">
+    <main className="mx-auto max-w-6xl px-5 pb-16 pt-3 sm:pt-10">
+      <div className="mb-4 sm:mb-6">
         <SpaceNav kind={kind} active="agenda" />
       </div>
 
       <h1 className="sr-only">Agenda</h1>
+
+      {streak && <StreakCard kind={kind} streak={streak} footnote={footnote} className="mt-6" />}
 
       {!empty && (
         <div className="mt-8">
@@ -95,6 +128,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
             : "Ouvre la fiche d'une série vue pour noter et dater ses saisons (Finie le). Elles apparaîtront ensuite dans l'agenda."}
         </p>
       )}
+
+      {isFilm && <DiaryImport />}
     </main>
   );
 }

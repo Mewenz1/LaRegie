@@ -13,6 +13,7 @@ import {
 import {
   agendaYearOptions,
   filterAgenda,
+  formatShortDay,
   formatWatchWeek,
   groupByWatchWeek,
   sortAgenda,
@@ -157,10 +158,11 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
     const key = keyOf(row);
     const rating = ratingOf(row);
     const label = `Saison ${row.season} de ${row.title}`;
+    const day = watchDateKey(row.watchedAt);
     return (
       <li
         key={key}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap sm:py-3"
       >
         <Link
           href={`/series/${row.tmdbId}`}
@@ -180,13 +182,16 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
             </span>
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-display text-[15px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
+            <span className="line-clamp-2 font-display text-[15px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent sm:line-clamp-1">
               {label}
             </span>
-            <span className="label mt-1 block text-faint">{row.year ?? "—"}</span>
+            <span className="label mt-1 flex items-center gap-1.5 text-faint">
+              <span>{row.year ?? "—"}</span>
+              {day && <span className="sm:hidden">· {formatShortDay(day)}</span>}
+            </span>
           </span>
         </Link>
-        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 pl-[60px] sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
+        <div className="flex w-full flex-wrap items-center gap-x-2 gap-y-2 sm:w-auto sm:shrink-0 sm:justify-end sm:gap-x-3 sm:pl-0">
           <span className="flex items-center gap-1">
             <StarPicker
               value={(rating ?? 0) / 2}
@@ -194,6 +199,7 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
               onSelect={(n) => void rate(row, n)}
               label={`Changer la note de la saison ${row.season} de ${row.title}`}
               size="md"
+              className="agenda-stars"
             />
             {rating != null && (
               <button
@@ -208,7 +214,7 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
               </button>
             )}
           </span>
-          <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+          <label className="hidden shrink-0 items-center gap-1.5 text-[11px] text-muted sm:flex">
             <span aria-hidden="true">Finie le</span>
             <input
               type="date"
@@ -225,7 +231,7 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <AgendaToolbar
         filters={filters}
         onChange={(next) => {
@@ -253,8 +259,8 @@ export function AgendaSeasonList({ weeks: allWeeks }: { weeks: AgendaWeek<Row>[]
               className="overflow-hidden rounded-panel border border-line bg-panel"
               aria-label={formatWatchWeek(week.start, week.end)}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-3">
-                <h2 className="font-display text-[15px] uppercase leading-none tracking-wide text-muted sm:text-base">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft bg-inset px-4 py-2.5 sm:py-3">
+                <h2 className="font-display text-[15px] uppercase leading-none tracking-wide text-fg sm:text-base sm:text-muted">
                   {formatWatchWeek(week.start, week.end)}
                 </h2>
                 <span className="chip px-2.5 py-1 text-[10px] text-muted">

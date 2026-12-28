@@ -46,6 +46,8 @@ model Entry {
   watchedAt   String?
   rewatchCount Int     @default(0) // séances supplémentaires après la première (vu 2 fois = 1)
   favorite    Boolean  @default(false) // coup de cœur (like Letterboxd)
+  cinema      Boolean  @default(false) // vu au cinéma
+  cinemaNote  String? // souvenir de séance (avec qui, place, avant-première…)
   poster      String?
   genres      String   @default("[]") // JSON : noms français
   countryCode String?
@@ -157,6 +159,7 @@ model Prefs {
   filmProfileId String?
   tvProfileId   String?
   includeWatchlist Boolean @default(false)
+  cinemaGoal   Int? // objectif annuel de séances au cinéma
 }
 
 model PosterOverride {

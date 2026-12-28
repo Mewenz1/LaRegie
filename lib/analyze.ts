@@ -4,7 +4,7 @@ import { fetchLetterboxdProfile } from "./letterboxd";
 import { canonicalCandidates } from "./match";
 import { parseTvTimeFile } from "./tvtime";
 import { parseTraktFile } from "./trakt";
-import { parseLetterboxdFile } from "./letterboxdImport";
+import { parseLetterboxdFile, planDiaryImport, type DiaryCsvEntry, type DiaryResolver } from "./letterboxdImport";
 import {
   TmdbError,
   discoverByCountry,
@@ -14,6 +14,7 @@ import {
   genreCatalog,
   getTitle,
   hasTmdbKey,
+  matchTitle,
   recommendFromSeed,
   watchProvidersFr,
   type DiscoverCandidate,
@@ -29,7 +30,7 @@ import { averageSeasonRatings } from "./seasons";
 import { buildExclusions, isWatched, normalizeTitle, type WatchedKey } from "./exclusion";
 import { requireOwner } from "./owner";
 import { getPrefs, platformSuggestionsKey, savePrefs } from "./prefs";
-import { removeFromWatchlist, watchlistIdsFor } from "./watchlist";
+import { addToWatchlist, removeFromWatchlist, watchlistIdsFor } from "./watchlist";
 import { isScoreVersionStale, markScoreVersion } from "./score-version";
 import { mergeScoreCache, seedSuggestionScores } from "./score-cache";
 import type { EnrichedTitle, MediaKind, RawTitle, ScrapedProfile } from "./types";
@@ -186,7 +187,13 @@ export async function importTrakt(
 export async function importLetterboxd(
   fileName: string,
   bytes: Uint8Array,
-): Promise<{ profileId: string; titles: number; warning?: string }> {
+): Promise<{
+  profileId: string;
+  titles: number;
+  watchlistAdded: number;
+  diary?: DiaryImportResult;
+  warning?: string;
+}> {
   const parsed = parseLetterboxdFile(fileName, bytes);
   if (!parsed.titles.length) {
     const seen = parsed.files.length
@@ -217,7 +224,209 @@ export async function importLetterboxd(
     ownerId,
     existing?.id,
   );
-  return { ...saved, titles: parsed.titles.length };
+
+  // watchlist.csv : les films à voir plus tard vont dans la watchlist du propriétaire.
+  let watchlistAdded = 0;
+  if (parsed.watchlist.length) {
+    const watchReport = await enrichTitles("film", parsed.watchlist, 40).catch(() => null);
+    if (watchReport) {
+      for (const w of watchReport.titles) {
+        await addToWatchlist(ownerId, "film", {
+          tmdbId: w.tmdbId,
+          title: w.title,
+          year: w.year,
+          poster: w.poster,
+        });
+        watchlistAdded += 1;
+      }
+    }
+  }
+  // diary.csv du ZIP : séances datées et notes ajoutées à l'agenda du profil actif.
+  const diary = parsed.diary.length ? await importDiaryToAgenda(ownerId, parsed.diary) : undefined;
+  return { ...saved, titles: parsed.titles.length, watchlistAdded, diary };
+}
+
+export type DiaryImportResult = {
+  /** Séances ajoutées à l'agenda (films datés ou nouveaux films ajoutés). */
+  added: number;
+  /** Séances ignorées parce que le jour a déjà une activité dans l'agenda. */
+  skippedDays: number;
+  /** Séances ignorées parce que le film a déjà une date. */
+  skippedDated: number;
+  /** Notes du diary ajoutées à des films qui n'en avaient pas. */
+  rated: number;
+  /** Séances dont le film n'a pas été reconnu sur TMDB. */
+  unknown: number;
+  /** Nombre de séances lues dans le fichier. */
+  total: number;
+};
+
+/**
+ * Ajoute diary.csv à l'agenda des films du profil actif :
+ * - un jour qui a déjà un film dans l'agenda est ignoré (rien n'est ajouté) ;
+ * - un film déjà vu sans date reçoit le jour de sa séance ;
+ * - un film absent de l'historique est ajouté aux films vus puis daté (le titre
+ *   anglais du diary est retrouvé sur TMDB, même si l'historique est en français) ;
+ * - un film déjà daté garde sa date.
+ */
+export async function importDiaryToAgenda(ownerId: string, diary: DiaryCsvEntry[]): Promise<DiaryImportResult> {
+  const prefs = await getPrefs(ownerId);
+  let profile = prefs.filmProfileId
+    ? await db.profile.findUnique({
+        where: { id: prefs.filmProfileId },
+        select: { id: true, source: true, watchedKeys: true, totalCount: true },
+      })
+    : null;
+  // Profil actif absent ou démo : on passe par le profil « notes ».
+  if (!profile || profile.source === "demo") {
+    const notes = await findNotesProfile("film", ownerId);
+    const id = notes?.id ?? notesProfileId(ownerId, "film");
+    if (!notes) {
+      await db.profile.create({
+        data: {
+          id,
+          kind: "film",
+          source: NOTES_SOURCE,
+          username: ownerId,
+          displayName: "Mes notes",
+          bio: "Films notés sur le site (étoiles sur 5).",
+          totalCount: 0,
+          historyRead: 0,
+          historyComplete: true,
+        },
+      });
+    }
+    await activate("film", id, ownerId);
+    profile = { id, source: NOTES_SOURCE, watchedKeys: "[]", totalCount: 0 };
+  }
+  const target = profile;
+
+  const entries = await db.entry.findMany({
+    where: { profileId: target.id },
+    select: { tmdbId: true, title: true, year: true, watchedAt: true, rating: true },
+  });
+  // Titres absents de l'historique : retrouvés sur TMDB (titre + année).
+  const details = new Map<number, TmdbTitle>();
+  const resolve: DiaryResolver = async (title, year) => {
+    try {
+      const found = await matchTitle("film", { title, year, rating: null, watchedAt: null });
+      if (!found) return null;
+      details.set(found.tmdbId, found);
+      return found.tmdbId;
+    } catch {
+      return null;
+    }
+  };
+  const plan = await planDiaryImport(entries, diary, resolve);
+  const updates = new Map(plan.updates.map((u) => [u.tmdbId, u.date]));
+  const ratings = new Map(plan.ratings.map((r) => [r.tmdbId, r.rating]));
+  // Les notes du diary complètent seulement les films qui n'ont pas encore de note.
+  const unrated = new Set(entries.filter((e) => e.rating == null).map((e) => e.tmdbId));
+  const rated = new Set<number>();
+
+  // Détails TMDB des nouveaux films (fiche déjà en cache après la recherche, sinon fiche directe).
+  const additions: { tmdbId: number; date: string; detail: TmdbTitle }[] = [];
+  let unknown = plan.unknown;
+  for (const a of plan.additions) {
+    const detail = details.get(a.tmdbId) ?? (await getTitle("film", a.tmdbId).catch(() => null));
+    if (detail) additions.push({ ...a, detail });
+    else unknown += 1;
+  }
+
+  const ops = [];
+  if (updates.size || unrated.size) {
+    const notes = await findNotesProfile("film", ownerId).catch(() => null);
+    const notesIds = new Set<number>();
+    const notesWanted = [...updates.keys(), ...[...ratings.keys()].filter((id) => unrated.has(id))];
+    if (notes && notes.id !== target.id && notesWanted.length) {
+      const notesRows = await db.entry.findMany({
+        where: { profileId: notes.id, tmdbId: { in: notesWanted } },
+        select: { tmdbId: true },
+      });
+      for (const r of notesRows) notesIds.add(r.tmdbId);
+    }
+    for (const [tmdbId, date] of updates) {
+      const rating = unrated.has(tmdbId) ? ratings.get(tmdbId) : undefined;
+      if (rating != null) rated.add(tmdbId);
+      ops.push(
+        db.entry.update({
+          where: { profileId_tmdbId: { profileId: target.id, tmdbId } },
+          data: { watchedAt: date, ...(rating != null ? { rating } : {}) },
+        }),
+      );
+      if (notes && notes.id !== target.id && notesIds.has(tmdbId)) {
+        ops.push(
+          db.entry.update({
+            where: { profileId_tmdbId: { profileId: notes.id, tmdbId } },
+            data: { watchedAt: date },
+          }),
+        );
+      }
+    }
+    // Films déjà datés (ou d'un jour déjà rempli) : on ajoute seulement la note manquante.
+    const additionIds = new Set(plan.additions.map((a) => a.tmdbId));
+    for (const [tmdbId, rating] of ratings) {
+      if (!unrated.has(tmdbId) || updates.has(tmdbId) || additionIds.has(tmdbId)) continue;
+      rated.add(tmdbId);
+      ops.push(
+        db.entry.update({
+          where: { profileId_tmdbId: { profileId: target.id, tmdbId } },
+          data: { rating },
+        }),
+      );
+    }
+  }
+  if (ops.length) await db.$transaction(ops);
+
+  if (additions.length) {
+    for (const a of additions) {
+      if (ratings.get(a.tmdbId) != null) rated.add(a.tmdbId);
+    }
+    await db.entry.createMany({
+      data: additions.map((a) => ({
+        profileId: target.id,
+        tmdbId: a.tmdbId,
+        title: a.detail.title,
+        year: a.detail.year,
+        rating: ratings.get(a.tmdbId) ?? null,
+        watchedAt: a.date,
+        poster: a.detail.poster,
+        genres: JSON.stringify(a.detail.genres),
+        countryCode: a.detail.countryCode,
+        countryName: a.detail.countryName,
+        director: a.detail.director,
+      })),
+    });
+    const ids = additions.map((a) => a.tmdbId);
+    await db.suggestion.deleteMany({ where: { profileId: target.id, tmdbId: { in: ids } } }).catch(() => undefined);
+    await db.watchlistItem.deleteMany({ where: { ownerId, kind: "film", tmdbId: { in: ids } } }).catch(() => undefined);
+    if (target.source === NOTES_SOURCE) {
+      await syncNotesProfile(target.id, true);
+    } else {
+      const keys = parseWatchedKeys(target.watchedKeys);
+      const seen = new Set(keys.map((k) => k.tmdbId));
+      for (const a of additions) {
+        if (!seen.has(a.tmdbId)) keys.push({ tmdbId: a.tmdbId, title: a.detail.title, year: a.detail.year });
+      }
+      await db.profile.update({
+        where: { id: target.id },
+        data: {
+          watchedKeys: JSON.stringify(keys),
+          totalCount: { increment: additions.length },
+          prefsDirty: true,
+        },
+      });
+    }
+  }
+
+  return {
+    added: updates.size + additions.length,
+    skippedDays: plan.skippedDays,
+    skippedDated: plan.skippedDated,
+    rated: rated.size,
+    unknown,
+    total: plan.total,
+  };
 }
 
 /** Démo : écrit les profils et suggestions sans aucun appel réseau. */
@@ -381,10 +590,17 @@ async function saveAndRecommend(
 
   // Les séances « revoir » et coups de cœur déjà enregistrés sont gardés lors d'une nouvelle analyse.
   const previousRows = await db.entry
-    .findMany({ where: { profileId }, select: { tmdbId: true, rewatchCount: true, favorite: true } })
+    .findMany({
+      where: { profileId },
+      select: { tmdbId: true, rewatchCount: true, favorite: true, cinema: true, cinemaNote: true },
+    })
     .catch(() => []);
   const previousRewatches = new Map(previousRows.filter((e) => e.rewatchCount > 0).map((e) => [e.tmdbId, e.rewatchCount]));
   const previousFavorites = new Set(previousRows.filter((e) => e.favorite).map((e) => e.tmdbId));
+  const previousCinema = new Set(previousRows.filter((e) => e.cinema).map((e) => e.tmdbId));
+  const previousCinemaNotes = new Map(
+    previousRows.filter((e) => e.cinemaNote && e.cinemaNote.trim()).map((e) => [e.tmdbId, e.cinemaNote as string]),
+  );
 
   await db.entry.deleteMany({ where: { profileId } });
   await db.watchItem.deleteMany({ where: { profileId } });
@@ -401,6 +617,8 @@ async function saveAndRecommend(
         watchedAt: e.watchedAt ?? null,
         rewatchCount: previousRewatches.get(e.tmdbId) ?? 0,
         favorite: e.favorite === true || previousFavorites.has(e.tmdbId),
+        cinema: previousCinema.has(e.tmdbId),
+        cinemaNote: previousCinemaNotes.get(e.tmdbId) ?? null,
         poster: e.poster,
         genres: JSON.stringify(e.genres),
         countryCode: e.countryCode,

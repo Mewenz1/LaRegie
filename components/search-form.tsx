@@ -92,15 +92,25 @@ export function SearchForm({
     data.append("file", file);
     try {
       const res = await fetch(endpoint, { method: "POST", body: data });
-      const json = (await res.json().catch(() => ({}))) as { error?: string; titles?: number };
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        titles?: number;
+        diary?: { added?: number; rated?: number };
+      };
       if (!res.ok) {
         throw new Error(json.error || `Import impossible (code ${res.status}). Réessaie.`);
       }
       const count = json.titles ?? 0;
-      set({
-        state: "success",
-        message: `Import terminé : ${count} ${noun}${count > 1 ? "s" : ""} ${count > 1 ? "reconnus" : "reconnu"}, recommandations prêtes.`,
-      });
+      let message = `Import terminé : ${count} ${noun}${count > 1 ? "s" : ""} ${count > 1 ? "reconnus" : "reconnu"}, recommandations prêtes.`;
+      const added = json.diary?.added ?? 0;
+      const rated = json.diary?.rated ?? 0;
+      if (added || rated) {
+        const parts: string[] = [];
+        if (added) parts.push(`${added} séance${added > 1 ? "s" : ""} dans l'agenda`);
+        if (rated) parts.push(`${rated} note${rated > 1 ? "s" : ""} ajoutée${rated > 1 ? "s" : ""}`);
+        message += ` ${parts.join(", ")}.`;
+      }
+      set({ state: "success", message });
       router.refresh();
     } catch (err) {
       const message =

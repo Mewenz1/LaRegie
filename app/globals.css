@@ -535,6 +535,13 @@
       --star-gap: 3px;
     }
 
+    /* Étoiles de l'agenda : un peu plus petites pour tenir sur une ligne à côté des autres boutons. */
+    .star-picker.agenda-stars[data-size="md"] {
+      --star-size: 26px;
+      --star-pad: 2px;
+      --star-gap: 2px;
+    }
+
     .star-picker[data-size="lg"] {
       --star-size: 38px;
       --star-pad: 4px;

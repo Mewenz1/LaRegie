@@ -3,8 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProfileHero } from "@/components/profile-hero";
 import { SpaceSwitchInline } from "@/components/space-switch-inline";
+import { StreakCard } from "@/components/streak-card";
+import { cinemaStreak, seriesStreak, type CinemaStreak } from "@/lib/agenda";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/owner";
+import { loadProfile } from "@/lib/results";
 import { effectivePoster } from "@/lib/poster-key";
 import { loadPosterOverrides, posterOverrideMap } from "@/lib/poster-overrides";
 import { parseFavourites, parseList } from "@/lib/profile";
@@ -42,6 +45,20 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
     loadPosterOverrides(viewer.ownerId),
   ]);
   const isFilm = kind === "film";
+  const activeProfile = await loadProfile(kind).catch(() => null);
+  let streak: CinemaStreak | null = null;
+  if (activeProfile) {
+    if (isFilm) streak = cinemaStreak(activeProfile.entries);
+    else {
+      const seasonRows = await db.seasonEntry
+        .findMany({
+          where: { profileId: activeProfile.id, watchedAt: { not: null } },
+          select: { watchedAt: true },
+        })
+        .catch(() => []);
+      streak = seriesStreak(seasonRows);
+    }
+  }
   const overrides = posterOverrideMap(posterOverrides);
   const favourites = parseFavourites(isFilm ? account?.filmFavourites : account?.tvFavourites).map((f) => ({
     ...f,
@@ -70,6 +87,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: Promi
       </div>
 
       <div className="mx-auto max-w-6xl px-5">
+        {streak && <StreakCard kind={kind} streak={streak} className="mt-6" />}
         <section className="mt-7 sm:mt-10" aria-labelledby="liste-titre">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">

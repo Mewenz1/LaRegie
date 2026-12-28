@@ -525,6 +525,87 @@ async function main() {
         assert(agenda.active.join("|") === "Agenda", `onglet actif de l'agenda : ${agenda.active.join("|") || "aucun"}`);
         assert(agenda.hrefs.join("|") === "/agenda|/agenda?type=tv", `liens Films / Séries sur l'agenda : ${agenda.hrefs.join("|")}`);
       });
+
+      await caseRun("M14", "Agenda mobile : filtres repliés, lignes compactes sur une ligne, date retirée des lignes", async () => {
+        for (const viewport of [MOBILE, MOBILE_SMALL, MOBILE_TINY]) {
+          await page.setViewportSize(viewport);
+          await visit(page, "/agenda?type=film");
+          await page.locator("main section ul li").first().waitFor({ state: "visible", timeout: 5000 });
+          await assertNoHorizontalOverflow(page, `agenda à ${viewport.width}px`);
+          const row = await page.evaluate(() => {
+            const visible = (el: Element) => {
+              const r = el.getBoundingClientRect();
+              const s = getComputedStyle(el);
+              return r.width > 0 && r.height > 0 && s.display !== "none" && s.visibility !== "hidden";
+            };
+            const li = document.querySelector("main section ul li");
+            if (!li) return null;
+            const box = li.getBoundingClientRect();
+            const picker = li.querySelector(".star-picker")?.getBoundingClientRect();
+            const buttons = Array.from(li.querySelectorAll("button")).filter(visible);
+            const centers = buttons.map((b) => {
+              const r = b.getBoundingClientRect();
+              return r.top + r.height / 2;
+            });
+            const oneLine = picker
+              ? centers.every((c) => Math.abs(c - (picker.top + picker.height / 2)) < 4)
+              : false;
+            return {
+              h: Math.round(box.height),
+              dateInputs: Array.from(li.querySelectorAll('input[type="date"]')).filter(visible).length,
+              pickerW: picker ? Math.round(picker.width) : 0,
+              pickerRight: picker ? Math.round(picker.right) : 0,
+              buttons: buttons.length,
+              oneLine,
+            };
+          });
+          assert(row, `aucune ligne d'agenda à ${viewport.width}px`);
+          assert(row.h <= 150, `ligne d'agenda haute de ${row.h}px à ${viewport.width}px`);
+          assert(row.dateInputs === 0, `champ date encore visible dans une ligne à ${viewport.width}px`);
+          assert(row.pickerRight <= viewport.width + 0.5, `étoiles hors écran à ${viewport.width}px`);
+          assert(row.buttons >= 5, `${row.buttons} bouton(s) dans une ligne à ${viewport.width}px`);
+          assert(row.oneLine, `étoiles et boutons sur plusieurs lignes à ${viewport.width}px`);
+        }
+        // Filtres Note et Année repliés par défaut, puis dépliés au toucher.
+        await page.setViewportSize(MOBILE);
+        await visit(page, "/agenda?type=film");
+        const filters = () =>
+          page.evaluate(() => {
+            const visible = (el: Element) => {
+              const r = el.getBoundingClientRect();
+              return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none";
+            };
+            const btn = Array.from(document.querySelectorAll("main button")).find((b) =>
+              (b.textContent ?? "").trim().startsWith("Filtres"),
+            );
+            if (!btn) return null;
+            const card = btn.closest(".card-surface");
+            const pickers = card ? Array.from(card.querySelectorAll(".star-picker")).filter(visible).length : 0;
+            const years = card
+              ? Array.from(card.querySelectorAll("button")).filter(
+                  (b) => /^20\d\d$/.test((b.textContent ?? "").trim()) && visible(b),
+                ).length
+              : 0;
+            return {
+              expanded: btn.getAttribute("aria-expanded"),
+              pickers,
+              years,
+              count: card ? (card.textContent ?? "").match(/\d+ films?/)?.[0] ?? "" : "",
+            };
+          });
+        const closed = await filters();
+        assert(closed, "bouton Filtres absent sur l'agenda mobile");
+        assert(closed.expanded === "false", `Filtres ouvert par défaut (${closed.expanded})`);
+        assert(closed.pickers === 0 && closed.years === 0, "filtres Note ou Année visibles alors que repliés");
+        assert(/\d+ films?/.test(closed.count), `compteur de films absent (${closed.count})`);
+        await page.locator("main button", { hasText: /^Filtres/ }).first().click();
+        await page.waitForTimeout(250);
+        const opened = await filters();
+        assert(opened?.expanded === "true", "Filtres ne s'est pas déplié au toucher");
+        assert((opened?.pickers ?? 0) >= 1, "étoiles de filtre Note absentes une fois déplié");
+        assert((opened?.years ?? 0) >= 1, "années absentes une fois déplié");
+        await assertNoHorizontalOverflow(page, "agenda filtres dépliés");
+      });
       await context.close();
     }
 
@@ -646,6 +727,42 @@ async function main() {
         );
         assert(!info.fixedTabs, "la barre d'onglets mobile est visible sur ordinateur");
         assert(info.pill, "pastille Films / Séries absente sur ordinateur");
+      });
+
+      await caseRun("D05", "Ordinateur : agenda inchangé (filtres visibles, pas de bouton Filtres, date dans la ligne)", async () => {
+        await visit(page, "/agenda?type=film");
+        await page.locator("main section ul li").first().waitFor({ state: "visible", timeout: 5000 });
+        const info = await page.evaluate(() => {
+          const visible = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none";
+          };
+          const details = document.querySelector('main details:has(nav[aria-label="Trier l\'agenda"])');
+          const toolbar = details?.closest(".card-surface") ?? null;
+          const filtersBtn = Array.from(document.querySelectorAll("main button")).find((b) =>
+            (b.textContent ?? "").trim().startsWith("Filtres"),
+          );
+          const li = document.querySelector("main section ul li");
+          const box = li?.querySelector(".star-picker [data-star-box]");
+          return {
+            hasToolbar: Boolean(toolbar),
+            pickers: toolbar ? Array.from(toolbar.querySelectorAll(".star-picker")).filter(visible).length : 0,
+            years: toolbar
+              ? Array.from(toolbar.querySelectorAll("button")).filter(
+                  (b) => /^20\d\d$/.test((b.textContent ?? "").trim()) && visible(b),
+                ).length
+              : 0,
+            filtersBtn: Boolean(filtersBtn && visible(filtersBtn)),
+            dateInputs: li ? Array.from(li.querySelectorAll('input[type="date"]')).filter(visible).length : 0,
+            starBox: box ? Math.round(box.getBoundingClientRect().width) : 0,
+          };
+        });
+        assert(info.hasToolbar, "barre de filtres de l'agenda absente sur ordinateur");
+        assert(info.pickers === 1, `${info.pickers} filtre(s) Note visible(s), 1 attendu sur ordinateur`);
+        assert(info.years >= 1, "filtre Année absent sur ordinateur");
+        assert(!info.filtersBtn, "bouton Filtres visible sur ordinateur");
+        assert(info.dateInputs === 1, `${info.dateInputs} champ(s) date dans la ligne, 1 attendu sur ordinateur`);
+        assert(info.starBox === 22, `étoiles d'agenda à ${info.starBox}px sur ordinateur, 22px attendues`);
       });
 
       await context.close();

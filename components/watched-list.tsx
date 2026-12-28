@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
 import { FavoriteButton } from "./favorite-button";
+import { TicketIcon } from "./ticket-icon";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -114,6 +115,12 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                     {(entry.rewatchCount ?? 0) > 0 && (
                       <span className="mt-1.5 inline-block rounded-pill bg-accent-soft px-2 py-0.5 text-[10px] font-semibold tabular-nums text-accent">
                         Vu {(entry.rewatchCount ?? 0) + 1} fois
+                      </span>
+                    )}
+                    {isFilm && entry.cinema && (
+                      <span className="mt-1.5 flex w-fit items-center gap-1 rounded-pill bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">
+                        <TicketIcon className="h-3 w-3" />
+                        Au cinéma
                       </span>
                     )}
                   </span>

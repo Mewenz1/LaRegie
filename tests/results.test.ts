@@ -46,6 +46,7 @@ const prefs = (patch: Partial<PrefsView>): PrefsView => ({
   filmProfileId: null,
   tvProfileId: null,
   includeWatchlist: false,
+  cinemaGoal: null,
   ...patch,
 });
 

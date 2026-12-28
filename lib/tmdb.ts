@@ -192,6 +192,10 @@ type DetailResponse = {
     episode_number?: number | null;
     name?: string | null;
   } | null;
+  /** Dates de sortie par pays (films, avec append_to_response=release_dates). */
+  release_dates?: {
+    results?: { iso_3166_1?: string; release_dates?: { type?: number; release_date?: string }[] }[];
+  };
 };
 
 export type TmdbSeason = {
@@ -260,7 +264,26 @@ export type TmdbTitle = {
   episodes: number | null;
   /** Prochain épisode d'une série (null si aucun, ou pour un film). */
   nextEpisode: NextEpisode | null;
+  /** Date de sortie en salle en France « AAAA-MM-JJ » (films), ou null. */
+  theatricalDate?: string | null;
 };
+
+/** Date de sortie en salle (types TMDB 2 et 3) : France d'abord, sinon la première date mondiale. */
+function theatricalDateOf(d: DetailResponse): string | null {
+  const dates: { country: string; date: string }[] = [];
+  for (const r of d.release_dates?.results ?? []) {
+    const country = r.iso_3166_1 ?? "";
+    for (const rd of r.release_dates ?? []) {
+      if ((rd.type !== 2 && rd.type !== 3) || !rd.release_date) continue;
+      const date = rd.release_date.slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) dates.push({ country, date });
+    }
+  }
+  if (!dates.length) return null;
+  const fr = dates.filter((x) => x.country === "FR").sort((a, b) => a.date.localeCompare(b.date));
+  if (fr.length) return fr[0].date;
+  return dates.sort((a, b) => a.date.localeCompare(b.date))[0].date;
+}
 
 function seasonListOf(d: DetailResponse, seasonCount: number): TmdbSeason[] {
   const fromTmdb = (d.seasons ?? [])
@@ -357,13 +380,15 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
             name: d.next_episode_to_air.name?.trim() || null,
           }
         : null,
+    theatricalDate: kind === "film" ? theatricalDateOf(d) : null,
   };
 }
 
 export async function getTitle(kind: MediaKind, id: number): Promise<TmdbTitle> {
   const path = kind === "film" ? `/movie/${id}` : `/tv/${id}`;
   // credits : réalisateur (films), distribution (films et séries). Les séries donnent aussi created_by.
-  const params = { append_to_response: "credits" };
+  // release_dates (films) : date de sortie en salle en France.
+  const params = { append_to_response: kind === "film" ? "credits,release_dates" : "credits" };
   // Série : cache d'un jour, pour que la date du prochain épisode reste fraîche.
   const ttl = kind === "tv" ? 1000 * 60 * 60 * 24 : 1000 * 60 * 60 * 24 * 7;
   const data = await tmdbGet<DetailResponse>(path, params, ttl);
@@ -390,6 +415,7 @@ export async function titleStatsExtras(kind: MediaKind, tmdbIds: number[]): Prom
         runtime: d.runtime,
         episodes: d.episodes,
         seasons: d.seasons,
+        theatricalDate: d.theatricalDate ?? null,
         directorId: d.directorId ?? director?.id ?? null,
         directorPhoto: director?.photo ?? null,
         cast: d.cast.slice(0, 5).map((c) => ({ id: c.id, name: c.name, photo: c.photo })),

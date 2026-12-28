@@ -49,6 +49,8 @@ export type WatchlistEnrichedItem = WatchlistItemView & {
   runtime: number | null;
   /** Nombre de saisons d'une série, null pour un film ou si elle est inconnu. */
   seasons: number | null;
+  /** Date de sortie en salle en France « AAAA-MM-JJ » (films), ou null. */
+  releaseDate: string | null;
 };
 
 function parseGenres(value: string): string[] {
@@ -70,7 +72,9 @@ export async function loadWatchlistEnriched(
   kind: MediaKind,
 ): Promise<WatchlistEnrichedItem[]> {
   const rows = await loadWatchlist(ownerId, kind);
-  if (!ownerId || rows.length === 0) return rows.map((r) => ({ ...r, score: null, voteAverage: null, runtime: null, seasons: null }));
+  if (!ownerId || rows.length === 0) {
+    return rows.map((r) => ({ ...r, score: null, voteAverage: null, runtime: null, seasons: null, releaseDate: null }));
+  }
 
   const prefs = await getPrefs(ownerId);
   const profileId = kind === "film" ? prefs.filmProfileId : prefs.tvProfileId;
@@ -115,9 +119,15 @@ export async function loadWatchlistEnriched(
 
   const meta = new Map<
     number,
-    { score: number | null; voteAverage: number | null; runtime: number | null; seasons: number | null }
+    {
+      score: number | null;
+      voteAverage: number | null;
+      runtime: number | null;
+      seasons: number | null;
+      releaseDate: string | null;
+    }
   >();
-  for (const [tmdbId, s] of stored) meta.set(tmdbId, { ...s, runtime: null, seasons: null });
+  for (const [tmdbId, s] of stored) meta.set(tmdbId, { ...s, runtime: null, seasons: null, releaseDate: null });
 
   const toFetch = rows.filter((r) => r.tmdbId > 0);
   const CHUNK = 6;
@@ -157,6 +167,7 @@ export async function loadWatchlistEnriched(
       voteAverage: detail.voteAverage,
       runtime: kind === "film" ? detail.runtime : null,
       seasons: kind === "tv" ? detail.seasons : null,
+      releaseDate: kind === "film" ? detail.theatricalDate ?? null : null,
     });
   }
   if (profile && scored.size > 0) {
@@ -169,6 +180,7 @@ export async function loadWatchlistEnriched(
     voteAverage: meta.get(r.tmdbId)?.voteAverage ?? null,
     runtime: meta.get(r.tmdbId)?.runtime ?? null,
     seasons: meta.get(r.tmdbId)?.seasons ?? null,
+    releaseDate: meta.get(r.tmdbId)?.releaseDate ?? null,
   }));
 }
 
