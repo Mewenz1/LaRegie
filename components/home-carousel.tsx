@@ -72,11 +72,24 @@ function Arrow({ direction, onClick }: { direction: "left" | "right"; onClick: (
   );
 }
 
-/** Petit carrousel qui défile sur l'accueil : nouveautés et titres anciens bien notés, mélangés chaque jour. */
-export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePick[] }) {
+/**
+ * Carrousel de l'accueil. « picks » : nouveautés et titres anciens bien notés,
+ * mélangés chaque jour. « now-playing » : films actuellement en salle en France.
+ * Même défilement automatique en boucle dans les deux cas.
+ */
+export function HomeCarousel({
+  kind,
+  data,
+  variant = "picks",
+}: {
+  kind: "film" | "tv";
+  data: HomePick[];
+  variant?: "picks" | "now-playing";
+}) {
   const isFilm = kind === "film";
+  const nowPlaying = variant === "now-playing";
   const base = isFilm ? "/films" : "/series";
-  const headingId = `accueil-carrousel-${kind}`;
+  const headingId = `accueil-carrousel-${kind}-${variant}`;
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Défilement automatique en JavaScript (fonctionne même si l'animation CSS est coupée).
@@ -142,16 +155,18 @@ export function HomeCarousel({ kind, data }: { kind: "film" | "tv"; data: HomePi
   return (
     <section aria-labelledby={headingId} className="border-t border-line pt-8">
       <p className={`label ${isFilm ? "text-accent" : "text-accent-2"}`}>
-        {isFilm ? "Espace films" : "Espace séries"}
+        {nowPlaying ? "Au cinéma" : isFilm ? "Espace films" : "Espace séries"}
       </p>
       <h2
         id={headingId}
         className="mt-2 font-display text-[clamp(1.75rem,4vw,2.5rem)] uppercase leading-none"
       >
-        {isFilm ? "Films du jour recommandés" : "Séries du jour recommandées"}
+        {nowPlaying ? "Actuellement en salle" : isFilm ? "Films du jour recommandés" : "Séries du jour recommandées"}
       </h2>
       <p className="mt-2 max-w-md text-xs leading-relaxed text-muted">
-        Nouveautés et titres anciens bien notés, mélangés et renouvelés chaque jour.
+        {nowPlaying
+          ? "Les films à l'affiche en France en ce moment."
+          : "Nouveautés et titres anciens bien notés, mélangés et renouvelés chaque jour."}
       </p>
 
       <div className="relative mt-5">

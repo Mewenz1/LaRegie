@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HeroStage } from "@/components/hero-stage";
 import { HomeCarousel } from "@/components/home-carousel";
-import { hasTmdbKey, homePicks } from "@/lib/tmdb";
+import { hasTmdbKey, homePicks, nowPlaying } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
 
@@ -49,11 +49,12 @@ const FEATURES = [
 ];
 
 export default async function HomePage() {
-  const [tvPicks, filmPicks] = await Promise.all([
+  const [tvPicks, filmPicks, inTheaters] = await Promise.all([
     hasTmdbKey() ? homePicks("tv").catch(() => []) : Promise.resolve([]),
     hasTmdbKey() ? homePicks("film").catch(() => []) : Promise.resolve([]),
+    hasTmdbKey() ? nowPlaying().catch(() => []) : Promise.resolve([]),
   ]);
-  const hasPicks = tvPicks.length + filmPicks.length > 0;
+  const hasPicks = tvPicks.length + filmPicks.length + inTheaters.length > 0;
 
   return (
     <main className="pb-20">
@@ -177,6 +178,7 @@ export default async function HomePage() {
       <div className="mx-auto max-w-5xl px-5">
         {hasPicks && (
           <div className="space-y-10 pb-12">
+            <HomeCarousel kind="film" data={inTheaters} variant="now-playing" />
             <HomeCarousel kind="tv" data={tvPicks} />
             <HomeCarousel kind="film" data={filmPicks} />
           </div>

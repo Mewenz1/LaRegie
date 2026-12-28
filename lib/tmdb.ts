@@ -1036,6 +1036,19 @@ export async function homePicks(kind: MediaKind): Promise<HomePick[]> {
   return mixed;
 }
 
+/**
+ * Films actuellement à l'affiche en France (TMDB /movie/now_playing, région FR).
+ * Cache de 6 heures : la liste des séances change en cours de semaine.
+ */
+export async function nowPlaying(): Promise<HomePick[]> {
+  const data = await tmdbGet<DiscoverResponse>(
+    "/movie/now_playing",
+    { region: "FR", page: 1, include_adult: "false" },
+    1000 * 60 * 60 * 6,
+  );
+  return toHomePicks(data.results).slice(0, 20);
+}
+
 /** Photos et affiches d'un titre, pour la fiche détail. */
 export type TitleImages = { backdrops: string[]; posters: string[] };
 
