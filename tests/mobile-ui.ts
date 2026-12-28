@@ -476,9 +476,9 @@ async function main() {
             info.dockBottom != null && Math.abs(info.dockBottom - info.innerHeight) <= 1,
             `barre pas collée en bas à ${viewport.width}px (bas ${info.dockBottom}, écran ${info.innerHeight})`,
           );
-          // Barre flottante : elle reste à 10 px du bord, avec un curseur sous l'onglet actif.
+          // Barre flottante : elle reste à 4 px du bord, avec un curseur sous l'onglet actif.
           assert(
-            info.navRect != null && info.innerHeight - info.navRect.bottom >= 8 && info.innerHeight - info.navRect.bottom <= 12,
+            info.navRect != null && info.innerHeight - info.navRect.bottom >= 3 && info.innerHeight - info.navRect.bottom <= 6,
             `barre pas flottante à ${viewport.width}px (écart ${info.innerHeight - (info.navRect?.bottom ?? 0)}px)`,
           );
           assert(info.indicator != null && info.indicator.opacity === "1", `curseur de l'onglet actif absent à ${viewport.width}px`);
@@ -526,6 +526,22 @@ async function main() {
             return { last, dockTop: dock?.getBoundingClientRect().top ?? 0 };
           });
           assert(gap.last <= gap.dockTop + 1, `pied de page masqué par la barre à ${viewport.width}px (${Math.round(gap.last)} > ${Math.round(gap.dockTop)})`);
+          // La flèche « Remonter en haut » reste au-dessus de la barre.
+          await page.evaluate(() => { window.scrollTo(0, 600); window.dispatchEvent(new Event("scroll")); });
+          await page.waitForTimeout(400);
+          const arrow = await page.evaluate(() => {
+            const btn = document.querySelector('button[aria-label="Remonter en haut de la page"]');
+            const nav = document.querySelector("nav.bottom-nav");
+            if (!btn || !nav) return null;
+            const b = btn.getBoundingClientRect();
+            const n = nav.getBoundingClientRect();
+            return { bottom: Math.round(b.bottom), navTop: Math.round(n.top), shown: btn.getAttribute("aria-hidden") === "false" };
+          });
+          assert(arrow != null && arrow.shown, `flèche « Remonter en haut » absente à ${viewport.width}px`);
+          assert(
+            arrow != null && arrow.bottom <= arrow.navTop - 4,
+            `flèche chevauchée par la barre à ${viewport.width}px (flèche ${arrow?.bottom}, barre ${arrow?.navTop})`,
+          );
         }
         // Sur l'agenda, l'onglet Agenda est actif et le choix du haut garde la page.
         await page.setViewportSize(MOBILE);

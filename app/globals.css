@@ -888,7 +888,7 @@ html[data-space="tv"] {
 /* Mobile : place en bas de page pour la barre d'onglets fixée en bas de l'écran. */
 @media (max-width: 639.98px) {
   body {
-    padding-bottom: 6.25rem;
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
   }
 }
 
