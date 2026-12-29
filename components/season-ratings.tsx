@@ -8,6 +8,17 @@ import type { SeasonRatingRow } from "@/lib/seasons";
 
 export type { SeasonRatingRow };
 
+type EpisodeRow = {
+  number: number;
+  name: string;
+  overview: string | null;
+  airDate: string | null;
+  still: string | null;
+  voteAverage: number;
+  voteCount: number;
+  runtime: number | null;
+};
+
 const LONG_DATE = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "long",
@@ -36,15 +47,54 @@ export function SeasonRatings({
   const [dates, setDates] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Épisodes par saison ouverte : chargés à la demande depuis TMDB.
+  const [openSeason, setOpenSeason] = useState<number | null>(null);
+  const [episodesBySeason, setEpisodesBySeason] = useState<Record<number, EpisodeRow[]>>({});
+  const [episodesLoading, setEpisodesLoading] = useState<number | null>(null);
+  const [episodesError, setEpisodesError] = useState<Record<number, string>>({});
   const { syncing, schedule } = useRecommendationsSync("tv");
 
   useEffect(() => {
     setRatings({});
     setDates({});
+    setOpenSeason(null);
+    setEpisodesBySeason({});
+    setEpisodesLoading(null);
+    setEpisodesError({});
   }, [tmdbId]);
 
   const ratingOf = (s: SeasonRatingRow) => (ratings[s.number] !== undefined ? ratings[s.number] : s.rating);
   const dateOf = (s: SeasonRatingRow) => dates[s.number] ?? (s.watchedAt ? s.watchedAt.slice(0, 10) : "");
+
+  async function toggleSeason(season: number) {
+    if (openSeason === season) {
+      setOpenSeason(null);
+      return;
+    }
+    setOpenSeason(season);
+    if (episodesBySeason[season] || episodesLoading === season) return;
+    setEpisodesLoading(season);
+    setEpisodesError((prev) => {
+      const next = { ...prev };
+      delete next[season];
+      return next;
+    });
+    try {
+      const res = await fetch(`/api/season-episodes?tmdbId=${tmdbId}&season=${season}`);
+      const json = (await res.json().catch(() => ({}))) as { episodes?: EpisodeRow[]; error?: string };
+      if (!res.ok || !Array.isArray(json.episodes)) {
+        throw new Error(json.error || "Épisodes indisponibles pour le moment.");
+      }
+      setEpisodesBySeason((prev) => ({ ...prev, [season]: json.episodes ?? [] }));
+    } catch (err) {
+      setEpisodesError((prev) => ({
+        ...prev,
+        [season]: err instanceof Error ? err.message : "Épisodes indisponibles pour le moment.",
+      }));
+    } finally {
+      setEpisodesLoading((cur) => (cur === season ? null : cur));
+    }
+  }
 
   async function save(season: number, body: { stars?: number | null; date?: string | null }) {
     setBusy(season);
@@ -100,58 +150,140 @@ export function SeasonRatings({
         {seasons.map((s) => {
           const rating = ratingOf(s);
           const isBusy = busy === s.number;
+          const isOpen = openSeason === s.number;
+          const episodes = episodesBySeason[s.number];
+          const loadingEpisodes = episodesLoading === s.number;
+          const episodeError = episodesError[s.number];
           return (
-            <li
-              key={s.number}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block font-display text-[16px] uppercase leading-tight text-fg">
-                  Saison {s.number}
-                </span>
-                {s.upcoming ? (
-                  <span className="mt-0.5 block text-[11px] text-accent">
-                    {s.airDate ? `Sortie le ${formatReleaseDate(s.airDate)}` : "Date de sortie à venir"}
-                  </span>
-                ) : (
-                  s.year && <span className="label mt-0.5 block text-faint">{s.year}</span>
-                )}
-              </span>
-              {!s.upcoming && (
-                <>
-                  <span className="flex items-center gap-1">
-                    <StarPicker
-                      value={(rating ?? 0) / 2}
-                      disabled={isBusy}
-                      onSelect={(n) => void rate(s, n)}
-                      label={`Note de la saison ${s.number} de ${title}`}
-                      size="sm"
-                    />
-                    {rating != null && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void clearRating(s)}
-                        aria-label={`Retirer la note de la saison ${s.number} de ${title}`}
-                        title="Retirer la note"
-                        className="rounded-full px-1.5 py-0.5 text-[11px] text-faint transition-colors duration-200 hover:text-accent-2 disabled:opacity-50"
-                      >
-                        ×
-                      </button>
+            <li key={s.number}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => void toggleSeason(s.number)}
+                  aria-expanded={isOpen}
+                  aria-label={`${isOpen ? "Masquer" : "Voir"} les épisodes de la saison ${s.number} de ${title}`}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className={`h-3.5 w-3.5 shrink-0 text-faint transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                  <span className="min-w-0">
+                    <span className="block font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
+                      Saison {s.number}
+                    </span>
+                    {s.upcoming ? (
+                      <span className="mt-0.5 block text-[11px] text-accent">
+                        {s.airDate ? `Sortie le ${formatReleaseDate(s.airDate)}` : "Date de sortie à venir"}
+                      </span>
+                    ) : (
+                      s.year && <span className="label mt-0.5 block text-faint">{s.year}</span>
                     )}
                   </span>
-                  <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
-                    <span aria-hidden="true">Finie le</span>
-                    <input
-                      type="date"
-                      value={dateOf(s)}
-                      disabled={isBusy}
-                      onChange={(e) => void changeDate(s, e.target.value)}
-                      aria-label={`Jour de fin de la saison ${s.number} de ${title}`}
-                      className="rounded-[4px] border border-line bg-inset px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
-                    />
-                  </label>
-                </>
+                </button>
+                {!s.upcoming && (
+                  <>
+                    <span className="flex items-center gap-1">
+                      <StarPicker
+                        value={(rating ?? 0) / 2}
+                        disabled={isBusy}
+                        onSelect={(n) => void rate(s, n)}
+                        label={`Note de la saison ${s.number} de ${title}`}
+                        size="sm"
+                      />
+                      {rating != null && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void clearRating(s)}
+                          aria-label={`Retirer la note de la saison ${s.number} de ${title}`}
+                          title="Retirer la note"
+                          className="rounded-full px-1.5 py-0.5 text-[11px] text-faint transition-colors duration-200 hover:text-accent-2 disabled:opacity-50"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                    <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+                      <span aria-hidden="true">Finie le</span>
+                      <input
+                        type="date"
+                        value={dateOf(s)}
+                        disabled={isBusy}
+                        onChange={(e) => void changeDate(s, e.target.value)}
+                        aria-label={`Jour de fin de la saison ${s.number} de ${title}`}
+                        className="rounded-[4px] border border-line bg-inset px-2 py-1.5 text-xs tabular-nums text-fg disabled:opacity-60"
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+              {isOpen && (
+                <div className="border-t border-line-soft bg-inset/40 px-4 py-3">
+                  {loadingEpisodes && (
+                    <p className="text-[11px] text-faint" role="status">
+                      Chargement des épisodes…
+                    </p>
+                  )}
+                  {episodeError && (
+                    <p className="text-[11px] text-accent-2" role="alert">
+                      {episodeError}
+                    </p>
+                  )}
+                  {!loadingEpisodes && !episodeError && episodes && episodes.length === 0 && (
+                    <p className="text-[11px] text-faint">Aucun épisode connu pour cette saison.</p>
+                  )}
+                  {!loadingEpisodes && episodes && episodes.length > 0 && (
+                    <ol className="space-y-2.5">
+                      {episodes.map((ep) => {
+                        const future = ep.airDate ? ep.airDate > new Date().toISOString().slice(0, 10) : false;
+                        return (
+                          <li key={ep.number} className="flex items-start gap-3">
+                            {ep.still && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={ep.still}
+                                alt=""
+                                loading="lazy"
+                                className="hidden w-[84px] shrink-0 rounded-[4px] border border-line bg-raised sm:block"
+                              />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-snug text-fg">
+                                <span className="label shrink-0 text-faint">E{ep.number}</span>
+                                <span className="min-w-0">{ep.name}</span>
+                              </p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+                                {ep.airDate && (
+                                  <span className="tabular-nums">
+                                    {future ? `Sortie le ${formatReleaseDate(ep.airDate)}` : formatReleaseDate(ep.airDate)}
+                                  </span>
+                                )}
+                                {ep.runtime != null && <span>{ep.runtime} min</span>}
+                                {ep.voteCount > 0 && (
+                                  <span className="tabular-nums text-faint">
+                                    TMDB {ep.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10
+                                  </span>
+                                )}
+                              </p>
+                              {ep.overview && (
+                                <p className="mt-1 text-[11px] leading-relaxed text-faint">{ep.overview}</p>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
               )}
             </li>
           );

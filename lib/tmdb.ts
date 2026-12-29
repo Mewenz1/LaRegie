@@ -395,6 +395,53 @@ export async function getTitle(kind: MediaKind, id: number): Promise<TmdbTitle> 
   return normalizeDetail(data, kind);
 }
 
+/** Un épisode d'une saison : numéro, titre, date, note TMDB et image. */
+export type TmdbEpisode = {
+  number: number;
+  name: string;
+  overview: string | null;
+  airDate: string | null;
+  still: string | null;
+  voteAverage: number;
+  voteCount: number;
+  runtime: number | null;
+};
+
+type SeasonDetailResponse = {
+  episodes?: {
+    episode_number?: number | null;
+    name?: string | null;
+    overview?: string | null;
+    air_date?: string | null;
+    still_path?: string | null;
+    vote_average?: number | null;
+    vote_count?: number | null;
+    runtime?: number | null;
+  }[];
+};
+
+/** Épisodes d'une saison d'une série, triés par numéro (cache TMDB). */
+export async function getSeasonEpisodes(tmdbId: number, season: number): Promise<TmdbEpisode[]> {
+  const data = await tmdbGet<SeasonDetailResponse>(
+    `/tv/${tmdbId}/season/${season}`,
+    {},
+    1000 * 60 * 60 * 24,
+  );
+  return (data.episodes ?? [])
+    .filter((e): e is typeof e & { episode_number: number } => Number.isInteger(e.episode_number))
+    .map((e) => ({
+      number: e.episode_number,
+      name: e.name?.trim() || `Épisode ${e.episode_number}`,
+      overview: e.overview?.trim() || null,
+      airDate: /^\d{4}-\d{2}-\d{2}$/.test(e.air_date ?? "") ? (e.air_date as string) : null,
+      still: e.still_path ? `${IMG}/w300${e.still_path}` : null,
+      voteAverage: e.vote_average ?? 0,
+      voteCount: e.vote_count ?? 0,
+      runtime: (e.runtime ?? 0) > 0 ? (e.runtime as number) : null,
+    }))
+    .sort((a, b) => a.number - b.number);
+}
+
 /**
  * Données TMDB pour les statistiques : popularité, note publique, durée,
  * photo du réalisateur et acteurs principaux (5). Cache TMDB habituel.
