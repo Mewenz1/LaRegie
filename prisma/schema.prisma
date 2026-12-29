@@ -73,6 +73,18 @@ model SeasonEntry {
   @@index([profileId, tmdbId])
 }
 
+model EpisodeSeen {
+  id        String   @id @default(cuid())
+  ownerId   String
+  tmdbId    Int
+  season    Int
+  episode   Int
+  createdAt DateTime @default(now())
+
+  @@unique([ownerId, tmdbId, season, episode])
+  @@index([ownerId, tmdbId])
+}
+
 model WatchItem {
   id        String  @id @default(cuid())
   profileId String

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StarPicker } from "./star-picker";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { SeasonRatingRow } from "@/lib/seasons";
@@ -52,6 +52,10 @@ export function SeasonRatings({
   const [episodesBySeason, setEpisodesBySeason] = useState<Record<number, EpisodeRow[]>>({});
   const [episodesLoading, setEpisodesLoading] = useState<number | null>(null);
   const [episodesError, setEpisodesError] = useState<Record<number, string>>({});
+  // Épisodes marqués « vus » : clé « saison:épisode ». Chargés une fois à la première ouverture.
+  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const [seenBusy, setSeenBusy] = useState<string | null>(null);
+  const seenRequested = useRef(false);
   const { syncing, schedule } = useRecommendationsSync("tv");
 
   useEffect(() => {
@@ -61,10 +65,51 @@ export function SeasonRatings({
     setEpisodesBySeason({});
     setEpisodesLoading(null);
     setEpisodesError({});
+    setSeen({});
+    setSeenBusy(null);
+    seenRequested.current = false;
   }, [tmdbId]);
 
   const ratingOf = (s: SeasonRatingRow) => (ratings[s.number] !== undefined ? ratings[s.number] : s.rating);
   const dateOf = (s: SeasonRatingRow) => dates[s.number] ?? (s.watchedAt ? s.watchedAt.slice(0, 10) : "");
+
+  async function loadSeen() {
+    if (seenRequested.current) return;
+    seenRequested.current = true;
+    try {
+      const res = await fetch(`/api/episode-seen?tmdbId=${tmdbId}`);
+      const json = (await res.json().catch(() => ({}))) as { seen?: { season: number; episode: number }[] };
+      if (!res.ok || !Array.isArray(json.seen)) throw new Error("seen");
+      const next: Record<string, boolean> = {};
+      for (const row of json.seen) next[`${row.season}:${row.episode}`] = true;
+      setSeen(next);
+    } catch {
+      // Sans la liste, les cases restent décochées ; on réessaiera à la prochaine ouverture.
+      seenRequested.current = false;
+    }
+  }
+
+  async function toggleSeen(season: number, episode: number) {
+    const key = `${season}:${episode}`;
+    const next = !seen[key];
+    setSeen((prev) => ({ ...prev, [key]: next }));
+    setSeenBusy(key);
+    setError(null);
+    try {
+      const res = await fetch("/api/episode-seen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tmdbId, season, episode, seen: next }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Enregistrement impossible.");
+    } catch (err) {
+      setSeen((prev) => ({ ...prev, [key]: !next }));
+      setError(err instanceof Error ? err.message : "Enregistrement impossible.");
+    } finally {
+      setSeenBusy((cur) => (cur === key ? null : cur));
+    }
+  }
 
   async function toggleSeason(season: number) {
     if (openSeason === season) {
@@ -72,6 +117,7 @@ export function SeasonRatings({
       return;
     }
     setOpenSeason(season);
+    void loadSeen();
     if (episodesBySeason[season] || episodesLoading === season) return;
     setEpisodesLoading(season);
     setEpisodesError((prev) => {
@@ -245,6 +291,8 @@ export function SeasonRatings({
                     <ol className="space-y-2.5">
                       {episodes.map((ep) => {
                         const future = ep.airDate ? ep.airDate > new Date().toISOString().slice(0, 10) : false;
+                        const seenKey = `${s.number}:${ep.number}`;
+                        const isSeen = Boolean(seen[seenKey]);
                         return (
                           <li key={ep.number} className="flex items-start gap-3">
                             {ep.still && (
@@ -259,7 +307,7 @@ export function SeasonRatings({
                             <div className="min-w-0 flex-1">
                               <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-snug text-fg">
                                 <span className="label shrink-0 text-faint">E{ep.number}</span>
-                                <span className="min-w-0">{ep.name}</span>
+                                <span className={`min-w-0 ${isSeen ? "text-muted" : ""}`}>{ep.name}</span>
                               </p>
                               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
                                 {ep.airDate && (
@@ -278,6 +326,19 @@ export function SeasonRatings({
                                 <p className="mt-1 text-[11px] leading-relaxed text-faint">{ep.overview}</p>
                               )}
                             </div>
+                            <label
+                              className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 py-0.5 text-[11px] ${isSeen ? "text-accent" : "text-muted"}`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSeen}
+                                disabled={seenBusy === seenKey}
+                                onChange={() => void toggleSeen(s.number, ep.number)}
+                                aria-label={`Épisode ${ep.number} vu (saison ${s.number} de ${title})`}
+                                className="h-3.5 w-3.5 rounded border-line bg-night disabled:opacity-50"
+                              />
+                              Vu
+                            </label>
                           </li>
                         );
                       })}
