@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { markSeasonSeen, setEpisodeSeen } from "@/lib/episode-seen";
 import { getViewer, requireOwner } from "@/lib/owner";
 import { userMessage } from "@/lib/errors";
 
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Marque ou démarque un épisode comme vu. */
+/** Marque ou démarque un épisode, ou toute une saison (champ « all »). */
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as {
@@ -34,31 +35,27 @@ export async function POST(request: Request) {
       season?: unknown;
       episode?: unknown;
       seen?: unknown;
+      all?: unknown;
     };
     const tmdbId = Number(body.tmdbId);
     const season = Number(body.season);
-    const episode = Number(body.episode);
     if (!Number.isInteger(tmdbId) || tmdbId <= 0) {
       return NextResponse.json({ error: "Titre invalide." }, { status: 400 });
     }
     if (!Number.isInteger(season) || season < 1 || season > 1000) {
       return NextResponse.json({ error: "Numéro de saison invalide." }, { status: 400 });
     }
+    const seen = Boolean(body.seen);
+    const { ownerId } = await requireOwner();
+    if (typeof body.all === "boolean") {
+      const count = await markSeasonSeen(ownerId, tmdbId, season, seen);
+      return NextResponse.json({ ok: true, seen, count });
+    }
+    const episode = Number(body.episode);
     if (!Number.isInteger(episode) || episode < 0 || episode > 10000) {
       return NextResponse.json({ error: "Numéro d'épisode invalide." }, { status: 400 });
     }
-    const seen = Boolean(body.seen);
-    const { ownerId } = await requireOwner();
-    const key = { ownerId, tmdbId, season, episode };
-    if (seen) {
-      await db.episodeSeen.upsert({
-        where: { ownerId_tmdbId_season_episode: key },
-        create: key,
-        update: {},
-      });
-    } else {
-      await db.episodeSeen.deleteMany({ where: key });
-    }
+    await setEpisodeSeen(ownerId, tmdbId, season, episode, seen);
     return NextResponse.json({ ok: true, seen });
   } catch (err) {
     console.error("[episode-seen]", err);

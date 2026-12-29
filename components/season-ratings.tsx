@@ -56,6 +56,7 @@ export function SeasonRatings({
   const [seen, setSeen] = useState<Record<string, boolean>>({});
   const [seenLoaded, setSeenLoaded] = useState(false);
   const [seenBusy, setSeenBusy] = useState<string | null>(null);
+  const [seasonBusy, setSeasonBusy] = useState<number | null>(null);
   const seenRequested = useRef(false);
   const { syncing, schedule } = useRecommendationsSync("tv");
 
@@ -69,14 +70,15 @@ export function SeasonRatings({
     setSeen({});
     setSeenLoaded(false);
     setSeenBusy(null);
+    setSeasonBusy(null);
     seenRequested.current = false;
   }, [tmdbId]);
 
   const ratingOf = (s: SeasonRatingRow) => (ratings[s.number] !== undefined ? ratings[s.number] : s.rating);
   const dateOf = (s: SeasonRatingRow) => dates[s.number] ?? (s.watchedAt ? s.watchedAt.slice(0, 10) : "");
 
-  async function loadSeen() {
-    if (seenRequested.current) return;
+  async function loadSeen(force = false) {
+    if (seenRequested.current && !force) return;
     seenRequested.current = true;
     try {
       const res = await fetch(`/api/episode-seen?tmdbId=${tmdbId}`);
@@ -89,6 +91,36 @@ export function SeasonRatings({
     } catch {
       // Sans la liste, les cases restent décochées ; on réessaiera à la prochaine ouverture.
       seenRequested.current = false;
+    }
+  }
+
+  async function toggleAll(season: number, episodes: EpisodeRow[], next: boolean) {
+    if (!episodes.length) return;
+    const keys = episodes.map((ep) => `${season}:${ep.number}`);
+    setSeen((prev) => {
+      const copy = { ...prev };
+      for (const key of keys) copy[key] = next;
+      return copy;
+    });
+    setSeasonBusy(season);
+    setError(null);
+    try {
+      const res = await fetch("/api/episode-seen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tmdbId, season, all: true, seen: next }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Enregistrement impossible.");
+    } catch (err) {
+      setSeen((prev) => {
+        const copy = { ...prev };
+        for (const key of keys) copy[key] = !next;
+        return copy;
+      });
+      setError(err instanceof Error ? err.message : "Enregistrement impossible.");
+    } finally {
+      setSeasonBusy((cur) => (cur === season ? null : cur));
     }
   }
 
@@ -156,7 +188,11 @@ export function SeasonRatings({
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Enregistrement impossible.");
-      if ("stars" in body) schedule();
+      if ("stars" in body) {
+        schedule();
+        // Noter une saison marque ses épisodes comme vus côté serveur : on recharge la liste.
+        if (body.stars != null) void loadSeen(true);
+      }
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Enregistrement impossible.");
@@ -203,6 +239,9 @@ export function SeasonRatings({
           const episodes = episodesBySeason[s.number];
           const loadingEpisodes = episodesLoading === s.number;
           const episodeError = episodesError[s.number];
+          const seenCount = episodes ? episodes.filter((ep) => seen[`${s.number}:${ep.number}`]).length : 0;
+          const allSeen = Boolean(episodes && episodes.length > 0 && seenCount === episodes.length);
+          const isSeasonBusy = seasonBusy === s.number;
           return (
             <li key={s.number}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
@@ -292,34 +331,37 @@ export function SeasonRatings({
                   )}
                   {!loadingEpisodes && episodes && episodes.length > 0 && (
                     <>
-                      {seenLoaded && (
-                        <div className="mb-3 flex items-center gap-3">
-                          <p className="shrink-0 text-[11px] text-muted">
-                            <span className="tabular-nums text-fg">
-                              {episodes.filter((ep) => seen[`${s.number}:${ep.number}`]).length}
-                            </span>{" "}
-                            / {episodes.length} épisode{episodes.length > 1 ? "s" : ""} vu
-                            {episodes.length > 1 ? "s" : ""}
-                          </p>
+                      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <p className="shrink-0 text-[11px] text-muted">
+                          <span className="tabular-nums text-fg">{seenCount}</span> / {episodes.length} épisode
+                          {episodes.length > 1 ? "s" : ""} vu
+                          {episodes.length > 1 ? "s" : ""}
+                        </p>
+                        <div
+                          className="h-1 min-w-[48px] flex-1 overflow-hidden rounded-full bg-track"
+                          role="progressbar"
+                          aria-valuemin={0}
+                          aria-valuemax={episodes.length}
+                          aria-valuenow={seenCount}
+                          aria-label={`Épisodes vus de la saison ${s.number}`}
+                        >
                           <div
-                            className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-track"
-                            role="progressbar"
-                            aria-valuemin={0}
-                            aria-valuemax={episodes.length}
-                            aria-valuenow={episodes.filter((ep) => seen[`${s.number}:${ep.number}`]).length}
-                            aria-label={`Épisodes vus de la saison ${s.number}`}
-                          >
-                            <div
-                              className="h-full rounded-full bg-accent transition-[width] duration-300"
-                              style={{
-                                width: `${Math.round(
-                                  (episodes.filter((ep) => seen[`${s.number}:${ep.number}`]).length / episodes.length) * 100,
-                                )}%`,
-                              }}
-                            />
-                          </div>
+                            className="h-full rounded-full bg-accent transition-[width] duration-300"
+                            style={{ width: `${Math.round((seenCount / episodes.length) * 100)}%` }}
+                          />
                         </div>
-                      )}
+                        {seenLoaded && (
+                          <button
+                            type="button"
+                            disabled={isSeasonBusy}
+                            onClick={() => void toggleAll(s.number, episodes, !allSeen)}
+                            aria-label={`${allSeen ? "Retirer la marque « vu » de tous les épisodes" : "Marquer tous les épisodes comme vus"} de la saison ${s.number} de ${title}`}
+                            className="shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg disabled:cursor-default disabled:opacity-60"
+                          >
+                            {isSeasonBusy ? "Enregistrement…" : allSeen ? "Tout démarquer" : "Tout marquer comme vus"}
+                          </button>
+                        )}
+                      </div>
                       <ol className="space-y-2">
                         {episodes.map((ep) => {
                           const future = ep.airDate ? ep.airDate > new Date().toISOString().slice(0, 10) : false;
@@ -376,7 +418,7 @@ export function SeasonRatings({
                                 )}
                               </div>
                               <label
-                                className={`flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full border px-2 py-1 text-[11px] transition-colors duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${isSeen ? "border-accent/40 bg-accent-soft text-accent" : "border-line bg-inset text-muted hover:border-accent hover:text-fg"} ${seenBusy === seenKey ? "opacity-60" : ""}`}
+                                className={`group/vu flex shrink-0 cursor-pointer items-center gap-2 self-start ${seenBusy === seenKey ? "opacity-60" : ""}`}
                               >
                                 <input
                                   type="checkbox"
@@ -388,15 +430,25 @@ export function SeasonRatings({
                                 />
                                 <span
                                   aria-hidden="true"
-                                  className={`flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border transition-colors duration-200 ${isSeen ? "border-accent bg-accent text-white" : "border-line-strong bg-night"}`}
+                                  className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition-all duration-200 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent ${isSeen ? "scale-105 border-transparent bg-accent text-night shadow-[0_0_0_3px_var(--color-accent-soft)]" : "border-line-strong bg-night text-transparent group-hover/vu:border-accent group-hover/vu:bg-accent-soft"}`}
                                 >
-                                  {isSeen && (
-                                    <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                                      <path d="M5 12.5l4.5 4.5L19 7.5" />
-                                    </svg>
-                                  )}
+                                  <svg
+                                    viewBox="0 0 24 24"
+                                    className={`h-3.5 w-3.5 transition-transform duration-200 ${isSeen ? "scale-100" : "scale-50"}`}
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="3.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                                  </svg>
                                 </span>
-                                <span>Vu</span>
+                                <span
+                                  className={`text-[10px] font-medium uppercase tracking-wider transition-colors duration-200 ${isSeen ? "text-accent" : "text-faint group-hover/vu:text-fg"}`}
+                                >
+                                  Vu
+                                </span>
                               </label>
                             </li>
                           );

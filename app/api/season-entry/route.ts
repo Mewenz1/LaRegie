@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { AnalyzeError, setSeasonEntry } from "@/lib/analyze";
 import { userMessage } from "@/lib/errors";
+import { markSeasonSeen } from "@/lib/episode-seen";
 import { requireOwner } from "@/lib/owner";
 import { warmProfileScores } from "@/lib/score-cache";
 
@@ -33,6 +34,10 @@ export async function POST(request: Request) {
 
     const { ownerId } = await requireOwner();
     const result = await setSeasonEntry(ownerId, tmdbId, season, change);
+    // Noter une saison marque tous ses épisodes comme vus.
+    if (change.stars != null) {
+      await markSeasonSeen(ownerId, tmdbId, season, true).catch((err) => console.error("[season-entry] episodes", err));
+    }
     after(() => warmProfileScores("tv", ownerId).catch(() => undefined));
     return NextResponse.json(result);
   } catch (err) {
