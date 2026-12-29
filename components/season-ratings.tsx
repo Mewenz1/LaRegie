@@ -54,6 +54,7 @@ export function SeasonRatings({
   const [episodesError, setEpisodesError] = useState<Record<number, string>>({});
   // Épisodes marqués « vus » : clé « saison:épisode ». Chargés une fois à la première ouverture.
   const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const [seenLoaded, setSeenLoaded] = useState(false);
   const [seenBusy, setSeenBusy] = useState<string | null>(null);
   const seenRequested = useRef(false);
   const { syncing, schedule } = useRecommendationsSync("tv");
@@ -66,6 +67,7 @@ export function SeasonRatings({
     setEpisodesLoading(null);
     setEpisodesError({});
     setSeen({});
+    setSeenLoaded(false);
     setSeenBusy(null);
     seenRequested.current = false;
   }, [tmdbId]);
@@ -83,6 +85,7 @@ export function SeasonRatings({
       const next: Record<string, boolean> = {};
       for (const row of json.seen) next[`${row.season}:${row.episode}`] = true;
       setSeen(next);
+      setSeenLoaded(true);
     } catch {
       // Sans la liste, les cases restent décochées ; on réessaiera à la prochaine ouverture.
       seenRequested.current = false;
@@ -273,9 +276,9 @@ export function SeasonRatings({
                 )}
               </div>
               {isOpen && (
-                <div className="border-t border-line-soft bg-inset/40 px-4 py-3">
+                <div className="border-t border-line-soft bg-inset/40 px-3 py-3 sm:px-4">
                   {loadingEpisodes && (
-                    <p className="text-[11px] text-faint" role="status">
+                    <p className="animate-pulse text-[11px] text-faint" role="status">
                       Chargement des épisodes…
                     </p>
                   )}
@@ -288,61 +291,118 @@ export function SeasonRatings({
                     <p className="text-[11px] text-faint">Aucun épisode connu pour cette saison.</p>
                   )}
                   {!loadingEpisodes && episodes && episodes.length > 0 && (
-                    <ol className="space-y-2.5">
-                      {episodes.map((ep) => {
-                        const future = ep.airDate ? ep.airDate > new Date().toISOString().slice(0, 10) : false;
-                        const seenKey = `${s.number}:${ep.number}`;
-                        const isSeen = Boolean(seen[seenKey]);
-                        return (
-                          <li key={ep.number} className="flex items-start gap-3">
-                            {ep.still && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={ep.still}
-                                alt=""
-                                loading="lazy"
-                                className="hidden w-[84px] shrink-0 rounded-[4px] border border-line bg-raised sm:block"
-                              />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-snug text-fg">
-                                <span className="label shrink-0 text-faint">E{ep.number}</span>
-                                <span className={`min-w-0 ${isSeen ? "text-muted" : ""}`}>{ep.name}</span>
-                              </p>
-                              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
-                                {ep.airDate && (
-                                  <span className="tabular-nums">
-                                    {future ? `Sortie le ${formatReleaseDate(ep.airDate)}` : formatReleaseDate(ep.airDate)}
-                                  </span>
-                                )}
-                                {ep.runtime != null && <span>{ep.runtime} min</span>}
-                                {ep.voteCount > 0 && (
-                                  <span className="tabular-nums text-faint">
-                                    TMDB {ep.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10
-                                  </span>
-                                )}
-                              </p>
-                              {ep.overview && (
-                                <p className="mt-1 text-[11px] leading-relaxed text-faint">{ep.overview}</p>
-                              )}
-                            </div>
-                            <label
-                              className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 py-0.5 text-[11px] ${isSeen ? "text-accent" : "text-muted"}`}
+                    <>
+                      {seenLoaded && (
+                        <div className="mb-3 flex items-center gap-3">
+                          <p className="shrink-0 text-[11px] text-muted">
+                            <span className="tabular-nums text-fg">
+                              {episodes.filter((ep) => seen[`${s.number}:${ep.number}`]).length}
+                            </span>{" "}
+                            / {episodes.length} épisode{episodes.length > 1 ? "s" : ""} vu
+                            {episodes.length > 1 ? "s" : ""}
+                          </p>
+                          <div
+                            className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-track"
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={episodes.length}
+                            aria-valuenow={episodes.filter((ep) => seen[`${s.number}:${ep.number}`]).length}
+                            aria-label={`Épisodes vus de la saison ${s.number}`}
+                          >
+                            <div
+                              className="h-full rounded-full bg-accent transition-[width] duration-300"
+                              style={{
+                                width: `${Math.round(
+                                  (episodes.filter((ep) => seen[`${s.number}:${ep.number}`]).length / episodes.length) * 100,
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <ol className="space-y-2">
+                        {episodes.map((ep) => {
+                          const future = ep.airDate ? ep.airDate > new Date().toISOString().slice(0, 10) : false;
+                          const seenKey = `${s.number}:${ep.number}`;
+                          const isSeen = Boolean(seen[seenKey]);
+                          return (
+                            <li
+                              key={ep.number}
+                              className={`group flex items-start gap-3 rounded-card border px-2.5 py-2.5 transition-colors duration-200 sm:gap-3.5 sm:px-3 ${isSeen ? "border-line-soft bg-panel/40" : "border-line bg-panel hover:border-line-strong"}`}
                             >
-                              <input
-                                type="checkbox"
-                                checked={isSeen}
-                                disabled={seenBusy === seenKey}
-                                onChange={() => void toggleSeen(s.number, ep.number)}
-                                aria-label={`Épisode ${ep.number} vu (saison ${s.number} de ${title})`}
-                                className="h-3.5 w-3.5 rounded border-line bg-night disabled:opacity-50"
-                              />
-                              Vu
-                            </label>
-                          </li>
-                        );
-                      })}
-                    </ol>
+                              {ep.still && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={ep.still}
+                                  alt=""
+                                  loading="lazy"
+                                  className={`aspect-video w-[72px] shrink-0 rounded-[6px] border border-line object-cover transition-opacity duration-200 sm:w-[116px] ${isSeen ? "opacity-50" : ""}`}
+                                />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-snug">
+                                  <span className="label shrink-0 rounded-[4px] bg-raised px-1.5 py-0.5 text-[10px] tabular-nums text-muted">
+                                    E{ep.number}
+                                  </span>
+                                  <span className={`min-w-0 text-[13px] font-medium ${isSeen ? "text-muted" : "text-fg"}`}>
+                                    {ep.name}
+                                  </span>
+                                </p>
+                                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+                                  {ep.airDate && (
+                                    <span className="tabular-nums">
+                                      {future ? `Sortie le ${formatReleaseDate(ep.airDate)}` : formatReleaseDate(ep.airDate)}
+                                    </span>
+                                  )}
+                                  {ep.runtime != null && (
+                                    <>
+                                      {ep.airDate && <span aria-hidden="true" className="text-faint">·</span>}
+                                      <span>{ep.runtime} min</span>
+                                    </>
+                                  )}
+                                  {ep.voteCount > 0 && (
+                                    <>
+                                      {(ep.airDate || ep.runtime != null) && (
+                                        <span aria-hidden="true" className="text-faint">·</span>
+                                      )}
+                                      <span className="tabular-nums text-faint">
+                                        TMDB {ep.voteAverage.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/10
+                                      </span>
+                                    </>
+                                  )}
+                                </p>
+                                {ep.overview && (
+                                  <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-faint">{ep.overview}</p>
+                                )}
+                              </div>
+                              <label
+                                className={`flex shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-full border px-2 py-1 text-[11px] transition-colors duration-200 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${isSeen ? "border-accent/40 bg-accent-soft text-accent" : "border-line bg-inset text-muted hover:border-accent hover:text-fg"} ${seenBusy === seenKey ? "opacity-60" : ""}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isSeen}
+                                  disabled={seenBusy === seenKey}
+                                  onChange={() => void toggleSeen(s.number, ep.number)}
+                                  aria-label={`Épisode ${ep.number} vu (saison ${s.number} de ${title})`}
+                                  className="peer sr-only"
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className={`flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border transition-colors duration-200 ${isSeen ? "border-accent bg-accent text-white" : "border-line-strong bg-night"}`}
+                                >
+                                  {isSeen && (
+                                    <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                                    </svg>
+                                  )}
+                                </span>
+                                <span>Vu</span>
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </>
                   )}
                 </div>
               )}
