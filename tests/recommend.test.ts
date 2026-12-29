@@ -222,13 +222,14 @@ describe("moteur de recommandation", () => {
   });
 
   test("le score est converti en pourcentage lisible", () => {
-    // Séries : courbe logistique, correspondance moyenne : 50 %.
-    expect(toPercent(0.52)).toBe(50);
-    expect(toPercent(0.77)).toBe(86);
-    expect(toPercent(1)).toBe(97);
-    expect(toPercent(0)).toBe(2);
-    // La courbe garde l'ordre du signal pondéré.
-    expect(toPercent(0.6)).toBeGreaterThan(toPercent(0.5));
+    // Séries : courbe logistique, seuil de recommandation : 50 %.
+    expect(toPercent(0.8)).toBe(50);
+    expect(toPercent(0.9)).toBe(91);
+    expect(toPercent(1)).toBe(99);
+    expect(toPercent(0)).toBe(1);
+    // La courbe garde l'ordre du signal pondéré et étale les scores.
+    expect(toPercent(0.85)).toBeGreaterThan(toPercent(0.8));
+    expect(toPercent(0.85) - toPercent(0.8)).toBeGreaterThan(10);
     // Films : courbe logistique, 50 % = seuil de recommandation, goût moyen vers 62 %.
     expect(filmPercent(0.44)).toBe(50);
     expect(filmPercent(0.5)).toBe(62);

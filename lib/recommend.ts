@@ -35,7 +35,9 @@ import type { EnrichedTitle, MediaKind } from "./types";
  * 27 % qualité (note TMDB + note communautaire Series Graph) · 12 % popularité
  * TMDB. La popularité (échelle logarithmique, 100 = 1) fait remonter les séries
  * connues et écarte les séries confidentielles. Conversion par courbe
- * logistique centrée sur 0,52 (un candidat moyen affiche 50 %).
+ * logistique centrée sur 0,80 (50 % = seuil de recommandation, un candidat
+ * moyen affiche environ 70 %, le haut de liste approche 95 %, comme pour les
+ * films).
  *
  * Les notes de Letterboxd pèsent déjà dans le goût (genreNote), donc le consensus
  * des graines ne fait plus partie de la somme. Il sert seulement au texte de
@@ -265,9 +267,9 @@ function popularityFactor(popularity?: number): number {
 /** Score minimum affiché : sous 50 %, un titre n'est pas une recommandation. */
 export const MIN_SCORE = 50;
 
-/** Signal moyen -> 50 %, signal 0,77 -> 86 %, signal 1 -> 97 %. (Séries.) */
-const SCORE_CENTER = 0.52;
-const SCORE_SLOPE = 7.2;
+/** Séries : 0,80 -> 50 %, 0,90 -> 91 %, 1 -> 99 %. Courbe raide pour étaler les scores. */
+const SCORE_CENTER = 0.8;
+const SCORE_SLOPE = 23;
 
 export function toPercent(raw: number): number {
   const pct = 100 / (1 + Math.exp(-SCORE_SLOPE * (raw - SCORE_CENTER)));
