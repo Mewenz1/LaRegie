@@ -54,8 +54,9 @@ describe("moteur de recommandation", () => {
       voteCount: 500,
       seeds: [],
     };
-    // Séries : goût inchangé (moyenne des genres ramenée de 0 à 1).
-    expect(taste(candidat, aff)).toBeCloseTo(1);
+    // Séries : goût relatif à la moyenne du profil (0,5 au niveau habituel).
+    expect(taste(candidat, aff)).toBeCloseTo(0.67, 2);
+    expect(taste({ ...candidat, genres: ["Thriller"] }, aff)).toBeCloseTo(0.17, 2);
     expect(taste({ ...candidat, genres: ["Inconnu"] }, aff)).toBeCloseTo(0.4);
   });
 
@@ -223,13 +224,13 @@ describe("moteur de recommandation", () => {
 
   test("le score est converti en pourcentage lisible", () => {
     // Séries : courbe logistique, seuil de recommandation : 50 %.
-    expect(toPercent(0.8)).toBe(50);
-    expect(toPercent(0.9)).toBe(91);
+    expect(toPercent(0.62)).toBe(50);
+    expect(toPercent(0.7)).toBe(83);
     expect(toPercent(1)).toBe(99);
     expect(toPercent(0)).toBe(1);
     // La courbe garde l'ordre du signal pondéré et étale les scores.
-    expect(toPercent(0.85)).toBeGreaterThan(toPercent(0.8));
-    expect(toPercent(0.85) - toPercent(0.8)).toBeGreaterThan(10);
+    expect(toPercent(0.67)).toBeGreaterThan(toPercent(0.62));
+    expect(toPercent(0.67) - toPercent(0.62)).toBeGreaterThan(10);
     // Films : courbe logistique, 50 % = seuil de recommandation, goût moyen vers 62 %.
     expect(filmPercent(0.44)).toBe(50);
     expect(filmPercent(0.5)).toBe(62);

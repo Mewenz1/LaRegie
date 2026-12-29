@@ -33,11 +33,12 @@ import type { EnrichedTitle, MediaKind } from "./types";
  * SÉRIES — le réalisateur (créateur) ne compte pas. Le goût, les genres, la
  * qualité et la popularité comptent : 30 % goût · 22 % genres · 9 % pays ·
  * 27 % qualité (note TMDB + note communautaire Series Graph) · 12 % popularité
- * TMDB. La popularité (échelle logarithmique, 100 = 1) fait remonter les séries
- * connues et écarte les séries confidentielles. Conversion par courbe
- * logistique centrée sur 0,80 (50 % = seuil de recommandation, un candidat
- * moyen affiche environ 70 %, le haut de liste approche 95 %, comme pour les
- * films).
+ * TMDB. Comme pour les films, le goût et le pays sont relatifs à la moyenne
+ * des notes du profil : un profil sévère et un profil généreux obtiennent des
+ * pourcentages comparables. La popularité (échelle logarithmique, 100 = 1)
+ * fait remonter les séries connues et écarte les séries confidentielles.
+ * Conversion par courbe logistique centrée sur 0,62 (50 % = seuil de
+ * recommandation, le haut de liste approche 95 %).
  *
  * Les notes de Letterboxd pèsent déjà dans le goût (genreNote), donc le consensus
  * des graines ne fait plus partie de la somme. Il sert seulement au texte de
@@ -197,7 +198,7 @@ function genreAffinity(genres: string[], affinities: Affinities): number {
 }
 
 /**
- * Affinité de pays : moyenne des notes du pays, ramenée de 0 à 1 comme le goût.
+ * Affinité de pays : moyenne des notes du pays, comparée à la moyenne du profil.
  * Un petit pays très aimé passe donc devant un gros pays moyen.
  */
 function countryAffinity(countryName: string | null, affinities: Affinities): number {
@@ -206,7 +207,7 @@ function countryAffinity(countryName: string | null, affinities: Affinities): nu
   const note = affinities.countryNote.get(countryName);
   // Pays jamais vu dans le profil : neutre, comme un genre inconnu.
   if (note == null) return 0.4;
-  return Math.min(1, Math.max(0, (note - 5) / 4));
+  return relativeNote(note, affinities);
 }
 
 /** Nombre de votes du film moyen, et note moyenne TMDB, pour la moyenne bayésienne. */
@@ -267,9 +268,9 @@ function popularityFactor(popularity?: number): number {
 /** Score minimum affiché : sous 50 %, un titre n'est pas une recommandation. */
 export const MIN_SCORE = 50;
 
-/** Séries : 0,80 -> 50 %, 0,90 -> 91 %, 1 -> 99 %. Courbe raide pour étaler les scores. */
-const SCORE_CENTER = 0.8;
-const SCORE_SLOPE = 23;
+/** Séries : 0,62 -> 50 %, 0,70 -> 83 %, 1 -> 99 %. */
+const SCORE_CENTER = 0.62;
+const SCORE_SLOPE = 20;
 
 export function toPercent(raw: number): number {
   const pct = 100 / (1 + Math.exp(-SCORE_SLOPE * (raw - SCORE_CENTER)));
@@ -288,10 +289,13 @@ export function filmPercent(raw: number): number {
 /** Écart de note (sur 10) qui amène de 0,5 à 1 ou 0. */
 const FILM_SPREAD = 1.5;
 
-/** Compare une note à la moyenne du profil : 0,5 au niveau habituel, 1 à +3 points/10. */
-function filmRelative(note: number, affinities: Affinities): number {
+/** Compare une note à la moyenne du profil : 0,5 au niveau habituel, 1 à +1,5 point/10. */
+function relativeNote(note: number, affinities: Affinities): number {
   return Math.min(1, Math.max(0, 0.5 + (note - affinities.profileNote) / FILM_SPREAD));
 }
+
+/** Ancien nom, gardé pour les films. */
+const filmRelative = relativeNote;
 
 /** Goût film : notes des genres du candidat comparées à la moyenne du profil. */
 function filmTaste(candidate: Candidate, affinities: Affinities): number {
@@ -344,7 +348,7 @@ function consensus(seeds: SeedLink[]): number {
 
 /**
  * Goût : moyenne des notes du profil sur les genres du candidat,
- * ramenée de 0 à 1 (note moyenne 5 -> 0, 9 -> 1).
+ * comparée à la moyenne du profil (0,5 au niveau habituel).
  * Aucun genre connu : 0,4 (neutre).
  */
 export function taste(candidate: Candidate, affinities: Affinities): number {
@@ -353,7 +357,7 @@ export function taste(candidate: Candidate, affinities: Affinities): number {
     .filter((note): note is number => note != null);
   if (notes.length === 0) return 0.4;
   const mean = notes.reduce((acc, note) => acc + note, 0) / notes.length;
-  return Math.min(1, Math.max(0, (mean - 5) / 4));
+  return relativeNote(mean, affinities);
 }
 
 export type ScorePartKey = "taste" | "genres" | "countries" | "director" | "quality" | "popularity";

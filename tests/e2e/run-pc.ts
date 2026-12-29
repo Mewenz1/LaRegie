@@ -420,7 +420,7 @@ async function runScenario(prisma: any, server: ReturnType<typeof Bun.spawn>): P
   // Suggestions déjà à la version courante du calcul : pas de recalcul automatique.
   const { profileScoreSignature } = await import("../../lib/score-cache");
   for (const [kind, id] of [["film", "e2e-film"], ["tv", "e2e-tv"]] as const) {
-    await prisma.tmdbCache.create({ data: { key: `score-version:${kind}:${id}`, body: JSON.stringify("all-v6") } });
+    await prisma.tmdbCache.create({ data: { key: `score-version:${kind}:${id}`, body: JSON.stringify("all-v7") } });
     const demo = kind === "film" ? filmDemo : tvDemo;
     const dbRows = await prisma.entry.findMany({
       where: { profileId: id },
