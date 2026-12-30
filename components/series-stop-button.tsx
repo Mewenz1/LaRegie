@@ -35,7 +35,11 @@ export function SeriesStopButton({ tmdbId, stopped }: { tmdbId: number; stopped:
         type="button"
         disabled={busy}
         onClick={() => void toggle()}
-        className="chip min-h-11 w-full justify-center px-3 py-1.5 text-[11px] font-semibold transition-colors duration-200 hover:border-accent/60 hover:text-accent disabled:opacity-60 sm:min-h-0"
+        className={`chip min-h-11 w-full justify-center px-3 py-1.5 text-[11px] font-medium transition-colors duration-200 active:scale-[0.98] disabled:opacity-60 sm:min-h-0 ${
+          stopped
+            ? "border-accent/45 bg-panel text-accent hover:border-accent hover:bg-accent-soft hover:text-accent"
+            : "border-line bg-transparent text-muted hover:border-line-strong hover:bg-raised hover:text-fg"
+        }`}
       >
         {busy ? "Enregistrement…" : stopped ? "Reprendre" : "Mettre à l'arrêt"}
       </button>
