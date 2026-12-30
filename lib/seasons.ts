@@ -2,6 +2,8 @@ export type SeasonRatingRow = {
   number: number;
   year: number | null;
   airDate: string | null;
+  /** Nombre d'épisodes de la saison (null si TMDB ne le donne pas). */
+  episodes: number | null;
   upcoming: boolean;
   rating: number | null;
   watchedAt: string | null;
@@ -9,7 +11,7 @@ export type SeasonRatingRow = {
 
 /** Liste des saisons d'une série (TMDB + saisons déjà enregistrées), triée par numéro. */
 export function buildSeasonRatings(
-  seasonList: { number: number; year: number | null; airDate: string | null }[],
+  seasonList: { number: number; year: number | null; airDate: string | null; episodes?: number | null }[],
   rows: { season: number; rating: number | null; watchedAt: string | null }[],
   today: string,
 ): SeasonRatingRow[] {
@@ -25,7 +27,7 @@ export function buildSeasonRatings(
     const rating = row?.rating ?? null;
     const watchedAt = row?.watchedAt ?? null;
     const upcoming = airDate ? airDate > today : rating == null && watchedAt == null;
-    return { number, year: meta?.year ?? null, airDate, upcoming, rating, watchedAt };
+    return { number, year: meta?.year ?? null, airDate, episodes: meta?.episodes ?? null, upcoming, rating, watchedAt };
   });
 }
 
