@@ -21,7 +21,7 @@ export type SeriesProgressResult = {
 export async function loadSeriesProgress(profile: ProfileView, today?: string): Promise<SeriesProgressResult> {
   const empty: SeriesProgressResult = { items: [], stopped: [], inProgressIds: new Set() };
   if (profile.kind !== "tv" || !hasTmdbKey()) return empty;
-  const [rows, watchingRows, stoppedRows] = await Promise.all([
+  const [rows, watchingRows, stoppedRows, untrackedRows] = await Promise.all([
     db.seasonEntry
       .findMany({
         where: { profileId: profile.id },
@@ -40,9 +40,18 @@ export async function loadSeriesProgress(profile: ProfileView, today?: string): 
         select: { tmdbId: true },
       })
       .catch(() => []),
+    db.entry
+      .findMany({
+        where: { profileId: profile.id, untracked: true },
+        select: { tmdbId: true },
+      })
+      .catch(() => []),
   ]);
-  const watchingIds = new Set(watchingRows.map((r) => r.tmdbId));
-  const stoppedIds = new Set(stoppedRows.map((r) => r.tmdbId));
+  // Séries « ne plus suivre » : hors En cours et À l'arrêt, gardées dans Vus.
+  const untrackedIds = new Set(untrackedRows.map((r) => r.tmdbId));
+  const activeRows = rows.filter((r) => !untrackedIds.has(r.tmdbId));
+  const watchingIds = new Set(watchingRows.map((r) => r.tmdbId).filter((id) => !untrackedIds.has(id)));
+  const stoppedIds = new Set(stoppedRows.map((r) => r.tmdbId).filter((id) => !untrackedIds.has(id)));
   if (rows.length === 0 && watchingIds.size === 0 && stoppedIds.size === 0) return empty;
   const entryIds = new Set(profile.entries.map((e) => e.tmdbId));
   const ids = [...new Set([...rows.map((r) => r.tmdbId), ...watchingIds, ...stoppedIds])].filter((id) =>
@@ -80,7 +89,7 @@ export async function loadSeriesProgress(profile: ProfileView, today?: string): 
       metas.set(chunk[index], { totalSeasons: detail.seasons, airDates });
     });
   }
-  const { items, stopped } = seriesInProgress(profile.entries, rows, metas, {
+  const { items, stopped } = seriesInProgress(profile.entries, activeRows, metas, {
     watchingIds,
     stoppedIds,
     today,

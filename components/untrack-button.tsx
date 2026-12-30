@@ -11,7 +11,7 @@ export function UntrackButton({ tmdbId, title }: { tmdbId: number; title: string
   async function untrack() {
     if (busy) return;
     const confirmed = window.confirm(
-      `Ne plus suivre « ${title} » ? Sa fiche, ses saisons et ses épisodes vus seront supprimés.`,
+      `Ne plus suivre « ${title} » ? Elle quitte En cours et À l'arrêt. Elle reste dans Vus avec ses notes.`,
     );
     if (!confirmed) return;
     setBusy(true);

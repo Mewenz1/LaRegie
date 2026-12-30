@@ -1494,13 +1494,13 @@ export async function markWatching(ownerId: string, tmdbId: number, options: { a
   const target = active && active.source !== "demo" ? active : null;
 
   async function ensureEntry(profileId: string): Promise<boolean> {
-    const existing = await db.entry.findUnique({
+    const existing = await db.entry      .findUnique({
       where: { profileId_tmdbId: { profileId, tmdbId } },
-      select: { id: true, watching: true },
+      select: { id: true, watching: true, untracked: true },
     });
     if (existing) {
-      if (!existing.watching) {
-        await db.entry.update({ where: { id: existing.id }, data: { watching: true } });
+      if (!existing.watching || existing.untracked) {
+        await db.entry.update({ where: { id: existing.id }, data: { watching: true, untracked: false } });
       }
       return false;
     }
@@ -1652,56 +1652,30 @@ export async function setSeriesStopped(ownerId: string, tmdbId: number, stopped:
     select: { id: true },
   });
   if (!entry) throw new AnalyzeError("Ajoute d'abord des saisons à cette série.");
-  await db.entry.update({ where: { id: entry.id }, data: { stopped } });
+  await db.entry.update({ where: { id: entry.id }, data: { stopped, untracked: false } });
   return { stopped };
 }
 
 /**
- * Ne plus suivre une série : retire l'entrée, les saisons et les épisodes vus
- * de ce propriétaire (profil actif et profil « notes »).
+ * Ne plus suivre une série : la retire d'« En cours » et d'« À l'arrêt » mais
+ * la garde dans « Vus » avec ses notes (note des saisons et note de la série),
+ * ses saisons et ses épisodes vus (profil actif et profil « notes »).
  */
 export async function untrackSeries(ownerId: string, tmdbId: number): Promise<void> {
   const prefs = await getPrefs(ownerId);
   const notes = await findNotesProfile("tv", ownerId).catch(() => null);
   const profileIds = [...new Set([prefs.tvProfileId, notes?.id].filter((id): id is string => Boolean(id)))];
-  await db.episodeSeen.deleteMany({ where: { ownerId, tmdbId } }).catch(() => undefined);
   for (const profileId of profileIds) {
-    const profile = await db.profile
-      .findUnique({
-        where: { id: profileId },
-        select: { id: true, source: true, watchedKeys: true, totalCount: true },
-      })
-      .catch(() => null);
-    if (!profile) continue;
-    await db.seasonEntry.deleteMany({ where: { profileId, tmdbId } }).catch(() => undefined);
     const entry = await db.entry
       .findUnique({ where: { profileId_tmdbId: { profileId, tmdbId } }, select: { id: true } })
       .catch(() => null);
-    if (entry) await db.entry.delete({ where: { id: entry.id } }).catch(() => undefined);
-    if (profile.source === NOTES_SOURCE) {
-      const remaining = await syncNotesProfile(profileId, true).catch(() => 1);
-      if (remaining === 0) {
-        await db.suggestion.deleteMany({ where: { profileId } }).catch(() => undefined);
-        if (prefs.tvProfileId === profileId) await activate("tv", null, ownerId).catch(() => undefined);
-        await db.profile.delete({ where: { id: profileId } }).catch(() => undefined);
-      }
-    } else {
-      const keys = parseWatchedKeys(profile.watchedKeys);
-      const hadKey = keys.some((k) => k.tmdbId === tmdbId);
-      if (entry || hadKey) {
-        await db.profile
-          .update({
-            where: { id: profileId },
-            data: {
-              watchedKeys: JSON.stringify(keys.filter((k) => k.tmdbId !== tmdbId)),
-              totalCount: hadKey ? Math.max(0, (profile.totalCount ?? 0) - 1) : undefined,
-              prefsDirty: true,
-            },
-          })
-          .catch(() => undefined);
-      }
-      await db.suggestion.deleteMany({ where: { profileId, tmdbId } }).catch(() => undefined);
-    }
+    if (!entry) continue;
+    await db.entry
+      .update({
+        where: { id: entry.id },
+        data: { watching: false, stopped: false, autoWatching: false, untracked: true },
+      })
+      .catch(() => undefined);
   }
 }
 
@@ -1845,7 +1819,7 @@ export async function setSeasonEntry(
     // Note moyenne de la série : null quand plus aucune saison n'est notée.
     await db.entry.update({
       where: { profileId_tmdbId: { profileId, tmdbId } },
-      data: { rating: average },
+      data: { rating: average, untracked: false },
     });
     if (average != null) {
       await db.profile.update({ where: { id: profileId }, data: { prefsDirty: true } }).catch(() => undefined);

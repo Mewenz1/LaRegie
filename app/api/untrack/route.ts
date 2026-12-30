@@ -7,7 +7,7 @@ import { warmProfileScores } from "@/lib/score-cache";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** Ne plus suivre une série : retire sa fiche, ses saisons et ses épisodes vus. */
+/** Ne plus suivre une série : la retire d'En cours et d'À l'arrêt, la garde dans Vus avec ses notes. */
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as { tmdbId?: unknown };
