@@ -26,14 +26,10 @@ export default async function StoppedPage() {
         <SeriesInProgress items={stopped} variant="stopped" />
       ) : (
         <section className="card-surface mt-8 p-6" aria-labelledby="series-arret-vide">
-          <p className="label text-accent">Séries</p>
-          <h2
-            id="series-arret-vide"
-            className="mt-1.5 font-display text-[clamp(1.5rem,3vw,2rem)] uppercase leading-none"
-          >
+          <h2 id="series-arret-vide" className="sr-only">
             À l&apos;arrêt
           </h2>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
             Aucune série à l&apos;arrêt pour l&apos;instant. Depuis la page{" "}
             <Link href="/en-cours?type=tv" className="text-accent underline-offset-2 hover:underline">
               En cours

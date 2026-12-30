@@ -16,7 +16,6 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
   const rawType = Array.isArray(sp.type) ? sp.type[0] : sp.type;
   const kind: MediaKind = rawType === "tv" ? "tv" : "film";
   const label = kind === "film" ? "Films" : "Séries";
-  const noun = kind === "film" ? "film" : "série";
 
   const viewer = await getViewer();
   const all = await loadExcluded(viewer?.ownerId ?? null);
@@ -30,13 +29,6 @@ export default async function ExcludedPage({ searchParams }: { searchParams: Pro
       </div>
       <h1 className="sr-only">Titres exclus.</h1>
       <section className="mt-8 space-y-5" aria-label={`${label} exclus`}>
-        <div>
-          <p className="label text-accent">{label}</p>
-          <h2 className="mt-2 font-display text-[clamp(2rem,4vw,2.6rem)] uppercase leading-none">
-            {current.length} {noun}
-            {current.length > 1 ? "s" : ""} exclu{current.length > 1 ? "s" : ""}
-          </h2>
-        </div>
         <ExcludedBoard
           key={kind}
           kind={kind}

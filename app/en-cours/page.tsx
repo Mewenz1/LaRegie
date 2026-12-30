@@ -25,14 +25,10 @@ export default async function WatchingPage() {
         <SeriesInProgress items={items} />
       ) : (
         <section className="card-surface mt-8 p-6" aria-labelledby="series-en-cours-vide">
-          <p className="label text-accent">Séries</p>
-          <h2
-            id="series-en-cours-vide"
-            className="mt-1.5 font-display text-[clamp(1.5rem,3vw,2rem)] uppercase leading-none"
-          >
+          <h2 id="series-en-cours-vide" className="sr-only">
             En cours de visionnage
           </h2>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+          <p className="max-w-xl text-sm leading-relaxed text-muted">
             Aucune série en cours pour l&apos;instant. Ouvre la fiche d&apos;une série et réponds « Non » à « Vus en
             entier ? » pour noter les saisons que tu as vues.
           </p>

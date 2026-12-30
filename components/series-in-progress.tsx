@@ -26,18 +26,10 @@ export function SeriesInProgress({
 
   return (
     <section aria-labelledby={headingId} className="mt-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="label text-accent">Séries</p>
-          <h2
-            id={headingId}
-            className="mt-1.5 font-display text-[clamp(1.5rem,3vw,2rem)] uppercase leading-none"
-          >
-            {heading}
-          </h2>
-        </div>
-        <p className="text-xs tabular-nums text-faint">{countLabel}</p>
-      </div>
+      <h2 id={headingId} className="sr-only">
+        {heading}
+      </h2>
+      <p className="text-xs tabular-nums text-faint">{countLabel}</p>
       <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {items.map(({ entry, watchedSeasons, totalSeasons, nextSeason }) => {
           const percent = Math.min(100, Math.round((watchedSeasons / totalSeasons) * 100));
