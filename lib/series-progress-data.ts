@@ -1,5 +1,6 @@
 import { db } from "./db";
-import { seriesInProgress, type SeriesProgressItem, type SeriesSeasonMeta } from "./series-progress";
+import { getOwnerId } from "./owner";
+import { dayParis, seriesInProgress, type SeriesProgressItem, type SeriesSeasonMeta } from "./series-progress";
 import { getTitle, hasTmdbKey } from "./tmdb";
 import type { EnrichedTitle, ProfileView } from "./types";
 
@@ -47,6 +48,22 @@ export async function loadSeriesProgress(profile: ProfileView, today?: string): 
   const ids = [...new Set([...rows.map((r) => r.tmdbId), ...watchingIds, ...stoppedIds])].filter((id) =>
     entryIds.has(id),
   );
+  // Dernière date de cochage d'un épisode, pour remonter la série en tête d'« En cours ».
+  const episodeLast = new Map<number, string>();
+  const ownerId = await getOwnerId().catch(() => null);
+  if (ownerId) {
+    const seen = await db.episodeSeen
+      .groupBy({
+        by: ["tmdbId"],
+        where: { ownerId, tmdbId: { in: ids } },
+        _max: { createdAt: true },
+      })
+      .catch(() => [] as { tmdbId: number; _max: { createdAt: Date | null } }[]);
+    for (const row of seen) {
+      const at = row._max.createdAt;
+      if (at) episodeLast.set(row.tmdbId, dayParis(at));
+    }
+  }
   const metas = new Map<number, SeriesSeasonMeta>();
   for (let i = 0; i < ids.length; i += 5) {
     const chunk = ids.slice(i, i + 5);
@@ -58,7 +75,12 @@ export async function loadSeriesProgress(profile: ProfileView, today?: string): 
       metas.set(chunk[index], { totalSeasons: detail.seasons, airDates });
     });
   }
-  const { items, stopped } = seriesInProgress(profile.entries, rows, metas, { watchingIds, stoppedIds, today });
+  const { items, stopped } = seriesInProgress(profile.entries, rows, metas, {
+    watchingIds,
+    stoppedIds,
+    today,
+    episodeLast,
+  });
   return {
     items,
     stopped,

@@ -52,6 +52,11 @@ export function todayParis(now: Date = new Date()): string {
   return now.toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
 }
 
+/** Jour « AAAA-MM-JJ » à Paris pour une date donnée. */
+export function dayParis(date: Date): string {
+  return date.toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
+}
+
 /**
  * Répartit les séries de l'historique entre « En cours » et « À l'arrêt ».
  * Tri : dernière saison datée la plus récente d'abord.
@@ -60,14 +65,20 @@ export function seriesInProgress<T extends { tmdbId: number; title: string }>(
   entries: T[],
   seasons: SeasonRow[],
   metas: Map<number, SeriesSeasonMeta>,
-  options: { watchingIds?: Set<number>; stoppedIds?: Set<number>; today?: string } = {},
+  options: {
+    watchingIds?: Set<number>;
+    stoppedIds?: Set<number>;
+    today?: string;
+    /** Dernière date « AAAA-MM-JJ » où un épisode a été coché, par série. */
+    episodeLast?: Map<number, string>;
+  } = {},
 ): SeriesProgress<T> {
   const today = options.today ?? todayParis();
   const watchingIds = options.watchingIds ?? new Set<number>();
   const stoppedIds = options.stoppedIds ?? new Set<number>();
   const entryById = new Map(entries.map((e) => [e.tmdbId, e]));
   const watched = new Map<number, Set<number>>();
-  const lastDate = new Map<number, string>();
+  const lastDate = new Map<number, string>(options.episodeLast ?? []);
   for (const row of seasons) {
     if (!entryById.has(row.tmdbId) || row.season < 1) continue;
     const set = watched.get(row.tmdbId) ?? new Set<number>();
