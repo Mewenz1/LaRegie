@@ -278,7 +278,7 @@ export function SeasonRatings({
                           s.year != null && <span className="label text-faint">{s.year}</span>
                         )}
                         {s.episodes != null && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-line-soft bg-inset px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-muted">
+                          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line-soft bg-inset px-2 py-1 text-[11px] font-medium tabular-nums leading-none text-muted">
                             <svg viewBox="0 0 16 16" className="h-2.5 w-2.5 shrink-0 opacity-70" fill="currentColor" aria-hidden="true">
                               <path d="M5 2.5l8 5.5-8 5.5v-11z" />
                             </svg>
