@@ -249,7 +249,7 @@ export function SeasonRatings({
                   type="button"
                   onClick={() => void toggleSeason(s.number)}
                   aria-expanded={isOpen}
-                  aria-label={`${isOpen ? "Masquer" : "Voir"} les épisodes de la saison ${s.number} de ${title}`}
+                  aria-label={`${isOpen ? "Masquer" : "Voir"} les épisodes de la saison ${s.number}${s.episodes != null ? ` (${s.episodes} épisode${s.episodes > 1 ? "s" : ""})` : ""} de ${title}`}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
                   <svg
@@ -265,27 +265,27 @@ export function SeasonRatings({
                     <path d="M6 9l6 6 6-6" />
                   </svg>
                   <span className="min-w-0">
-                    <span className="block font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
+                    <span className="block whitespace-nowrap font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
                       Saison {s.number}
                     </span>
-                    {(s.upcoming || s.year != null || s.episodes != null) && (
-                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {s.upcoming ? (
-                          <span className="text-[11px] font-medium text-accent">
-                            {s.airDate ? `Sortie le ${formatReleaseDate(s.airDate)}` : "Date de sortie à venir"}
-                          </span>
-                        ) : (
-                          s.year != null && <span className="label text-faint">{s.year}</span>
-                        )}
+                    {s.upcoming ? (
+                      <span className="mt-0.5 block text-[12px] font-medium text-accent">
+                        {s.airDate ? `Sortie le ${formatReleaseDate(s.airDate)}` : "Date de sortie à venir"}
                         {s.episodes != null && (
-                          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-line-soft bg-inset px-2 py-1 text-[11px] font-medium tabular-nums leading-none text-muted">
-                            <svg viewBox="0 0 16 16" className="h-2.5 w-2.5 shrink-0 opacity-70" fill="currentColor" aria-hidden="true">
-                              <path d="M5 2.5l8 5.5-8 5.5v-11z" />
-                            </svg>
+                          <span className="text-muted">
+                            {" · "}
                             {s.episodes} épisode{s.episodes > 1 ? "s" : ""}
                           </span>
                         )}
                       </span>
+                    ) : (
+                      (s.year != null || s.episodes != null) && (
+                        <span className="mt-0.5 block whitespace-nowrap text-[11px] tabular-nums text-muted sm:text-[12px]">
+                          {[s.year, s.episodes != null ? `${s.episodes} épisode${s.episodes > 1 ? "s" : ""}` : null]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      )
                     )}
                   </span>
                 </button>

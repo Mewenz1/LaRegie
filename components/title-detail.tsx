@@ -206,15 +206,17 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
   const seriesGraphUrl = isFilm ? null : `https://seriesgraph.com/show/${tmdbId}`;
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pb-24 pt-10">
-      <div className="mb-6">
-        <SpaceNav kind={kind} />
+    <main className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-5 sm:pt-10">
+      <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6 sm:block">
+        <nav aria-label="Fil d'Ariane" className="order-1 text-xs text-faint sm:order-2 sm:mb-6">
+          <BackButton fallbackHref={isFilm ? "/films" : "/series"} />
+        </nav>
+        <div className="order-2 sm:order-1">
+          <SpaceNav kind={kind} />
+        </div>
       </div>
-      <nav aria-label="Fil d'Ariane" className="text-xs text-faint">
-        <BackButton fallbackHref={isFilm ? "/films" : "/series"} />
-      </nav>
 
-      <header className="relative mt-6 overflow-hidden rounded-panel border border-line bg-panel">
+      <header className="relative mt-4 overflow-hidden rounded-panel border border-line bg-panel sm:mt-0">
         {hero && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={hero} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-30" />
@@ -223,8 +225,8 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-r from-night via-night/85 to-night/30"
         />
-        <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:items-end sm:p-7">
-          <div className="relative aspect-[2/3] w-28 shrink-0 sm:w-36">
+        <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-4 p-4 sm:items-end sm:gap-x-6 sm:gap-y-0 sm:p-7">
+          <div className="relative aspect-[2/3] w-24 shrink-0 sm:w-36">
             <div className="h-full w-full overflow-hidden rounded-card border border-line">
               <Poster
                 title={view.title}
@@ -246,15 +248,21 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
             )}
           </div>
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,6vw,3.75rem)] uppercase leading-[0.9] tracking-[-0.01em]">
+            <h1 className="font-display text-[clamp(1.6rem,7.5vw,3.75rem)] uppercase leading-[0.92] tracking-[-0.01em] sm:text-[clamp(2.25rem,6vw,3.75rem)]">
               {view.title}
             </h1>
-            <p className="mt-3 text-sm text-muted">
-              {[view.year, view.genres.join(" · "), view.countryName, lengthLabel].filter(Boolean).join(" — ") ||
-                "Informations incomplètes"}
+            <p className="mt-2 text-[13px] leading-snug sm:mt-3 sm:text-sm">
+              <span className="font-medium text-fg/85">
+                {[view.year, lengthLabel].filter(Boolean).join(" · ") || "Informations incomplètes"}
+              </span>
+              {(view.genres.length > 0 || view.countryName) && (
+                <span className="mt-0.5 block text-muted">
+                  {[view.genres.join(" · "), view.countryName].filter(Boolean).join(" · ")}
+                </span>
+              )}
             </p>
             {view.director && (
-              <p className="mt-1 text-sm text-muted">
+              <p className="mt-1 text-[13px] text-muted sm:text-sm">
                 <span className="label mr-2 text-faint">{isFilm ? "Réalisation" : "Création"}</span>
                 <DirectorLink
                   name={view.director}
@@ -263,7 +271,8 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
                 />
               </p>
             )}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+          </div>
+          <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:col-start-2 sm:mt-4">
               {isFilm ? (
                 <TitleRating
                   kind={kind}
@@ -302,7 +311,6 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
                   TMDB {formatNote10(detail.voteAverage)} · {detail.voteCount.toLocaleString("fr-FR")} votes
                 </span>
               )}
-            </div>
           </div>
         </div>
       </header>
