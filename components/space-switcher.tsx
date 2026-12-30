@@ -135,57 +135,6 @@ export function SpaceSwitchPill({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Glisser vers la gauche ou la droite pour passer à l'onglet suivant ou précédent (mobile).
-  useEffect(() => {
-    if (activeIndex < 0) return;
-    const links = spaceTabs(active).filter((tab) => tab.key !== "genres");
-    let startX = 0;
-    let startY = 0;
-    let startedAt = 0;
-    let tracking = false;
-    const onStart = (e: TouchEvent) => {
-      tracking = false;
-      if (!window.matchMedia("(max-width: 639.98px)").matches || e.touches.length !== 1) return;
-      const target = e.target instanceof Element ? e.target : null;
-      const contenu = document.getElementById("contenu");
-      if (!target || !contenu || !contenu.contains(target)) return;
-      if (document.querySelector("[role='dialog']")) return;
-      if (target.closest("nav.bottom-nav, input, textarea, select, [contenteditable='true']")) return;
-      // Un carrousel ou une zone qui défile horizontalement garde son geste.
-      for (let el: Element | null = target; el && el !== contenu; el = el.parentElement) {
-        const s = getComputedStyle(el);
-        if (/(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 4) return;
-      }
-      const t = e.touches[0];
-      startX = t.clientX;
-      startY = t.clientY;
-      startedAt = Date.now();
-      tracking = true;
-    };
-    const onEnd = (e: TouchEvent) => {
-      if (!tracking) return;
-      tracking = false;
-      const t = e.changedTouches[0];
-      if (!t) return;
-      const dx = t.clientX - startX;
-      const dy = t.clientY - startY;
-      if (Date.now() - startedAt > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      const next = links[activeIndex + (dx < 0 ? 1 : -1)];
-      if (next) router.push(next.href);
-    };
-    const onCancel = () => {
-      tracking = false;
-    };
-    document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchend", onEnd, { passive: true });
-    document.addEventListener("touchcancel", onCancel, { passive: true });
-    return () => {
-      document.removeEventListener("touchstart", onStart);
-      document.removeEventListener("touchend", onEnd);
-      document.removeEventListener("touchcancel", onCancel);
-    };
-  }, [active, activeIndex, router]);
-
   return (
     <>
     {/* Ordinateur : pastille flottante Films / Séries en bas de l'écran. */}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Poster } from "./poster";
-import type { UpcomingGroups, UpcomingSeasonItem } from "@/lib/upcoming";
+import type { UpcomingGroups, UpcomingItem } from "@/lib/upcoming";
+import type { Provider } from "@/lib/types";
 
 function formatAirDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -10,12 +11,43 @@ function formatAirDate(iso: string): string {
   );
 }
 
-function SeasonCard({ item }: { item: UpcomingSeasonItem }) {
-  const { entry, season, airDate } = item;
+function providerInitials(name: string) {
+  const cleaned = name.replace(/[^A-Za-z0-9+ ]/g, " ").trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
+function ProviderDots({ providers }: { providers: Provider[] }) {
+  if (!providers.length) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {providers.slice(0, 4).map((p) => (
+        <span key={`${p.code}-${p.type}`} className="provider-dot" title={p.name}>
+          {p.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.logo} alt={p.name} loading="lazy" />
+          ) : (
+            <span aria-hidden="true">{providerInitials(p.name)}</span>
+          )}
+          <span className="sr-only">{p.name}</span>
+        </span>
+      ))}
+      {providers.length > 4 && (
+        <span className="provider-dot">
+          <span aria-hidden="true">+{providers.length - 4}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function SeasonCard({ item }: { item: UpcomingItem }) {
+  const { entry, label, airDate, providers } = item;
   return (
     <li>
       <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel">
-        <Link href={`/series/${entry.tmdbId}`} className="block flex-1" aria-label={`Voir la fiche de ${entry.title}`}>
+        <Link href={`/series/${entry.tmdbId}`} className="flex h-full flex-col" aria-label={`Voir la fiche de ${entry.title}`}>
           <span className="relative block aspect-[2/3] overflow-hidden bg-raised">
             <Poster
               title={entry.title}
@@ -25,15 +57,20 @@ function SeasonCard({ item }: { item: UpcomingSeasonItem }) {
               tmdbId={entry.tmdbId}
               kind="tv"
             />
+            {providers.length > 0 && (
+              <span className="absolute inset-x-2 bottom-2 flex items-center">
+                <ProviderDots providers={providers} />
+              </span>
+            )}
           </span>
-          <span className="block px-3 pb-3 pt-3">
-            <span className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+          <span className="block px-2.5 pb-2.5 pt-2.5">
+            <span className="block truncate font-display text-[14px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
               {entry.title}
             </span>
-            <span className="mt-2 block text-[11px] font-semibold tabular-nums text-fg/80">
-              Saison {season}
+            <span className="mt-1.5 block text-[11px] font-semibold tabular-nums text-fg/80">{label}</span>
+            <span className="mt-0.5 block text-[11px] text-muted">
+              {airDate ? formatAirDate(airDate) : "Date inconnue"}
             </span>
-            <span className="mt-0.5 block text-[11px] text-muted">{formatAirDate(airDate)}</span>
           </span>
         </Link>
       </article>
@@ -41,7 +78,7 @@ function SeasonCard({ item }: { item: UpcomingSeasonItem }) {
   );
 }
 
-function Group({ id, title, items }: { id: string; title: string; items: UpcomingSeasonItem[] }) {
+function Group({ id, title, items }: { id: string; title: string; items: UpcomingItem[] }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby={id} className="mt-8">
@@ -55,28 +92,28 @@ function Group({ id, title, items }: { id: string; title: string; items: Upcomin
       </div>
       <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
         {items.map((item) => (
-          <SeasonCard key={item.entry.tmdbId} item={item} />
+          <SeasonCard key={`${item.entry.tmdbId}-${item.label}`} item={item} />
         ))}
       </ul>
     </section>
   );
 }
 
-/** Prochaines saisons, en trois parties : Vus, En cours, À l'arrêt. */
+/** Prochaines sorties : prochains épisodes, prochaines saisons datées et saisons sans date. */
 export function UpcomingSeasons({ groups }: { groups: UpcomingGroups }) {
-  const total = groups.vus.length + groups.enCours.length + groups.arret.length;
+  const total = groups.enCeMoment.length + groups.bientot.length + groups.sansDate.length;
   if (total === 0) {
     return (
       <p className="mt-8 max-w-xl text-sm leading-relaxed text-muted">
-        Aucune prochaine saison annoncée pour tes séries du moment.
+        Aucun épisode ni aucune saison annoncés pour tes séries du moment.
       </p>
     );
   }
   return (
     <div>
-      <Group id="prochainement-vus" title="Vus" items={groups.vus} />
-      <Group id="prochainement-en-cours" title="En cours" items={groups.enCours} />
-      <Group id="prochainement-arret" title="À l'arrêt" items={groups.arret} />
+      <Group id="prochainement-en-ce-moment" title="En ce moment" items={groups.enCeMoment} />
+      <Group id="prochainement-bientot" title="Ça arrive bientôt" items={groups.bientot} />
+      <Group id="prochainement-sans-date" title="Sans date" items={groups.sansDate} />
     </div>
   );
 }

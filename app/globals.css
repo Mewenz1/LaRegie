@@ -885,6 +885,20 @@ html[data-space="tv"] {
   }
 }
 
+/* Barre d'onglets horizontale (Mes séries) : défilement au doigt, sans barre de défilement. */
+.tab-scroll {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+
+.tab-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 /* Mobile : place en bas de page pour la barre d'onglets fixée en bas de l'écran. */
 @media (max-width: 639.98px) {
   body {

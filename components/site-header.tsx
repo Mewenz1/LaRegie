@@ -57,7 +57,7 @@ function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ upcomingCount = 0 }: { upcomingCount?: number }) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const [isAccount, setIsAccount] = useState(false);
@@ -207,6 +207,21 @@ export function SiteHeader() {
           </nav>
         )}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {upcomingCount > 0 && (
+            <Link
+              href="/prochainement?type=tv"
+              title={`${upcomingCount} série${upcomingCount > 1 ? "s" : ""} avec une sortie cette semaine`}
+              className="hidden items-center gap-1.5 rounded-full border border-line bg-nav px-2.5 py-1.5 text-[11px] font-semibold text-fg shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-xl transition-colors duration-200 hover:border-accent hover:text-accent sm:inline-flex"
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+                <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+              </svg>
+              <span className="tabular-nums">{upcomingCount}</span>
+              <span className="hidden xl:inline">cette semaine</span>
+              <span className="sr-only">Prochainement</span>
+            </Link>
+          )}
           <HeaderSearch />
         {isAccount ? (
           <div className="relative" ref={menuRef}>

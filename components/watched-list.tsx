@@ -7,6 +7,7 @@ import { Poster } from "./poster";
 import { StarPicker } from "./star-picker";
 import { FavoriteButton } from "./favorite-button";
 import { TicketIcon } from "./ticket-icon";
+import { UntrackButton } from "./untrack-button";
 import { SYNC_LABEL, useRecommendationsSync } from "@/lib/rating-sync";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -132,6 +133,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                   compact
                   className="absolute left-2 top-2 z-10"
                 />
+                {isFilm ? (<>
                 <button
                   type="button"
                   disabled={busyId === entry.tmdbId}
@@ -149,6 +151,11 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                     <path d="M5.2 13.5 3.5 15.8M9 15.8l-.7 2.9M15 15.8l.7 2.9M18.8 13.5l1.7 2.3M12 16.3v2.9" />
                   </svg>
                 </button>
+                </>) : (
+                  <div className="absolute right-2 top-2 z-10">
+                    <UntrackButton tmdbId={entry.tmdbId} title={entry.title} />
+                  </div>
+                )}
                 <div className="hidden border-t border-line-soft px-3 pb-3 pt-2 sm:flex sm:items-center sm:justify-between sm:gap-2">
                   <span className="label text-faint">Ma note</span>
                   <StarPicker

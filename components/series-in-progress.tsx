@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Poster } from "./poster";
 import { SeriesStopButton } from "./series-stop-button";
+import { UntrackButton } from "./untrack-button";
 import type { SeriesProgressItem } from "@/lib/series-progress";
 import type { EnrichedTitle } from "@/lib/types";
 
@@ -90,6 +91,9 @@ export function SeriesInProgress({
                 </Link>
                 <div className="mt-auto px-3 pb-3">
                   <SeriesStopButton tmdbId={entry.tmdbId} stopped={isStopped} />
+                </div>
+                <div className="absolute right-2 top-2 z-10">
+                  <UntrackButton tmdbId={entry.tmdbId} title={entry.title} />
                 </div>
               </article>
             </li>

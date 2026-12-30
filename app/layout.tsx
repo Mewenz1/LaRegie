@@ -11,6 +11,7 @@ import { SpaceTheme } from "@/components/space-theme";
 import { PosterOverridesProvider } from "@/components/poster-overrides";
 import { getOwnerId } from "@/lib/owner";
 import { loadPosterOverrides, posterOverrideMap } from "@/lib/poster-overrides";
+import { loadUpcomingWeekCount } from "@/lib/upcoming";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -47,7 +48,11 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const ownerId = await getOwnerId();
-  const posterOverrides = posterOverrideMap(await loadPosterOverrides(ownerId));
+  const [posterOverridesRows, upcomingCount] = await Promise.all([
+    loadPosterOverrides(ownerId),
+    loadUpcomingWeekCount(ownerId).catch(() => 0),
+  ]);
+  const posterOverrides = posterOverrideMap(posterOverridesRows);
   return (
     <html lang="fr" className={`${inter.variable} ${anton.variable}`}>
       <body className="min-h-dvh text-fg">
@@ -61,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Suspense fallback={null}>
           <SpaceTheme />
         </Suspense>
-        <SiteHeader />
+        <SiteHeader upcomingCount={upcomingCount} />
         <DetailsAutoClose />
         <div id="contenu">{children}</div>
         <SiteFooter />

@@ -88,11 +88,16 @@ model EpisodeSeen {
 
 // Cache des prochaines saisons d'une série : évite d'interroger TMDB à chaque ouverture de la page Prochainement.
 model SeriesSchedule {
-  tmdbId      Int      @id
-  status      String? // statut TMDB : Returning Series, Ended, Canceled…
-  nextSeason  Int?
-  nextAirDate String? // date de début de la prochaine saison non diffusée AAAA-MM-JJ
-  updatedAt   DateTime @updatedAt
+  tmdbId          Int      @id
+  status          String? // statut TMDB : Returning Series, Ended, Canceled…
+  nextSeason      Int?
+  nextAirDate     String? // date de début de la prochaine saison non diffusée AAAA-MM-JJ
+  undatedSeason   Int? // prochaine saison annoncée sans date connue
+  nextEpSeason    Int?
+  nextEpNumber    Int?
+  nextEpAirDate   String? // date du prochain épisode d'une saison en cours AAAA-MM-JJ
+  providers       String   @default("[]") // JSON : plateformes FR de la série
+  updatedAt       DateTime @updatedAt
 }
 
 model WatchItem {
