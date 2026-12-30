@@ -103,7 +103,6 @@ export function SeriesInProgress({
                       tmdbId={entry.tmdbId}
                       season={nextEpisode.season}
                       episode={nextEpisode.episode}
-                      className="border-accent/50 bg-accent-soft text-accent"
                     />
                   )}
                   <SeriesStopButton tmdbId={entry.tmdbId} stopped={isStopped} />

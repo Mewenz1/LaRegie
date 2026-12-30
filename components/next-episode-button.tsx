@@ -47,9 +47,9 @@ export function NextEpisodeButton({
         onClick={() => void mark()}
         aria-label={`Marquer l'épisode Saison ${season} Épisode ${episode} comme vu`}
         title={`Marquer S${season}E${episode} comme vu`}
-        className={`chip min-h-11 w-full cursor-pointer justify-center px-3 py-1.5 text-[11px] font-semibold transition-colors duration-200 hover:border-accent/60 hover:text-accent disabled:opacity-60 sm:min-h-0 ${className}`}
+        className={`chip min-h-11 w-full cursor-pointer justify-center px-3 py-1.5 text-[11px] font-semibold transition-colors duration-200 hover:border-accent/60 hover:bg-accent-soft hover:text-accent active:bg-accent-soft disabled:opacity-60 sm:min-h-0 ${className}`}
       >
-        {busy ? "Enregistrement…" : "Vu"}
+        {busy ? "Enregistrement…" : "Marquer vu"}
       </button>
       {error && (
         <span className="mt-1 block text-[11px] text-accent-2" role="alert">

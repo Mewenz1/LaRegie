@@ -101,7 +101,6 @@ function SeasonCard({ item, today }: { item: UpcomingItem; today: string }) {
               tmdbId={entry.tmdbId}
               season={episode.season}
               episode={episode.episode}
-              className="border-accent/50 bg-accent-soft text-accent"
             />
           </div>
         )}
