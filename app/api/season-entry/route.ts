@@ -1,5 +1,5 @@
 import { NextResponse, after } from "next/server";
-import { AnalyzeError, setSeasonEntry } from "@/lib/analyze";
+import { AnalyzeError, leaveWatchingIfEmpty, setSeasonEntry } from "@/lib/analyze";
 import { userMessage } from "@/lib/errors";
 import { markSeasonSeen } from "@/lib/episode-seen";
 import { requireOwner } from "@/lib/owner";
@@ -37,6 +37,9 @@ export async function POST(request: Request) {
     // Noter une saison marque tous ses épisodes comme vus.
     if (change.stars != null) {
       await markSeasonSeen(ownerId, tmdbId, season, true).catch((err) => console.error("[season-entry] episodes", err));
+    } else {
+      // Note ou date effacée : la série quitte « En cours » s'il ne reste rien.
+      await leaveWatchingIfEmpty(ownerId, tmdbId).catch((err) => console.error("[season-entry] en cours", err));
     }
     after(() => warmProfileScores("tv", ownerId).catch(() => undefined));
     return NextResponse.json(result);

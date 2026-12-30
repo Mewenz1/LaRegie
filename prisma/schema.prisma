@@ -46,6 +46,7 @@ model Entry {
   watchedAt   String?
   rewatchCount Int     @default(0) // séances supplémentaires après la première (vu 2 fois = 1)
   watching    Boolean  @default(false) // série commencée mais pas terminée (réponse « Non » à « Vus en entier ? »)
+  autoWatching Boolean @default(false) // entrée créée uniquement par les cases « vu » d'épisodes
   stopped     Boolean  @default(false) // série mise « à l'arrêt » (on ne veut plus la regarder pour l'instant)
   favorite    Boolean  @default(false) // coup de cœur (like Letterboxd)
   cinema      Boolean  @default(false) // vu au cinéma

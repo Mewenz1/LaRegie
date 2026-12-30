@@ -1481,7 +1481,7 @@ export async function markSeen(ownerId: string, kind: MediaKind, tmdbId: number,
  * Ajoute une série à « En cours de visionnage » (l'utilisateur a répondu « Non »
  * à « Vus en entier ? »). L'entrée porte watching = true et n'a pas de note.
  */
-export async function markWatching(ownerId: string, tmdbId: number) {
+export async function markWatching(ownerId: string, tmdbId: number, options: { auto?: boolean } = {}) {
   const kind: MediaKind = "tv";
   const prefs = await getPrefs(ownerId);
   const activeId = prefs.tvProfileId;
@@ -1514,6 +1514,7 @@ export async function markWatching(ownerId: string, tmdbId: number) {
         profileId,
         tmdbId,
         watching: true,
+        autoWatching: options.auto === true,
         title: detail.title,
         year: detail.year,
         rating: null,
@@ -1578,6 +1579,49 @@ export async function markWatching(ownerId: string, tmdbId: number) {
   await db.suggestion.deleteMany({ where: { profileId: target.id, tmdbId } }).catch(() => undefined);
   await db.excludedTitle.deleteMany({ where: { ownerId, kind, tmdbId } }).catch(() => undefined);
   return { watching: true };
+}
+
+/**
+ * Plus aucun épisode vu : une série ajoutée uniquement par les cases « vu »
+ * quitte « En cours de visionnage » si aucune saison n'est notée ni datée.
+ * Une série marquée à la main (« Non » à « Vus en entier ? ») n'est pas touchée.
+ */
+export async function leaveWatchingIfEmpty(ownerId: string, tmdbId: number): Promise<void> {
+  const remaining = await db.episodeSeen.count({ where: { ownerId, tmdbId } });
+  if (remaining > 0) return;
+  const prefs = await getPrefs(ownerId);
+  const notes = await findNotesProfile("tv", ownerId);
+  const profileIds = [...new Set([prefs.tvProfileId, notes?.id].filter((id): id is string => Boolean(id)))];
+  for (const profileId of profileIds) {
+    const seasons = await db.seasonEntry.count({ where: { profileId, tmdbId } });
+    if (seasons > 0) continue;
+    const entry = await db.entry.findUnique({
+      where: { profileId_tmdbId: { profileId, tmdbId } },
+      select: { id: true, watching: true, stopped: true, autoWatching: true },
+    });
+    if (!entry || !entry.watching || !entry.autoWatching || entry.stopped) continue;
+    await db.entry.delete({ where: { id: entry.id } }).catch(() => undefined);
+    const profile = await db.profile
+      .findUnique({ where: { id: profileId }, select: { source: true, watchedKeys: true } })
+      .catch(() => null);
+    if (!profile) continue;
+    if (profile.source === NOTES_SOURCE) {
+      await syncNotesProfile(profileId, false).catch(() => undefined);
+    } else {
+      // Retire le titre ajouté à l'historique importé par markWatching.
+      const keys = parseWatchedKeys(profile.watchedKeys).filter((k) => k.tmdbId !== tmdbId);
+      await db.profile
+        .update({
+          where: { id: profileId },
+          data: {
+            watchedKeys: JSON.stringify(keys),
+            totalCount: { decrement: 1 },
+            historyRead: { decrement: 1 },
+          },
+        })
+        .catch(() => undefined);
+    }
+  }
 }
 
 /**
@@ -1749,11 +1793,12 @@ export async function setSeasonEntry(
       select: { rating: true },
     });
     const average = averageSeasonRatings(rows.map((r) => r.rating));
+    // Note moyenne de la série : null quand plus aucune saison n'est notée.
+    await db.entry.update({
+      where: { profileId_tmdbId: { profileId, tmdbId } },
+      data: { rating: average },
+    });
     if (average != null) {
-      await db.entry.update({
-        where: { profileId_tmdbId: { profileId, tmdbId } },
-        data: { rating: average },
-      });
       await db.profile.update({ where: { id: profileId }, data: { prefsDirty: true } }).catch(() => undefined);
     }
   }

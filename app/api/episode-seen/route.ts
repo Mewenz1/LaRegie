@@ -45,7 +45,10 @@ export async function POST(request: Request) {
     if (!Number.isInteger(season) || season < 1 || season > 1000) {
       return NextResponse.json({ error: "Numéro de saison invalide." }, { status: 400 });
     }
-    const seen = Boolean(body.seen);
+    if (typeof body.seen !== "boolean") {
+      return NextResponse.json({ error: "Champ « vu » manquant." }, { status: 400 });
+    }
+    const seen = body.seen;
     const { ownerId } = await requireOwner();
     if (typeof body.all === "boolean") {
       const count = await markSeasonSeen(ownerId, tmdbId, season, seen);

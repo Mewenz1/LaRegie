@@ -331,6 +331,7 @@ export function SeasonRatings({
                   )}
                   {!loadingEpisodes && episodes && episodes.length > 0 && (
                     <>
+                      {seenLoaded && (
                       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                         <p className="shrink-0 text-[11px] text-muted">
                           <span className="tabular-nums text-fg">{seenCount}</span> / {episodes.length} épisode
@@ -350,18 +351,17 @@ export function SeasonRatings({
                             style={{ width: `${Math.round((seenCount / episodes.length) * 100)}%` }}
                           />
                         </div>
-                        {seenLoaded && (
-                          <button
-                            type="button"
-                            disabled={isSeasonBusy}
-                            onClick={() => void toggleAll(s.number, episodes, !allSeen)}
-                            aria-label={`${allSeen ? "Retirer la marque « vu » de tous les épisodes" : "Marquer tous les épisodes comme vus"} de la saison ${s.number} de ${title}`}
-                            className="shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg disabled:cursor-default disabled:opacity-60"
-                          >
-                            {isSeasonBusy ? "Enregistrement…" : allSeen ? "Tout démarquer" : "Tout marquer comme vus"}
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          disabled={isSeasonBusy}
+                          onClick={() => void toggleAll(s.number, episodes, !allSeen)}
+                          aria-label={`${allSeen ? "Retirer la marque « vu » de tous les épisodes" : "Marquer tous les épisodes comme vus"} de la saison ${s.number} de ${title}`}
+                          className="shrink-0 rounded-full border border-line bg-panel px-2.5 py-1 text-[11px] text-muted transition-colors duration-200 hover:border-accent hover:text-fg disabled:cursor-default disabled:opacity-60"
+                        >
+                          {isSeasonBusy ? "Enregistrement…" : allSeen ? "Tout démarquer" : "Tout marquer comme vus"}
+                        </button>
                       </div>
+                      )}
                       <ol className="space-y-2">
                         {episodes.map((ep) => {
                           const future = ep.airDate ? ep.airDate > new Date().toISOString().slice(0, 10) : false;
