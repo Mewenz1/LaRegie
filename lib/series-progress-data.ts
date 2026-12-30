@@ -48,20 +48,25 @@ export async function loadSeriesProgress(profile: ProfileView, today?: string): 
   const ids = [...new Set([...rows.map((r) => r.tmdbId), ...watchingIds, ...stoppedIds])].filter((id) =>
     entryIds.has(id),
   );
-  // Dernière date de cochage d'un épisode, pour remonter la série en tête d'« En cours ».
+  // Dernière date de cochage d'un épisode (tri d'« En cours ») et épisode le plus avancé (carte).
   const episodeLast = new Map<number, string>();
+  const episodeMax = new Map<number, { season: number; episode: number }>();
   const ownerId = await getOwnerId().catch(() => null);
   if (ownerId) {
     const seen = await db.episodeSeen
-      .groupBy({
-        by: ["tmdbId"],
+      .findMany({
         where: { ownerId, tmdbId: { in: ids } },
-        _max: { createdAt: true },
+        select: { tmdbId: true, season: true, episode: true, createdAt: true },
       })
-      .catch(() => [] as { tmdbId: number; _max: { createdAt: Date | null } }[]);
+      .catch(() => [] as { tmdbId: number; season: number; episode: number; createdAt: Date }[]);
     for (const row of seen) {
-      const at = row._max.createdAt;
-      if (at) episodeLast.set(row.tmdbId, dayParis(at));
+      const day = dayParis(row.createdAt);
+      const prevDay = episodeLast.get(row.tmdbId);
+      if (!prevDay || day > prevDay) episodeLast.set(row.tmdbId, day);
+      const prev = episodeMax.get(row.tmdbId);
+      if (!prev || row.season > prev.season || (row.season === prev.season && row.episode > prev.episode)) {
+        episodeMax.set(row.tmdbId, { season: row.season, episode: row.episode });
+      }
     }
   }
   const metas = new Map<number, SeriesSeasonMeta>();
@@ -80,6 +85,7 @@ export async function loadSeriesProgress(profile: ProfileView, today?: string): 
     stoppedIds,
     today,
     episodeLast,
+    episodeMax,
   });
   return {
     items,

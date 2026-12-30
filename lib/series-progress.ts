@@ -38,6 +38,8 @@ export type SeriesProgressItem<T> = {
   nextSeason: number | null;
   /** Dernière date de fin de saison enregistrée « AAAA-MM-JJ », ou null. */
   lastWatchedAt: string | null;
+  /** Dernier épisode coché (le plus avancé), ou null. */
+  lastEpisode: { season: number; episode: number } | null;
 };
 
 export type SeriesProgress<T> = {
@@ -71,6 +73,8 @@ export function seriesInProgress<T extends { tmdbId: number; title: string }>(
     today?: string;
     /** Dernière date « AAAA-MM-JJ » où un épisode a été coché, par série. */
     episodeLast?: Map<number, string>;
+    /** Épisode le plus avancé coché, par série. */
+    episodeMax?: Map<number, { season: number; episode: number }>;
   } = {},
 ): SeriesProgress<T> {
   const today = options.today ?? todayParis();
@@ -124,6 +128,7 @@ export function seriesInProgress<T extends { tmdbId: number; title: string }>(
       totalSeasons: totalAired,
       nextSeason,
       lastWatchedAt: lastDate.get(tmdbId) ?? null,
+      lastEpisode: options.episodeMax?.get(tmdbId) ?? null,
     };
     // À l'arrêt : série avec des saisons saisies, ou ajoutée par des épisodes vus.
     if (isStopped && (watchedWithin.length > 0 || isWatching)) {

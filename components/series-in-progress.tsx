@@ -31,7 +31,7 @@ export function SeriesInProgress({
       </h2>
       <p className="text-xs tabular-nums text-faint">{countLabel}</p>
       <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        {items.map(({ entry, watchedSeasons, totalSeasons, nextSeason }) => {
+        {items.map(({ entry, watchedSeasons, totalSeasons, nextSeason, lastEpisode }) => {
           const percent = Math.min(100, Math.round((watchedSeasons / totalSeasons) * 100));
           return (
             <li key={entry.tmdbId}>
@@ -61,6 +61,11 @@ export function SeriesInProgress({
                     <span className="mt-2 flex items-center justify-between gap-2 text-[11px] font-semibold tabular-nums text-fg/80">
                       <span>{seasonsLabel(watchedSeasons, totalSeasons)}</span>
                     </span>
+                    {lastEpisode && (
+                      <span className="mt-0.5 block text-[11px] text-muted">
+                        Saison {lastEpisode.season} · Épisode {lastEpisode.episode} vu
+                      </span>
+                    )}
                     {watchedSeasons > 0 && nextSeason != null && (
                       <span className="mt-0.5 block text-[11px] text-muted">
                         {isStopped ? `Saison ${nextSeason} non vue` : `Saison ${nextSeason} à voir`}
