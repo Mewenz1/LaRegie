@@ -66,7 +66,7 @@ export function SeriesInProgress({
                     <span className="block truncate font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
                       {entry.title}
                     </span>
-                    <span className="label mt-1.5 block text-faint">
+                    <span className="label mt-1.5 block truncate text-faint">
                       {[entry.year, entry.genres[0]].filter(Boolean).join(" · ") || "—"}
                     </span>
                     <span className="mt-2 block text-[12px] font-semibold tabular-nums text-fg/90">

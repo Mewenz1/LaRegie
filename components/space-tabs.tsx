@@ -146,7 +146,7 @@ export function SpaceTabs({
       className="tab-scroll -mx-5 border-b border-line px-5 sm:mx-0 sm:px-0"
       aria-label={`Mes ${kind === "film" ? "films" : "séries"}`}
     >
-      <div ref={innerRef} className="relative flex min-w-full items-center gap-1">
+      <div ref={innerRef} className="relative flex min-w-full items-center gap-0.5 sm:gap-1">
         {items.map((item, index) => {
           const on = active === item.key;
           return (
@@ -157,7 +157,7 @@ export function SpaceTabs({
               }}
               href={item.href}
               aria-current={on ? "page" : undefined}
-              className={`shrink-0 snap-start whitespace-nowrap px-3 pb-2.5 pt-2 text-[12px] font-semibold transition-colors duration-200 sm:text-[13px] ${
+              className={`shrink-0 snap-start whitespace-nowrap px-2.5 pb-2.5 pt-2 text-[12px] font-semibold transition-colors duration-200 sm:px-3 sm:text-[13px] ${
                 on ? "text-fg" : "text-muted hover:text-fg"
               }`}
             >
