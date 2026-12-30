@@ -1,5 +1,11 @@
+import { markWatching } from "./analyze";
 import { db } from "./db";
 import { getSeasonEpisodes } from "./tmdb";
+
+/** Un épisode vu place la série dans « En cours de visionnage ». */
+async function ensureWatching(ownerId: string, tmdbId: number): Promise<void> {
+  await markWatching(ownerId, tmdbId).catch((err) => console.error("[episode-seen] en cours", err));
+}
 
 /** Marque ou démarque tous les épisodes connus d'une saison. Renvoie le nombre d'épisodes touchés. */
 export async function markSeasonSeen(
@@ -21,6 +27,7 @@ export async function markSeasonSeen(
       update: {},
     });
   }
+  if (episodes.length > 0) await ensureWatching(ownerId, tmdbId);
   return episodes.length;
 }
 
@@ -39,6 +46,7 @@ export async function setEpisodeSeen(
       create: key,
       update: {},
     });
+    await ensureWatching(ownerId, tmdbId);
   } else {
     await db.episodeSeen.deleteMany({ where: key });
   }
