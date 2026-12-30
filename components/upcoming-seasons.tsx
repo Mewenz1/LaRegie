@@ -53,7 +53,7 @@ function Group({ id, title, items }: { id: string; title: string; items: Upcomin
           {items.length} série{items.length > 1 ? "s" : ""}
         </p>
       </div>
-      <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
         {items.map((item) => (
           <SeasonCard key={item.entry.tmdbId} item={item} />
         ))}

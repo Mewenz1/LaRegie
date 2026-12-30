@@ -185,6 +185,7 @@ type DetailResponse = {
   runtime?: number | null;
   number_of_seasons?: number | null;
   number_of_episodes?: number | null;
+  status?: string | null;
   seasons?: { season_number?: number | null; air_date?: string | null; episode_count?: number | null }[] | null;
   next_episode_to_air?: {
     air_date?: string | null;
@@ -264,6 +265,8 @@ export type TmdbTitle = {
   episodes: number | null;
   /** Prochain épisode d'une série (null si aucun, ou pour un film). */
   nextEpisode: NextEpisode | null;
+  /** Statut TMDB d'une série : « Returning Series », « Ended », « Canceled »… (null pour un film). */
+  status?: string | null;
   /** Date de sortie en salle en France « AAAA-MM-JJ » (films), ou null. */
   theatricalDate?: string | null;
 };
@@ -381,6 +384,7 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
           }
         : null,
     theatricalDate: kind === "film" ? theatricalDateOf(d) : null,
+    status: kind === "tv" ? (d.status ?? null) : null,
   };
 }
 
