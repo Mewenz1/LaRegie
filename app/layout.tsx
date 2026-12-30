@@ -66,7 +66,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Suspense fallback={null}>
           <SpaceTheme />
         </Suspense>
-        <SiteHeader upcomingCount={upcomingCount} />
+        <Suspense fallback={null}>
+          <SiteHeader upcomingCount={upcomingCount} />
+        </Suspense>
         <DetailsAutoClose />
         <div id="contenu">{children}</div>
         <SiteFooter />

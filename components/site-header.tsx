@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HeaderSearch } from "./header-search";
 import { spaceTabs } from "./space-tab-items";
@@ -9,9 +9,8 @@ import { spaceTabs } from "./space-tab-items";
 const SPACE_PAGES = ["/films", "/series", "/vus", "/en-cours", "/a-l-arret", "/prochainement", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist", "/personnes"];
 
 /** Espace et onglet en cours, pour la barre transparente de l'en-tête sur ordinateur. */
-function headerSpace(pathname: string, search: string): { kind: "film" | "tv"; active?: string } | null {
+function headerSpace(pathname: string, type: string | null): { kind: "film" | "tv"; active?: string } | null {
   if (!SPACE_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
-  const type = new URLSearchParams(search).get("type");
   const kind: "film" | "tv" =
     pathname.startsWith("/series") ||
     pathname.startsWith("/watchlist/series") ||
@@ -64,7 +63,10 @@ export function SiteHeader({ upcomingCount = 0 }: { upcomingCount?: number }) {
   const [pseudo, setPseudo] = useState("");
   const [email, setEmail] = useState("");
   const [statusVersion, setStatusVersion] = useState(0);
-  const [search, setSearch] = useState("");
+  // Le type d'espace (film ou série) peut changer sans changer de page (/vus → /vus?type=tv) :
+  // on lit donc les paramètres de l'adresse, pas seulement le chemin.
+  const searchParams = useSearchParams();
+  const typeParam = searchParams.get("type");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -104,17 +106,6 @@ export function SiteHeader({ upcomingCount = 0 }: { upcomingCount?: number }) {
     setMenuOpen(false);
   }, [pathname]);
 
-  // Le type d'espace (film ou série) peut changer sans changer de page : on suit la barre d'adresse.
-  useEffect(() => {
-    const sync = () => {
-      const current = window.location.search;
-      setSearch((prev) => (prev === current ? prev : current));
-    };
-    sync();
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  });
-
   useEffect(() => {
     if (!menuOpen) return;
     function onDown(e: MouseEvent) {
@@ -134,10 +125,7 @@ export function SiteHeader({ upcomingCount = 0 }: { upcomingCount?: number }) {
   function currentSpaceType(): "tv" | "film" {
     if (pathname.startsWith("/series") || pathname.startsWith("/watchlist/series") || pathname.startsWith("/en-cours") || pathname.startsWith("/a-l-arret") || pathname.startsWith("/prochainement")) return "tv";
     if (pathname.startsWith("/films")) return "film";
-    if (typeof window !== "undefined") {
-      const type = new URLSearchParams(window.location.search).get("type");
-      if (type === "tv" || type === "series") return "tv";
-    }
+    if (typeParam === "tv" || typeParam === "series") return "tv";
     return "film";
   }
 
@@ -146,7 +134,7 @@ export function SiteHeader({ upcomingCount = 0 }: { upcomingCount?: number }) {
   const statsHref = spaceKind === "tv" ? "/stats?type=tv" : "/stats";
   const watchlistHref = spaceKind === "tv" ? "/watchlist/series" : "/watchlist";
   const recoHref = spaceKind === "tv" ? "/series" : "/films";
-  const space = headerSpace(pathname, search);
+  const space = headerSpace(pathname, typeParam);
 
   function goEdit() {
     const suffix = spaceKind === "tv" ? "?type=tv" : "";
