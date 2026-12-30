@@ -268,24 +268,24 @@ export function SeasonRatings({
                     <span className="block font-display text-[16px] uppercase leading-tight text-fg transition-colors duration-200 hover:text-accent">
                       Saison {s.number}
                     </span>
-                    {s.upcoming ? (
-                      <span className="mt-0.5 block text-[11px] text-accent">
-                        {s.airDate ? `Sortie le ${formatReleaseDate(s.airDate)}` : "Date de sortie à venir"}
+                    {(s.upcoming || s.year != null || s.episodes != null) && (
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {s.upcoming ? (
+                          <span className="text-[11px] font-medium text-accent">
+                            {s.airDate ? `Sortie le ${formatReleaseDate(s.airDate)}` : "Date de sortie à venir"}
+                          </span>
+                        ) : (
+                          s.year != null && <span className="label text-faint">{s.year}</span>
+                        )}
                         {s.episodes != null && (
-                          <span className="text-muted">
-                            {" · "}
+                          <span className="inline-flex items-center gap-1 rounded-full border border-line-soft bg-inset px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-muted">
+                            <svg viewBox="0 0 16 16" className="h-2.5 w-2.5 shrink-0 opacity-70" fill="currentColor" aria-hidden="true">
+                              <path d="M5 2.5l8 5.5-8 5.5v-11z" />
+                            </svg>
                             {s.episodes} épisode{s.episodes > 1 ? "s" : ""}
                           </span>
                         )}
                       </span>
-                    ) : (
-                      (s.year != null || s.episodes != null) && (
-                        <span className="mt-0.5 block text-[11px] tabular-nums text-faint">
-                          {[s.year, s.episodes != null ? `${s.episodes} épisode${s.episodes > 1 ? "s" : ""}` : null]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      )
                     )}
                   </span>
                 </button>
