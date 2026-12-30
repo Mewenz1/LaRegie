@@ -92,9 +92,7 @@ export function SeriesInProgress({
                 <div className="mt-auto px-3 pb-3">
                   <SeriesStopButton tmdbId={entry.tmdbId} stopped={isStopped} />
                 </div>
-                <div className="absolute right-2 top-2 z-10">
-                  <UntrackButton tmdbId={entry.tmdbId} title={entry.title} />
-                </div>
+                <UntrackButton tmdbId={entry.tmdbId} title={entry.title} />
               </article>
             </li>
           );

@@ -152,9 +152,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                   </svg>
                 </button>
                 </>) : (
-                  <div className="absolute right-2 top-2 z-10">
-                    <UntrackButton tmdbId={entry.tmdbId} title={entry.title} />
-                  </div>
+                  <UntrackButton tmdbId={entry.tmdbId} title={entry.title} />
                 )}
                 <div className="hidden border-t border-line-soft px-3 pb-3 pt-2 sm:flex sm:items-center sm:justify-between sm:gap-2">
                   <span className="label text-faint">Ma note</span>

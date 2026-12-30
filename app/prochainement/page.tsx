@@ -21,12 +21,7 @@ export default async function UpcomingPage() {
         <SpaceNav kind="tv" active="vus" />
         <SpaceTabs kind="tv" active="prochainement" />
       </div>
-      <div>
-        <p className="label text-accent">Séries</p>
-        <h1 className="mt-1.5 font-display text-[clamp(1.5rem,3vw,2rem)] uppercase leading-none">
-          Prochainement
-        </h1>
-      </div>
+      <h1 className="sr-only">Prochainement</h1>
       <UpcomingSeasons groups={groups} />
     </main>
   );
