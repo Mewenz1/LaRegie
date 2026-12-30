@@ -7,7 +7,7 @@ export function SpaceTabs({
   active,
 }: {
   kind: MediaKind;
-  active: "vus" | "encours" | "arret" | "exclus" | "stats";
+  active: "vus" | "encours" | "arret" | "exclus" | "prochainement" | "stats";
 }) {
   const type = kind === "tv" ? "tv" : "film";
   const items = [
@@ -19,9 +19,10 @@ export function SpaceTabs({
         ]
       : []),
     { key: "exclus" as const, href: `/exclues?type=${type}`, label: "Exclus" },
+    ...(kind === "tv" ? [{ key: "prochainement" as const, href: "/prochainement?type=tv", label: "Prochainement" }] : []),
   ];
   return (
-    <nav className="flex gap-1.5" aria-label={`Mes ${kind === "film" ? "films" : "séries"}`}>
+    <nav className="flex flex-wrap gap-1.5" aria-label={`Mes ${kind === "film" ? "films" : "séries"}`}>
       {items.map((item) => (
         <Link
           key={item.key}

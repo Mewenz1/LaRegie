@@ -103,10 +103,14 @@ export function seriesInProgress<T extends { tmdbId: number; title: string }>(
     }
     // Toutes les saisons sont enregistrées : série terminée, elle reste dans Vus.
     if (nextSeason == null) continue;
+    // Saisons déjà sorties : une saison pas encore diffusée n'est pas comptée dans le total.
+    const aired = [...meta.airDates.entries()].filter(([s, d]) => s >= 1 && s <= total && d != null && d <= today).length;
+    const totalAired = meta.airDates.size > 0 && aired > 0 ? aired : total;
+    const watchedAired = watchedWithin.filter((s) => s <= totalAired).length;
     const item: SeriesProgressItem<T> = {
       entry,
-      watchedSeasons: watchedWithin.length,
-      totalSeasons: total,
+      watchedSeasons: watchedAired,
+      totalSeasons: totalAired,
       nextSeason,
       lastWatchedAt: lastDate.get(tmdbId) ?? null,
     };

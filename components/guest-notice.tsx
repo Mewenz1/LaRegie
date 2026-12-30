@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "regie:guest-notice-dismissed";
-const DOCK_PAGES = ["/films", "/series", "/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil", "/watchlist"];
+const DOCK_PAGES = ["/films", "/series", "/vus", "/agenda", "/notes", "/sans-compte", "/exclues", "/prochainement", "/profil", "/watchlist"];
 
 /** Rappel en bas à droite pour les visiteurs sans compte, affiché quand une liste de recommandations est prête. */
 export function GuestNotice() {

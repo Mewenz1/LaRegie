@@ -7,12 +7,12 @@ import { SpaceTabIcon, spaceTabs } from "./space-tab-items";
 
 export type SpaceKey = "film" | "tv";
 
-const SPACE_PAGES = ["/vus", "/en-cours", "/a-l-arret", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"];
+const SPACE_PAGES = ["/vus", "/en-cours", "/a-l-arret", "/prochainement", "/stats", "/agenda", "/notes", "/sans-compte", "/exclues", "/profil"];
 
 function activeSpace(pathname: string, type: string | null): SpaceKey | null {
   if (pathname.startsWith("/series")) return "tv";
   if (pathname.startsWith("/films")) return "film";
-  if (pathname.startsWith("/en-cours") || pathname.startsWith("/a-l-arret")) return "tv";
+  if (pathname.startsWith("/en-cours") || pathname.startsWith("/a-l-arret") || pathname.startsWith("/prochainement")) return "tv";
   if (SPACE_PAGES.some((p) => pathname.startsWith(p)) || pathname.startsWith("/personnes")) {
     return type === "tv" || type === "series" ? "tv" : "film";
   }
@@ -25,6 +25,7 @@ function activeTabOf(pathname: string): string | undefined {
     pathname.startsWith("/vus") ||
     pathname.startsWith("/en-cours") ||
     pathname.startsWith("/a-l-arret") ||
+    pathname.startsWith("/prochainement") ||
     pathname.startsWith("/exclues")
   )
     return "vus";
