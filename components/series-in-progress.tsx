@@ -31,8 +31,19 @@ export function SeriesInProgress({
       </h2>
       <p className="text-xs tabular-nums text-faint">{countLabel}</p>
       <ul className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        {items.map(({ entry, watchedSeasons, totalSeasons, nextSeason, lastEpisode }) => {
-          const percent = Math.min(100, Math.round((watchedSeasons / totalSeasons) * 100));
+        {items.map(({
+          entry,
+          watchedSeasons,
+          totalSeasons,
+          nextSeason,
+          nextEpisode,
+          watchedEpisodes,
+          totalEpisodes,
+        }) => {
+          const hasEpisodes = totalEpisodes > 0;
+          const done = hasEpisodes ? watchedEpisodes : watchedSeasons;
+          const all = hasEpisodes ? totalEpisodes : totalSeasons;
+          const percent = all > 0 ? Math.min(100, Math.round((done / all) * 100)) : 0;
           return (
             <li key={entry.tmdbId}>
               <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel">
@@ -58,26 +69,25 @@ export function SeriesInProgress({
                     <span className="label mt-1.5 block text-faint">
                       {[entry.year, entry.genres[0]].filter(Boolean).join(" · ") || "—"}
                     </span>
-                    <span className="mt-2 flex items-center justify-between gap-2 text-[11px] font-semibold tabular-nums text-fg/80">
-                      <span>{seasonsLabel(watchedSeasons, totalSeasons)}</span>
+                    <span className="mt-2 block text-[12px] font-semibold tabular-nums text-fg/90">
+                      {nextEpisode
+                        ? `Saison ${nextEpisode.season} · Épisode ${nextEpisode.episode}`
+                        : nextSeason != null
+                          ? `Saison ${nextSeason} à voir`
+                          : seasonsLabel(watchedSeasons, totalSeasons)}
                     </span>
-                    {lastEpisode && (
-                      <span className="mt-0.5 block text-[11px] text-muted">
-                        Saison {lastEpisode.season} · Épisode {lastEpisode.episode} vu
-                      </span>
-                    )}
-                    {watchedSeasons > 0 && nextSeason != null && (
-                      <span className="mt-0.5 block text-[11px] text-muted">
-                        {isStopped ? `Saison ${nextSeason} non vue` : `Saison ${nextSeason} à voir`}
-                      </span>
-                    )}
+                    <span className="mt-0.5 block text-[11px] tabular-nums text-muted">
+                      {hasEpisodes
+                        ? `${watchedEpisodes} épisode${watchedEpisodes > 1 ? "s" : ""} sur ${totalEpisodes}`
+                        : seasonsLabel(watchedSeasons, totalSeasons)}
+                    </span>
                     <span
                       className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-raised"
                       role="progressbar"
-                      aria-label={`Saisons vues de ${entry.title}`}
+                      aria-label={hasEpisodes ? `Épisodes vus de ${entry.title}` : `Saisons vues de ${entry.title}`}
                       aria-valuemin={0}
-                      aria-valuemax={totalSeasons}
-                      aria-valuenow={watchedSeasons}
+                      aria-valuemax={all}
+                      aria-valuenow={done}
                     >
                       <span
                         className="block h-full rounded-full bg-gradient-to-r from-accent to-accent-2"
