@@ -8,8 +8,8 @@
  * ou inconnue) reste dans « Vus » ; elle passe dans « En cours » dès que la date
  * de début de cette saison est atteinte.
  *
- * À l'arrêt : série avec au moins une saison enregistrée, pas toutes, marquée
- * « à l'arrêt » depuis « En cours de visionnage ». Elle reste à l'arrêt même si
+ * À l'arrêt : série avec au moins une saison enregistrée (ou des épisodes vus),
+ * pas toutes, marquée « à l'arrêt » depuis « En cours de visionnage ». Elle reste à l'arrêt même si
  * la saison suivante est diffusée. Si toutes les saisons sont enregistrées,
  * elle est terminée et reste dans « Vus ».
  */
@@ -110,8 +110,8 @@ export function seriesInProgress<T extends { tmdbId: number; title: string }>(
       nextSeason,
       lastWatchedAt: lastDate.get(tmdbId) ?? null,
     };
-    // À l'arrêt : seulement une série avec des saisons saisies mais pas toutes.
-    if (isStopped && watchedWithin.length > 0) {
+    // À l'arrêt : série avec des saisons saisies, ou ajoutée par des épisodes vus.
+    if (isStopped && (watchedWithin.length > 0 || isWatching)) {
       stopped.push(item);
       continue;
     }

@@ -88,11 +88,9 @@ export function SeriesInProgress({
                     </span>
                   </span>
                 </Link>
-                {watchedSeasons > 0 && (
-                  <div className="mt-auto px-3 pb-3">
-                    <SeriesStopButton tmdbId={entry.tmdbId} stopped={isStopped} />
-                  </div>
-                )}
+                <div className="mt-auto px-3 pb-3">
+                  <SeriesStopButton tmdbId={entry.tmdbId} stopped={isStopped} />
+                </div>
               </article>
             </li>
           );
