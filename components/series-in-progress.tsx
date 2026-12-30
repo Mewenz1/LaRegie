@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Poster } from "./poster";
+import { NextEpisodeButton } from "./next-episode-button";
 import { SeriesStopButton } from "./series-stop-button";
 import { UntrackButton } from "./untrack-button";
 import type { SeriesProgressItem } from "@/lib/series-progress";
@@ -96,7 +97,15 @@ export function SeriesInProgress({
                     </span>
                   </span>
                 </Link>
-                <div className="mt-auto px-3 pb-3">
+                <div className="mt-auto flex flex-col gap-1.5 px-3 pb-3">
+                  {nextEpisode && (
+                    <NextEpisodeButton
+                      tmdbId={entry.tmdbId}
+                      season={nextEpisode.season}
+                      episode={nextEpisode.episode}
+                      className="border-accent/50 bg-accent-soft text-accent"
+                    />
+                  )}
                   <SeriesStopButton tmdbId={entry.tmdbId} stopped={isStopped} />
                 </div>
                 <UntrackButton tmdbId={entry.tmdbId} title={entry.title} />

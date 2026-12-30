@@ -82,13 +82,17 @@ export function FavoriteButton({
           favorite ? `Retirer ${thisOne} de tes coups de cœur` : `Ajouter ${thisOne} à tes coups de cœur`
         }
         title={favorite ? "Retirer le coup de cœur" : "Ajouter aux coups de cœur"}
-        className={`grid h-8 w-8 cursor-pointer place-items-center rounded-full border transition-colors duration-200 disabled:opacity-60 ${
-          favorite
-            ? "border-accent/60 bg-accent-soft text-accent"
-            : "border-white/15 bg-night/70 text-fg backdrop-blur hover:text-accent"
-        } ${className}`}
+        className={`grid h-11 w-11 cursor-pointer place-items-center disabled:opacity-60 sm:h-8 sm:w-8 ${className}`}
       >
-        {heart}
+        <span
+          className={`grid h-8 w-8 place-items-center rounded-full border transition-colors duration-200 ${
+            favorite
+              ? "border-accent/60 bg-accent-soft text-accent"
+              : "border-white/15 bg-night/70 text-fg backdrop-blur hover:text-accent"
+          }`}
+        >
+          {heart}
+        </span>
       </button>
     );
   }

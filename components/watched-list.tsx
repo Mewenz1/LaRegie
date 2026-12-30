@@ -131,7 +131,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                   tmdbId={entry.tmdbId}
                   initialFavorite={Boolean(entry.favorite)}
                   compact
-                  className="absolute left-2 top-2 z-10"
+                  className="absolute left-0.5 top-0.5 z-10 sm:left-2 sm:top-2"
                 />
                 {isFilm ? (<>
                 <button
@@ -140,7 +140,7 @@ export function WatchedList({ entries, kind = "film" }: { entries: EnrichedTitle
                   onClick={() => void removeWatched(entry)}
                   aria-label={`Retirer ${entry.title} de mes ${isFilm ? "films vus" : "séries vues"}`}
                   title="Retirer des vus"
-                  className="watched-eye absolute right-2 top-2 z-10 grid h-8 w-8 cursor-pointer place-items-center focus-visible:outline-offset-2 disabled:opacity-60"
+                  className="watched-eye absolute right-0 top-0 z-10 grid h-11 w-11 cursor-pointer place-items-center focus-visible:outline-offset-2 disabled:opacity-60 sm:right-2 sm:top-2 sm:h-8 sm:w-8"
                 >
                   <svg viewBox="0 0 24 24" className="eye-open h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z" />

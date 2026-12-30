@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { NextEpisodeButton } from "./next-episode-button";
 import { Poster } from "./poster";
+import { todayParis } from "@/lib/series-progress";
 import type { UpcomingGroups, UpcomingItem } from "@/lib/upcoming";
 import type { Provider } from "@/lib/types";
 
@@ -9,6 +11,26 @@ function formatAirDate(iso: string): string {
   return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(
     new Date(Date.UTC(y, m - 1, d)),
   );
+}
+
+/** Numéro de jour d'une date « AAAA-MM-JJ », ou null si elle est invalide. */
+function dayNumber(iso: string): number | null {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+/** Date en clair : « Aujourd'hui », « Demain », « Dans 5 jours », avec la date exacte en dessous. */
+function airDateLabel(iso: string, today: string): { main: string; sub: string | null } {
+  if (!iso) return { main: "Date inconnue", sub: null };
+  const a = dayNumber(iso);
+  const b = dayNumber(today);
+  if (a == null || b == null) return { main: formatAirDate(iso), sub: null };
+  const days = a - b;
+  if (days === 0) return { main: "Aujourd'hui", sub: formatAirDate(iso) };
+  if (days === 1) return { main: "Demain", sub: formatAirDate(iso) };
+  if (days > 1) return { main: `Dans ${days} jours`, sub: formatAirDate(iso) };
+  return { main: formatAirDate(iso), sub: null };
 }
 
 function providerInitials(name: string) {
@@ -42,8 +64,9 @@ function ProviderDots({ providers }: { providers: Provider[] }) {
   );
 }
 
-function SeasonCard({ item }: { item: UpcomingItem }) {
-  const { entry, label, airDate, providers } = item;
+function SeasonCard({ item, today }: { item: UpcomingItem; today: string }) {
+  const { entry, label, airDate, providers, episode } = item;
+  const when = airDateLabel(airDate, today);
   return (
     <li>
       <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel">
@@ -68,17 +91,26 @@ function SeasonCard({ item }: { item: UpcomingItem }) {
               {entry.title}
             </span>
             <span className="mt-1.5 block text-[11px] font-semibold tabular-nums text-fg/80">{label}</span>
-            <span className="mt-0.5 block text-[11px] text-muted">
-              {airDate ? formatAirDate(airDate) : "Date inconnue"}
-            </span>
+            <span className="mt-0.5 block text-[11px] text-muted">{when.main}</span>
+            {when.sub && <span className="block text-[10px] text-faint">{when.sub}</span>}
           </span>
         </Link>
+        {episode && (
+          <div className="px-2.5 pb-2.5">
+            <NextEpisodeButton
+              tmdbId={entry.tmdbId}
+              season={episode.season}
+              episode={episode.episode}
+              className="border-accent/50 bg-accent-soft text-accent"
+            />
+          </div>
+        )}
       </article>
     </li>
   );
 }
 
-function Group({ id, title, items }: { id: string; title: string; items: UpcomingItem[] }) {
+function Group({ id, title, items, today }: { id: string; title: string; items: UpcomingItem[]; today: string }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby={id} className="mt-8">
@@ -92,7 +124,7 @@ function Group({ id, title, items }: { id: string; title: string; items: Upcomin
       </div>
       <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
         {items.map((item) => (
-          <SeasonCard key={`${item.entry.tmdbId}-${item.label}`} item={item} />
+          <SeasonCard key={`${item.entry.tmdbId}-${item.label}`} item={item} today={today} />
         ))}
       </ul>
     </section>
@@ -109,11 +141,12 @@ export function UpcomingSeasons({ groups }: { groups: UpcomingGroups }) {
       </p>
     );
   }
+  const today = todayParis();
   return (
     <div>
-      <Group id="prochainement-en-ce-moment" title="En ce moment" items={groups.enCeMoment} />
-      <Group id="prochainement-bientot" title="Ça arrive bientôt" items={groups.bientot} />
-      <Group id="prochainement-sans-date" title="Sans date" items={groups.sansDate} />
+      <Group id="prochainement-en-ce-moment" title="En ce moment" items={groups.enCeMoment} today={today} />
+      <Group id="prochainement-bientot" title="Ça arrive bientôt" items={groups.bientot} today={today} />
+      <Group id="prochainement-sans-date" title="Sans date" items={groups.sansDate} today={today} />
     </div>
   );
 }

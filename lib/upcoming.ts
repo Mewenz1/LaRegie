@@ -10,6 +10,8 @@ export type UpcomingItem = {
   entry: EnrichedTitle;
   /** « Saison 9 · Épisode 1 » ou « Saison 9 ». */
   label: string;
+  /** Prochain épisode à cocher depuis la carte, ou null pour une saison sans épisode connu. */
+  episode: { season: number; episode: number } | null;
   /** Date « AAAA-MM-JJ », ou chaîne vide si la date est inconnue. */
   airDate: string;
   providers: Provider[];
@@ -190,12 +192,16 @@ export async function loadUpcoming(profile: ProfileView, today?: string): Promis
         row.nextEpSeason != null && row.nextEpNumber != null
           ? `Saison ${row.nextEpSeason} · Épisode ${row.nextEpNumber}`
           : "Prochain épisode";
-      enCeMoment.push({ entry, label, airDate: row.nextEpAirDate, providers });
+      const episode =
+        row.nextEpSeason != null && row.nextEpNumber != null
+          ? { season: row.nextEpSeason, episode: row.nextEpNumber }
+          : null;
+      enCeMoment.push({ entry, label, episode, airDate: row.nextEpAirDate, providers });
     }
     if (row.nextSeason != null && row.nextAirDate && row.nextAirDate > day) {
-      bientot.push({ entry, label: `Saison ${row.nextSeason}`, airDate: row.nextAirDate, providers });
+      bientot.push({ entry, label: `Saison ${row.nextSeason}`, episode: null, airDate: row.nextAirDate, providers });
     } else if (row.nextAirDate == null && row.undatedSeason != null) {
-      sansDate.push({ entry, label: `Saison ${row.undatedSeason}`, airDate: "", providers });
+      sansDate.push({ entry, label: `Saison ${row.undatedSeason}`, episode: null, airDate: "", providers });
     }
   }
   const byDate = (a: UpcomingItem, b: UpcomingItem) =>
