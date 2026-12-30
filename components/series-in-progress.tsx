@@ -66,7 +66,7 @@ export function SeriesInProgress({
                       {[entry.year, entry.genres[0]].filter(Boolean).join(" · ") || "—"}
                     </span>
                     <span className="mt-2 flex items-center justify-between gap-2 text-[11px] font-semibold tabular-nums text-fg/80">
-                      <span>{watchedSeasons > 0 ? seasonsLabel(watchedSeasons, totalSeasons) : "Saisons à noter"}</span>
+                      <span>{seasonsLabel(watchedSeasons, totalSeasons)}</span>
                     </span>
                     {watchedSeasons > 0 && nextSeason != null && (
                       <span className="mt-0.5 block text-[11px] text-muted">
