@@ -45,8 +45,8 @@ export function NextEpisodeButton({
         type="button"
         disabled={busy}
         onClick={() => void mark()}
-        aria-label={`Marquer l'épisode Saison ${season} Épisode ${episode} comme vu`}
-        title={`Marquer S${season}E${episode} comme vu`}
+        aria-label={`Épisode vu : saison ${season}, épisode ${episode}`}
+        title={`Épisode vu : S${season}E${episode}`}
         className={`chip min-h-11 w-full cursor-pointer justify-center px-3 py-1.5 text-[11px] font-semibold transition-colors duration-200 hover:border-accent/60 hover:bg-accent-soft hover:text-accent active:bg-accent-soft disabled:opacity-60 sm:min-h-0 ${className}`}
       >
         {busy ? "Enregistrement…" : "Épisode vu"}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NextEpisodeButton } from "./next-episode-button";
 import { Poster } from "./poster";
+import { UpcomingCarousel } from "./upcoming-carousel";
 import { todayParis } from "@/lib/series-progress";
 import type { UpcomingGroups, UpcomingItem } from "@/lib/upcoming";
 import type { Provider } from "@/lib/types";
@@ -68,7 +69,6 @@ function SeasonCard({ item, today }: { item: UpcomingItem; today: string }) {
   const { entry, label, airDate, providers, episode } = item;
   const when = airDateLabel(airDate, today);
   return (
-    <li>
       <article className="suggestion-card group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-panel">
         <Link href={`/series/${entry.tmdbId}`} className="flex h-full flex-col" aria-label={`Voir la fiche de ${entry.title}`}>
           <span className="relative block aspect-[2/3] overflow-hidden bg-raised">
@@ -105,7 +105,6 @@ function SeasonCard({ item, today }: { item: UpcomingItem; today: string }) {
           </div>
         )}
       </article>
-    </li>
   );
 }
 
@@ -121,11 +120,15 @@ function Group({ id, title, items, today }: { id: string; title: string; items: 
           {items.length} série{items.length > 1 ? "s" : ""}
         </p>
       </div>
-      <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
-        {items.map((item) => (
-          <SeasonCard key={`${item.entry.tmdbId}-${item.label}`} item={item} today={today} />
-        ))}
-      </ul>
+      <UpcomingCarousel label={`${title} : faire défiler les séries`}>
+        <ul className="flex w-max gap-3 pb-1">
+          {items.map((item) => (
+            <li key={`${item.entry.tmdbId}-${item.label}`} className="w-32 shrink-0 sm:w-36 md:w-40">
+              <SeasonCard item={item} today={today} />
+            </li>
+          ))}
+        </ul>
+      </UpcomingCarousel>
     </section>
   );
 }
