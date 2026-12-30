@@ -1175,7 +1175,7 @@ export async function findNotesProfile(kind: MediaKind, ownerId: string) {
  * Met à jour le nombre de titres notés et la liste des titres exclus.
  * `markDirty` signale que les préférences restent à recalculer (bouton « Actualiser les préférences »).
  */
-async function syncNotesProfile(profileId: string, markDirty = false): Promise<number> {
+export async function syncNotesProfile(profileId: string, markDirty = false): Promise<number> {
   const rows = await db.entry.findMany({
     where: { profileId },
     select: { tmdbId: true, title: true, year: true },
