@@ -69,8 +69,9 @@ async function visit(page: Page, path: string) {
     response = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
   } catch (err) {
     // En développement, Next.js peut recharger la page (compilation) : un nouvel essai suffit.
-    if (!(err instanceof Error) || !err.message.includes("ERR_ABORTED")) throw err;
-    response = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+    const retryable = err instanceof Error && (err.message.includes("ERR_ABORTED") || err.message.includes("Timeout"));
+    if (!retryable) throw err;
+    response = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 45000 });
   }
   // Laisse le temps aux scripts de la page de se charger et à React de s'hydrater.
   await page.waitForLoadState("load", { timeout: 8000 }).catch(() => {});
@@ -411,6 +412,115 @@ async function main() {
           assertOneLine(navs, `barre d'espace de ${path}`, 5);
           await assertNoHorizontalOverflow(page, path);
         }
+      });
+
+      await caseRun("M16", "Toutes les pages mobiles : aucun défilement gauche-droite, pas de zoom des champs", async () => {
+        // Pages de la fiche détail : premier film et première série vus.
+        await page.setViewportSize(MOBILE);
+        await visit(page, "/vus?type=film");
+        const filmHref = await page.evaluate(() => {
+          const a = Array.from(document.querySelectorAll('a[href^="/films/"]')).find((el) => /^\/films\/\d+$/.test(el.getAttribute("href") ?? ""));
+          return a?.getAttribute("href") ?? null;
+        });
+        await visit(page, "/vus?type=tv");
+        const tvHref = await page.evaluate(() => {
+          const a = Array.from(document.querySelectorAll('a[href^="/series/"]')).find((el) => /^\/series\/\d+$/.test(el.getAttribute("href") ?? ""));
+          return a?.getAttribute("href") ?? null;
+        });
+        assert(filmHref, "aucun lien vers une fiche film depuis Mes films");
+        assert(tvHref, "aucun lien vers une fiche série depuis Mes séries");
+        const pages = [
+          "/", "/films", "/series", "/vus", "/vus?type=tv", "/en-cours", "/a-l-arret",
+          "/prochainement", "/agenda?type=film", "/agenda?type=tv", "/notes?type=film",
+          "/sans-compte?type=film", "/exclues?type=film", "/stats?type=film", "/profil", "/watchlist",
+          filmHref!, tvHref!,
+        ];
+        const failures: string[] = [];
+        for (const viewport of [MOBILE, MOBILE_TINY]) {
+          await page.setViewportSize(viewport);
+          for (const path of pages) {
+            await visit(page, path);
+            const state = await page.evaluate(() => {
+              const vw = window.innerWidth;
+              const html = getComputedStyle(document.documentElement);
+              const body = getComputedStyle(document.body);
+              const meta = document.querySelector('meta[name="viewport"]')?.getAttribute("content") ?? "";
+                    const smallFields: string[] = [];
+              for (const el of Array.from(document.querySelectorAll("input, select, textarea"))) {
+                const s = getComputedStyle(el);
+                if (s.display === "none" || s.visibility === "hidden") continue;
+                const type = (el.getAttribute("type") ?? "text").toLowerCase();
+                if (["checkbox", "radio", "range", "file", "hidden"].includes(type)) continue;
+                if (parseFloat(s.fontSize) < 16) smallFields.push(`${type}:${s.fontSize}`);
+              }
+              const wide: string[] = [];
+              for (const el of Array.from(document.querySelectorAll("main *"))) {
+                const s = getComputedStyle(el);
+                if (s.display === "none" || s.visibility === "hidden") continue;
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                if (r.right > vw + 0.5 || r.left < -0.5) {
+                  let p: Element | null = el.parentElement;
+                  let clipped = false;
+                  while (p && p !== document.body) {
+                    const ps = getComputedStyle(p);
+                    if (["auto", "scroll", "hidden", "clip"].includes(ps.overflowX)) { clipped = true; break; }
+                    p = p.parentElement;
+                  }
+                  if (!clipped) wide.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`);
+                }
+              }
+              return {
+                scrollW: document.documentElement.scrollWidth,
+                clientW: document.documentElement.clientWidth,
+                htmlOx: html.overflowX,
+                bodyOx: body.overflowX,
+                meta,
+                smallFields: smallFields.slice(0, 5),
+                wide: wide.slice(0, 5),
+              };
+            });
+            const label = `${path} à ${viewport.width}px`;
+            if (state.scrollW > state.clientW + 1) failures.push(`${label} : page large de ${state.scrollW}px pour ${state.clientW}px`);
+            if (!["clip", "hidden"].includes(state.htmlOx) || !["clip", "hidden"].includes(state.bodyOx)) {
+              failures.push(`${label} : défilement horizontal non bloqué (html ${state.htmlOx}, body ${state.bodyOx})`);
+            }
+            if (!/maximum-scale=1/.test(state.meta) || !/user-scalable=no/.test(state.meta)) {
+              failures.push(`${label} : zoom autorisé par la balise viewport (${state.meta})`);
+            }
+            if (state.smallFields.length) failures.push(`${label} : champ sous 16 px (${state.smallFields.join(", ")})`);
+            if (state.wide.length) failures.push(`${label} : élément hors écran (${state.wide.join(", ")})`);
+          }
+        }
+        assert(failures.length === 0, failures.slice(0, 8).join(" ; "));
+        // Panneau Détail ouvert : il reste dans l'écran et ne défile pas de gauche à droite.
+        await page.setViewportSize(MOBILE);
+        await visit(page, "/films");
+        const openBtn = page.locator('article.suggestion-card button[aria-label^="Voir la fiche de"]').first();
+        await openBtn.waitFor({ timeout: 5000 });
+        await openBtn.click();
+        const dialog = page.locator('[role="dialog"]');
+        await dialog.waitFor({ timeout: 5000 });
+        await page.waitForTimeout(300);
+        const panel = await page.evaluate(() => {
+          const aside = document.querySelector('[role="dialog"] aside');
+          if (!aside) return null;
+          const s = getComputedStyle(aside);
+          const r = aside.getBoundingClientRect();
+          return {
+            scrollW: aside.scrollWidth,
+            clientW: aside.clientWidth,
+            overflowX: s.overflowX,
+            left: r.left,
+            right: r.right,
+            vw: window.innerWidth,
+          };
+        });
+        assert(panel != null, "panneau Détail introuvable");
+        assert(panel.vw >= 0 && panel.left >= -0.5 && panel.right <= panel.vw + 0.5, `panneau Détail hors écran (${Math.round(panel.left)}..${Math.round(panel.right)} pour ${panel.vw}px)`);
+        assert(panel.scrollW <= panel.clientW + 1, `panneau Détail défilable de gauche à droite (${panel.scrollW}px pour ${panel.clientW}px)`);
+        assert(panel.overflowX !== "auto" && panel.overflowX !== "scroll", `panneau Détail défilable horizontalement (${panel.overflowX})`);
+        await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
       });
 
       await caseRun("M13", "Mobile : choix Films / Séries en haut, onglets fixés en bas, contenu non masqué", async () => {

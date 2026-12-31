@@ -42,6 +42,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Mobile : pas de zoom au pincement ni de déplacement de la page de gauche à droite.
+  maximumScale: 1,
+  userScalable: false,
   themeColor: "#070B1A",
   viewportFit: "cover",
 };

@@ -5,7 +5,7 @@ Deux niveaux de tests :
 | Niveau | Commande | Ce qui est testé | Nombre |
 | --- | --- | --- | --- |
 | Calculs et fonctionnalités | `bun test` | moteur de recommandation, imports, analyse de fiche, filtres, tri, plateformes, profils, démo… | 181 tests dans 20 fichiers |
-| Affichage mobile + non-régression ordinateur | `bun run test:mobile` | mise en page réelle dans Chrome au format téléphone (390, 360 et 320 px) et ordinateur (1280 px) | 20 cas (M01–M15, D01–D05) |
+| Affichage mobile + non-régression ordinateur | `bun run test:mobile` | mise en page réelle dans Chrome au format téléphone (390, 360 et 320 px) et ordinateur (1280 px) | 21 cas (M01–M16, D01–D05) |
 
 ## 1. Lancer les tests de calculs
 
@@ -66,6 +66,7 @@ Le script lance Chrome installé sur la machine (via `playwright-core`). Il est 
 | M12 | Profils démo films et séries | Profil Camille affiché, graphique présent, tri sur une ligne, aucun débordement. |
 | M13 | Navigation mobile | Choix Films / Séries en haut de page, au-dessus du titre (liens `/films` et `/series`) ; barre d'onglets flottante en bas (verre dépoli, 4 px du bord, même modèle que plansommet.com, qui se replie en icônes seules au défilement vers le bas) avec Recos, Agenda, Noter, Mes films, À voir, icônes et curseur en dégradé sous l'onglet actif, sans le choix Films / Séries ; onglet de la page actif ; le curseur est sous l'onglet actif (y compris Agenda sur `/agenda`) et disparaît sur les pages sans onglet ; sur l'agenda, onglet Agenda actif et liens vers `/agenda` et `/agenda?type=tv` ; pied de page au-dessus de la barre ; flèche « Remonter en haut » au-dessus de la barre, sans chevauchement ; aux 3 largeurs. |
 | M15 | Barre repliée et glissement entre onglets | Au défilement vers le bas, la barre se replie (280 px de large au plus, icônes seules, libellés masqués, curseur toujours sous l'onglet actif) ; au défilement vers le haut, elle se redéplie. Glisser le doigt vers la gauche sur le contenu passe à l'onglet suivant (Recos → Agenda) ; vers la droite, à l'onglet précédent. |
+| M16 | Toutes les pages mobiles | Aux largeurs 390 et 320 px, sur toutes les pages (accueil, recos, vus, en cours, à l'arrêt, prochainement, agenda, noter, par genre, exclus, stats, profil, watchlist et fiches film et série) : la page ne dépasse pas la largeur de l'écran, le défilement gauche-droite est bloqué (`overflow-x`), le zoom est désactivé dans la balise viewport, aucun champ visible ne fait moins de 16 px (pas de zoom iOS au toucher) et aucun élément du contenu n'est hors écran. Le panneau Détail ouvert tient dans l'écran et ne défile pas de gauche à droite. |
 | M14 | Agenda mobile | Filtres Note et Année repliés derrière le bouton « Filtres » (dépliés au toucher), compteur de films visible ; chaque ligne d'agenda tient en 150 px au plus, étoiles de 26 px et boutons (cinéma, coup de cœur) sur une ligne, sans champ date dans la ligne ; aucun débordement ; aux 3 largeurs. |
 
 ### Cas de non-régression ordinateur (1280 × 900)

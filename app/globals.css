@@ -901,6 +901,29 @@ html[data-space="tv"] {
 
 /* Mobile : place en bas de page pour la barre d'onglets fixée en bas de l'écran. */
 @media (max-width: 639.98px) {
+  /* La page ne défile jamais de gauche à droite, et le double-tap ne zoome pas. */
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  html {
+    touch-action: manipulation;
+  }
+
+  /* Champs à 16 px minimum : iOS Safari zoome sinon sur le champ au toucher,
+     puis la page devient déplaçable de gauche à droite. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
   body {
     padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
   }

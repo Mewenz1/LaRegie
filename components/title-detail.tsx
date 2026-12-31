@@ -248,7 +248,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
             )}
           </div>
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(1.6rem,7.5vw,3.75rem)] uppercase leading-[0.92] tracking-[-0.01em] sm:text-[clamp(2.25rem,6vw,3.75rem)]">
+            <h1 className="max-sm:break-words font-display text-[clamp(1.6rem,7.5vw,3.75rem)] uppercase leading-[0.92] tracking-[-0.01em] sm:text-[clamp(2.25rem,6vw,3.75rem)]">
               {view.title}
             </h1>
             <p className="mt-2 text-[13px] leading-snug sm:mt-3 sm:text-sm">
@@ -441,7 +441,7 @@ export async function TitleDetail({ kind, id }: { kind: MediaKind; id: string })
               {facts.map((fact) => (
                 <div key={fact.label} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
                   <dt className="shrink-0 text-faint">{fact.label}</dt>
-                  <dd className="text-right text-fg">
+                  <dd className="min-w-0 max-sm:break-words text-right text-fg">
                     {(fact.label === "Réalisation" || fact.label === "Création") && fact.value !== "—" ? (
                       <DirectorLink
                         name={fact.value}

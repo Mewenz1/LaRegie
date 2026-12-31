@@ -363,7 +363,7 @@ function DetailPanel({
         className="fade-in absolute inset-0 cursor-default bg-overlay"
         tabIndex={-1}
       />
-      <aside className="panel-in quick-panel relative flex h-full w-full max-w-[460px] flex-col overflow-y-auto">
+      <aside className="panel-in quick-panel relative flex h-full w-full max-w-[460px] flex-col overflow-y-auto overflow-x-hidden overscroll-x-contain">
         <div className="sticky top-0 z-10 flex items-center justify-between bg-night px-5 py-3">
           <span className="label text-faint">
             {item.mediaKind === "film" ? "Fiche film" : "Fiche série"}
@@ -384,7 +384,7 @@ function DetailPanel({
               <Poster title={item.title} poster={item.poster} kindLabel={item.mediaKind === "film" ? "Film" : "Série"} year={item.year} tmdbId={item.tmdbId} kind={item.mediaKind} />
             </div>
             <div className="min-w-0">
-              <h2 id="detail-titre" className="font-display text-[28px] uppercase leading-[0.98] tracking-[0.01em]">
+              <h2 id="detail-titre" className="max-sm:break-words font-display text-[28px] uppercase leading-[0.98] tracking-[0.01em]">
                 {item.title}
               </h2>
               <p className="label mt-2 text-faint">
