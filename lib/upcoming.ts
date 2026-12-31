@@ -1,3 +1,4 @@
+import { weekStartOf } from "./agenda";
 import { db } from "./db";
 import { getPrefs } from "./prefs";
 import { parseFrProviders, type RawProviders } from "./providers";
@@ -215,7 +216,7 @@ export async function loadUpcoming(profile: ProfileView, today?: string): Promis
 }
 
 /**
- * Nombre de séries du compte avec un épisode ou une saison dans les 7 jours.
+ * Nombre de séries du compte avec un épisode ou une saison cette semaine (lundi → dimanche).
  * Lit seulement le cache en base (aucun appel TMDB), pour l'en-tête.
  */
 export async function loadUpcomingWeekCount(ownerId: string | null): Promise<number> {
@@ -228,13 +229,14 @@ export async function loadUpcomingWeekCount(ownerId: string | null): Promise<num
   const ids = entries.map((e) => e.tmdbId);
   if (ids.length === 0) return 0;
   const day = todayParis();
-  const limit = addDays(day, 7);
+  const start = weekStartOf(day) ?? day;
+  const end = addDays(start, 6);
   const rows = await db.seriesSchedule
     .findMany({
       where: { tmdbId: { in: ids } },
       select: { nextEpAirDate: true, nextAirDate: true },
     })
     .catch(() => []);
-  const inWeek = (d: string | null) => Boolean(d && d >= day && d <= limit);
+  const inWeek = (d: string | null) => Boolean(d && d >= start && d <= end);
   return rows.filter((r) => inWeek(r.nextEpAirDate) || inWeek(r.nextAirDate)).length;
 }
