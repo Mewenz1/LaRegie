@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { HeroStage } from "@/components/hero-stage";
 import { HomeCarousel } from "@/components/home-carousel";
+import { getViewer } from "@/lib/owner";
+import { getPrefs } from "@/lib/prefs";
 import { hasTmdbKey, homePicks, nowPlaying } from "@/lib/tmdb";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +53,16 @@ const FEATURES = [
 ];
 
 export default async function HomePage() {
+  // Compte connecté : ouvre l'espace utilisé en dernier, directement sur ses recommandations.
+  const viewer = await getViewer();
+  if (viewer?.kind === "account") {
+    const space = (await cookies()).get("regie_espace")?.value;
+    if (space === "film" || space === "tv") {
+      const prefs = await getPrefs(viewer.ownerId);
+      if (space === "tv" && prefs.tvProfileId) redirect("/series");
+      if (space === "film" && prefs.filmProfileId) redirect("/films");
+    }
+  }
   const [tvPicks, filmPicks, inTheaters] = await Promise.all([
     hasTmdbKey() ? homePicks("tv").catch(() => []) : Promise.resolve([]),
     hasTmdbKey() ? homePicks("film").catch(() => []) : Promise.resolve([]),
@@ -178,9 +192,9 @@ export default async function HomePage() {
       <div className="mx-auto max-w-5xl px-5">
         {hasPicks && (
           <div className="space-y-10 pb-12">
-            <HomeCarousel kind="film" data={inTheaters} variant="now-playing" />
             <HomeCarousel kind="tv" data={tvPicks} />
             <HomeCarousel kind="film" data={filmPicks} />
+            <HomeCarousel kind="film" data={inTheaters} variant="now-playing" />
           </div>
         )}
 

@@ -35,6 +35,10 @@ export function SpaceTheme() {
     }
     if (space) {
       document.documentElement.dataset.space = space;
+      // Mémorise le dernier espace utilisé : à la connexion, l'accueil ouvre ses recommandations.
+      if (!document.cookie.split("; ").includes(`regie_espace=${space}`)) {
+        document.cookie = `regie_espace=${space}; path=/; max-age=31536000; samesite=lax`;
+      }
     } else {
       delete document.documentElement.dataset.space;
     }
