@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CinemaGoalForm } from "@/components/cinema-goal-form";
 import { CountryFlag } from "@/components/country-flag";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -7,7 +7,10 @@ import { Poster } from "@/components/poster";
 import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
 import { StatsCountryMap } from "@/components/stats-country-map";
+import { CountUp } from "@/components/stats-count";
 import { StatsRatingChart } from "@/components/stats-rating-chart";
+import { db } from "@/lib/db";
+import { getOwnerId } from "@/lib/owner";
 import { countrySlug, genreSlug } from "@/lib/slug";
 import {
   compareYearToGlobal,
@@ -17,6 +20,7 @@ import {
   type DecadeStat,
   type DirectorStat,
   type GenreStat,
+  type SeriesWatching,
   type TitleHighlight,
 } from "@/lib/stats";
 import { getPrefs } from "@/lib/prefs";
@@ -204,11 +208,18 @@ function Bar({
 function BandStat({
   label,
   value,
+  raw,
+  decimals = 0,
+  suffix = "",
   hint,
   accent = false,
 }: {
   label: string;
   value: string;
+  /** Valeur numérique animée ; si absente, `value` est affichée telle quelle. */
+  raw?: number | null;
+  decimals?: number;
+  suffix?: string;
   hint?: string;
   accent?: boolean;
 }) {
@@ -216,7 +227,9 @@ function BandStat({
     <div className={`stats-band-item ${accent ? "stats-band-item-accent" : ""}`}>
       <p className="stats-band-label">{label}</p>
       <span className="stats-band-figure">
-        <span className="stats-band-value">{value}</span>
+        <span className="stats-band-value">
+          {raw != null ? <CountUp value={raw} decimals={decimals} suffix={suffix} /> : value}
+        </span>
         {hint && <span className="stats-band-hint">{hint}</span>}
       </span>
     </div>
@@ -474,13 +487,66 @@ export async function StatsReport({
   const globalHref = statsHref(kind, null);
 
   // Données TMDB facultatives : photos, acteurs, popularité. En cas d'échec, les stats restent calculées.
+  const prefs = await getPrefs().catch(() => null);
   const extras = await titleStatsExtras(
     kind,
     entries.map((e) => e.tmdbId),
   );
-  const stats = computeWatchedStats(entries, kind, extras);
-  const globalStats = year == null ? stats : computeWatchedStats(allEntries, kind);
-  const prefs = isFilm ? await getPrefs().catch(() => null) : null;
+  // Séries : saisons enregistrées (avec leur date de fin) et épisodes cochés.
+  let series: SeriesWatching | undefined;
+  let allSeries: SeriesWatching | undefined;
+  if (!isFilm) {
+    const profileId = prefs?.tvProfileId ?? null;
+    const [seasonRows, ownerId] = await Promise.all([
+      profileId
+        ? db.seasonEntry
+            .findMany({ where: { profileId }, select: { tmdbId: true, season: true, watchedAt: true } })
+            .catch(() => [] as { tmdbId: number; season: number; watchedAt: string | null }[])
+        : Promise.resolve([] as { tmdbId: number; season: number; watchedAt: string | null }[]),
+      getOwnerId().catch(() => null),
+    ]);
+    const episodeRows = ownerId
+      ? await db.episodeSeen
+          .findMany({
+            where: { ownerId },
+            select: { tmdbId: true, season: true, episode: true, createdAt: true },
+          })
+          .catch(() => [] as { tmdbId: number; season: number; episode: number; createdAt: Date }[])
+      : [];
+    const episodes = episodeRows.map((r) => ({ tmdbId: r.tmdbId, season: r.season, episode: r.episode }));
+    // Séries hors En cours / À l'arrêt, sans saison enregistrée : vues en entier.
+    const entryRows = profileId
+      ? await db.entry
+          .findMany({
+            where: { profileId },
+            select: { tmdbId: true, watching: true, stopped: true, autoWatching: true, untracked: true },
+          })
+          .catch(() => [] as {
+            tmdbId: number;
+            watching: boolean;
+            stopped: boolean;
+            autoWatching: boolean;
+            untracked: boolean;
+          }[])
+      : [];
+    const completeIds = entryRows
+      .filter((r) => !r.watching && !r.stopped && !r.autoWatching && !r.untracked)
+      .map((r) => r.tmdbId);
+    if (year == null) {
+      series = { seasons: seasonRows, episodes, completeIds };
+      allSeries = series;
+    } else {
+      series = {
+        seasons: seasonRows.filter((r) => (r.watchedAt ?? "").startsWith(`${year}-`)),
+        episodes: episodeRows
+          .filter((r) => r.createdAt.getFullYear() === year)
+          .map((r) => ({ tmdbId: r.tmdbId, season: r.season, episode: r.episode })),
+      };
+      allSeries = { seasons: seasonRows, episodes, completeIds };
+    }
+  }
+  const stats = computeWatchedStats(entries, kind, extras, series);
+  const globalStats = year == null ? stats : computeWatchedStats(allEntries, kind, undefined, allSeries);
   const currentYear = new Date().getFullYear();
   const goalYear = year ?? currentYear;
   // Objectif annuel : films marqués « vu au cinéma » avec une date de visionnage dans l'année.
@@ -647,6 +713,21 @@ export async function StatsReport({
             ))}
           </nav>
           </div>
+          {stats.average != null && (
+            <div
+              className="stats-ring mx-auto shrink-0 sm:mx-0"
+              style={{ "--p": Math.round((stats.average / 10) * 100), "--ring": "120px" } as CSSProperties}
+              role="img"
+              aria-label={`Note moyenne : ${formatStars(stats.average)}`}
+            >
+              <span>
+                <span className="text-[24px] font-bold leading-none text-fg tabular-nums">
+                  {(stats.average / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}
+                </span>
+                <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-faint">sur 5</span>
+              </span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -666,25 +747,64 @@ export async function StatsReport({
         </section>
       ) : (
         <>
-          <section className="stats-band stats-stagger mt-5" aria-label="Chiffres clés">
-            <BandStat label="Vus" value={stats.count.toLocaleString("fr-FR")} />
-            <BandStat
-              label="Notés"
-              value={stats.rated.toLocaleString("fr-FR")}
-              hint={stats.unrated > 0 ? `${stats.unrated.toLocaleString("fr-FR")} sans note` : undefined}
-            />
-            <BandStat label="Note moyenne" value={formatStars(stats.average)} accent />
-            <BandStat label="Coups de cœur" value={stats.favorites.toLocaleString("fr-FR")} />
+          <section
+            className="stats-band stats-stagger mt-5"
+            style={{ "--stats-band-cols": isFilm ? 5 : 6 } as CSSProperties}
+            aria-label="Chiffres clés"
+          >
             {isFilm ? (
-              <BandStat
-                label="Heures visionnées"
-                value={stats.watchHours > 0 ? `${stats.watchHours.toLocaleString("fr-FR")} h` : "—"}
-              />
+              <>
+                <BandStat label="Vus" value={stats.count.toLocaleString("fr-FR")} raw={stats.count} />
+                <BandStat
+                  label="Notés"
+                  value={stats.rated.toLocaleString("fr-FR")}
+                  raw={stats.rated}
+                  hint={stats.unrated > 0 ? `${stats.unrated.toLocaleString("fr-FR")} sans note` : undefined}
+                />
+                <BandStat
+                  label="Note moyenne"
+                  value={formatStars(stats.average)}
+                  raw={stats.average != null ? stats.average / 2 : null}
+                  decimals={1}
+                  suffix=" / 5"
+                  accent
+                />
+                <BandStat label="Coups de cœur" value={stats.favorites.toLocaleString("fr-FR")} raw={stats.favorites} />
+                <BandStat
+                  label="Heures visionnées"
+                  value={stats.watchHours > 0 ? `${stats.watchHours.toLocaleString("fr-FR")} h` : "—"}
+                  raw={stats.watchHours > 0 ? stats.watchHours : null}
+                  suffix=" h"
+                />
+              </>
             ) : (
-              <BandStat
-                label="Saisons vues"
-                value={stats.watchSeasons > 0 ? stats.watchSeasons.toLocaleString("fr-FR") : "—"}
-              />
+              <>
+                <BandStat label="Séries" value={stats.count.toLocaleString("fr-FR")} raw={stats.count} />
+                <BandStat
+                  label="Saisons vues"
+                  value={stats.watchedSeasons > 0 ? stats.watchedSeasons.toLocaleString("fr-FR") : "—"}
+                  raw={stats.watchedSeasons > 0 ? stats.watchedSeasons : null}
+                />
+                <BandStat
+                  label="Épisodes vus"
+                  value={stats.watchedEpisodes > 0 ? stats.watchedEpisodes.toLocaleString("fr-FR") : "—"}
+                  raw={stats.watchedEpisodes > 0 ? stats.watchedEpisodes : null}
+                />
+                <BandStat
+                  label="Note moyenne"
+                  value={formatStars(stats.average)}
+                  raw={stats.average != null ? stats.average / 2 : null}
+                  decimals={1}
+                  suffix=" / 5"
+                  accent
+                />
+                <BandStat label="Coups de cœur" value={stats.favorites.toLocaleString("fr-FR")} raw={stats.favorites} />
+                <BandStat
+                  label="Séries terminées"
+                  value={stats.finishedSeries > 0 ? stats.finishedSeries.toLocaleString("fr-FR") : "—"}
+                  raw={stats.finishedSeries > 0 ? stats.finishedSeries : null}
+                />
+              </>
             )}
           </section>
 

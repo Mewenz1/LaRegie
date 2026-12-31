@@ -1185,6 +1185,30 @@ html[data-space="tv"] .stats-page {
   background: linear-gradient(150deg, color-mix(in srgb, var(--color-accent) 24%, transparent), rgba(255, 255, 255, 0.025) 55%);
 }
 
+/* Filet lumineux en haut des cartes, révélé au survol. */
+.stats-tile::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-accent) 75%, transparent),
+    color-mix(in srgb, var(--color-accent-2) 75%, transparent),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.stats-tile:hover::after {
+  opacity: 1;
+}
+
 /* Répartition par pays : barre empilée + pastilles. */
 .stats-share-bar {
   display: flex;
@@ -1306,7 +1330,7 @@ html[data-space="tv"] .stats-page {
 /* Bande compacte des chiffres clés. */
 .stats-band {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stats-band-cols, 5), minmax(0, 1fr));
   overflow: hidden;
   border-radius: 18px;
   border: 1px solid color-mix(in srgb, var(--color-accent) 24%, var(--color-line));

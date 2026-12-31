@@ -23,6 +23,13 @@ export type DecadeStat = { name: string; count: number };
 export type WatchYear = { year: number; count: number; average: number | null };
 export type WatchMonth = { month: number; count: number };
 export type TitleRef = { tmdbId: number; title: string; year: number };
+/** Saison vue (séries) et épisode coché, pour les statistiques de séries. */
+export type SeriesWatching = {
+  seasons: { tmdbId: number; season: number; watchedAt?: string | null }[];
+  episodes: { tmdbId: number; season: number; episode: number }[];
+  /** Séries vues en entier, sans saison enregistrée : toutes leurs saisons comptent. */
+  completeIds?: number[];
+};
 
 /** Données TMDB facultatives d'un titre, pour les stats (photos, acteurs, popularité...). */
 export type TitleExtra = {
@@ -34,6 +41,8 @@ export type TitleExtra = {
   episodes: number | null;
   /** Nombre de saisons (séries). */
   seasons: number | null;
+  /** Nombre d'épisodes de chaque saison (séries), pour compter les épisodes vus. */
+  seasonEpisodes?: { number: number; episodes: number | null }[];
   /** Date de sortie en salle en France (films), ou null. */
   theatricalDate?: string | null;
   directorId: number | null;
@@ -116,6 +125,12 @@ export type WatchedStats = {
   watchHours: number;
   /** Nombre total de saisons de séries vues (saisons TMDB × nombre de visionnages). */
   watchSeasons: number;
+  /** Saisons réellement vues (saisons enregistrées sur les séries de la page). */
+  watchedSeasons: number;
+  /** Épisodes vus : saisons entières vues + épisodes cochés. */
+  watchedEpisodes: number;
+  /** Séries de la page dont toutes les saisons sont vues. */
+  finishedSeries: number;
   ratings: RatingBucket[];
   genres: GenreStat[];
   directors: DirectorStat[];
@@ -373,6 +388,13 @@ function buildPortrait(stats: WatchedStats, kind: MediaKind): string[] {
     out.push(`${s}).`);
   }
 
+  if (!isFilm && stats.watchedEpisodes > 0) {
+    let s = `Tu as vu ${num(stats.watchedEpisodes)} épisode${pl(stats.watchedEpisodes)}`;
+    if (stats.watchedSeasons > 0) s += ` sur ${num(stats.watchedSeasons)} saison${pl(stats.watchedSeasons)}`;
+    if (stats.finishedSeries > 0) s += `, et terminé ${num(stats.finishedSeries)} série${pl(stats.finishedSeries)}`;
+    out.push(`${s}.`);
+  }
+
   const topActor = stats.actors[0];
   if (topActor) {
     let s = `Ton acteur le plus vu est ${topActor.name} (${num(topActor.count)} ${noun}${pl(topActor.count)}`;
@@ -482,6 +504,7 @@ export function computeWatchedStats(
   entries: EnrichedTitle[],
   kind: MediaKind = "film",
   extras?: Map<number, TitleExtra>,
+  series?: SeriesWatching,
 ): WatchedStats {
   const extraOf = (e: EnrichedTitle) => extras?.get(e.tmdbId);
   const rated = entries.filter((e) => starsOfRating(e.rating) != null);
@@ -636,6 +659,62 @@ export function computeWatchedStats(
     recentReleases.sort((a, b) => b.watchedAt.localeCompare(a.watchedAt) || a.title.localeCompare(b.title, "fr"));
   }
 
+  // Séries : saisons enregistrées, épisodes des saisons vues et épisodes cochés.
+  let watchedSeasons = 0;
+  let watchedEpisodes = 0;
+  let finishedSeries = 0;
+  if (kind === "tv" && series) {
+    const idSet = new Set(entries.map((e) => e.tmdbId));
+    const seasonsBySeries = new Map<number, Set<number>>();
+    for (const row of series.seasons) {
+      if (!idSet.has(row.tmdbId) || row.season < 1) continue;
+      const set = seasonsBySeries.get(row.tmdbId) ?? new Set<number>();
+      set.add(row.season);
+      seasonsBySeries.set(row.tmdbId, set);
+    }
+    const seenBySeries = new Map<number, Set<string>>();
+    for (const row of series.episodes) {
+      if (!idSet.has(row.tmdbId) || row.season < 1 || row.episode < 1) continue;
+      const set = seenBySeries.get(row.tmdbId) ?? new Set<string>();
+      set.add(`${row.season}-${row.episode}`);
+      seenBySeries.set(row.tmdbId, set);
+    }
+    const complete = new Set(series.completeIds ?? []);
+    for (const e of entries) {
+      const watched = seasonsBySeries.get(e.tmdbId) ?? new Set<number>();
+      const extra = extraOf(e);
+      const counts = new Map<number, number | null>();
+      for (const s of extra?.seasonEpisodes ?? []) counts.set(s.number, s.episodes);
+      const totalSeasons = extra?.seasons ?? (counts.size > 0 ? counts.size : null);
+      let seasons: number[] = [...watched];
+      // Série vue en entier sans détail de saison : toutes ses saisons sont comptées.
+      const whole = watched.size === 0 && complete.has(e.tmdbId);
+      if (whole) seasons = Array.from({ length: totalSeasons ?? 0 }, (_, i) => i + 1);
+      watchedSeasons += seasons.length;
+      let episodes = 0;
+      for (const s of seasons) {
+        const n = counts.get(s);
+        if (n != null) episodes += n;
+      }
+      // Nombre total d'épisodes TMDB si le détail par saison manque.
+      if (whole && episodes === 0 && extra?.episodes) episodes = extra.episodes;
+      if (!whole) {
+        for (const key of seenBySeries.get(e.tmdbId) ?? []) {
+          const [s, ep] = key.split("-").map(Number);
+          if (watched.has(s)) continue;
+          const total = counts.get(s) ?? null;
+          if (total != null && ep > total) continue;
+          episodes += 1;
+        }
+      }
+      watchedEpisodes += episodes;
+      const finished =
+        (totalSeasons != null && totalSeasons > 0 && watched.size >= totalSeasons) ||
+        (whole && totalSeasons != null && totalSeasons > 0);
+      if (finished) finishedSeries += 1;
+    }
+  }
+
   const average = averageOf(entries);
   const stats: WatchedStats = {
     count: total,
@@ -646,6 +725,9 @@ export function computeWatchedStats(
     recentReleases: recentReleases.slice(0, 8),
     watchHours: Math.round(runtimeMinutes / 60),
     watchSeasons: seasonsCount,
+    watchedSeasons,
+    watchedEpisodes,
+    finishedSeries,
     ratings,
     genres,
     directors,

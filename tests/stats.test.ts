@@ -297,6 +297,55 @@ describe("statistiques des titres vus", () => {
       tvExtras,
     );
     expect(tvStats.watchSeasons).toBe(11);
+
+    // Séries : saisons enregistrées, épisodes des saisons vues et épisodes cochés.
+    const seriesExtras = new Map<number, TitleExtra>([
+      [
+        1,
+        extra({
+          tmdbId: 1,
+          seasons: 2,
+          seasonEpisodes: [
+            { number: 1, episodes: 8 },
+            { number: 2, episodes: 8 },
+          ],
+        }),
+      ],
+      [
+        2,
+        extra({
+          tmdbId: 2,
+          seasons: 3,
+          seasonEpisodes: [
+            { number: 1, episodes: 10 },
+            { number: 2, episodes: 10 },
+            { number: 3, episodes: 10 },
+          ],
+        }),
+      ],
+    ]);
+    const seriesStats = computeWatchedStats(
+      [entry({ tmdbId: 1, title: "S1" }), entry({ tmdbId: 2, title: "S2" })],
+      "tv",
+      seriesExtras,
+      {
+        seasons: [
+          { tmdbId: 1, season: 1 },
+          { tmdbId: 1, season: 2 },
+          { tmdbId: 2, season: 1 },
+        ],
+        episodes: [
+          { tmdbId: 2, season: 2, episode: 1 },
+          { tmdbId: 2, season: 2, episode: 2 },
+          { tmdbId: 1, season: 1, episode: 3 },
+        ],
+      },
+    );
+    expect(seriesStats.watchedSeasons).toBe(3);
+    // Série 1 : 16 épisodes (2 saisons complètes). Série 2 : 10 + 2 épisodes cochés.
+    expect(seriesStats.watchedEpisodes).toBe(28);
+    // Seule la série 1 a toutes ses saisons vues.
+    expect(seriesStats.finishedSeries).toBe(1);
   });
 
   test("films vus au cinéma et sorties récentes", () => {

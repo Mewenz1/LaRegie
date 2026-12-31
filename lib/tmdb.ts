@@ -466,6 +466,7 @@ export async function titleStatsExtras(kind: MediaKind, tmdbIds: number[]): Prom
         runtime: d.runtime,
         episodes: d.episodes,
         seasons: d.seasons,
+        seasonEpisodes: d.seasonList.map((s) => ({ number: s.number, episodes: s.episodes })),
         theatricalDate: d.theatricalDate ?? null,
         directorId: d.directorId ?? director?.id ?? null,
         directorPhoto: director?.photo ?? null,
