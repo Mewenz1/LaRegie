@@ -129,7 +129,7 @@ function Panel({
 }) {
   return (
     <section
-      className={`stats-tile p-4 sm:p-5 ${accent ? "stats-tile-accent" : ""} ${className}`}
+      className={`stats-open ${accent ? "stats-open-accent" : ""} ${className}`}
       aria-labelledby={id}
     >
       <PanelHeading id={id} right={right}>
@@ -277,7 +277,7 @@ function PeopleCard({
     </>
   );
   const className =
-    "group relative flex flex-col items-center rounded-2xl border border-line-soft bg-inset px-2.5 pb-3 pt-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised";
+    "group relative flex flex-col items-center rounded-2xl px-2 pb-3 pt-4 transition-transform duration-200 hover:-translate-y-1";
   if (id != null) {
     return (
       <Link
@@ -972,7 +972,7 @@ export async function StatsReport({
                         <Link
                           key={s.tmdbId}
                           href={`/series/${s.tmdbId}`}
-                          className="group flex gap-3 rounded-2xl border border-line-soft bg-inset p-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                          className="group -mx-2 flex gap-3 rounded-2xl p-2 transition-colors duration-200 hover:bg-raised/60"
                         >
                           <span className="relative block aspect-[2/3] w-12 shrink-0 self-center overflow-hidden rounded-lg border border-line bg-raised">
                             <Poster
@@ -1118,16 +1118,16 @@ export async function StatsReport({
           )}
 
           {isFilm && stats.recentReleases.length > 0 && (
-            <Panel id="stats-recent-releases" title="Sortis récemment que tu as vus" className="mt-4">
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <Panel id="stats-recent-releases" title="Sortis récemment que tu as vus" className="mt-6">
+              <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {stats.recentReleases.map((r) => (
                   <Link
                     key={r.tmdbId}
                     href={`/films/${r.tmdbId}`}
                     aria-label={`Voir la fiche de ${r.title}`}
-                    className="group flex items-center gap-3 rounded-2xl border border-line-soft bg-inset p-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                    className="group block"
                   >
-                    <span className="relative block aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-lg border border-line bg-raised sm:w-14">
+                    <span className="relative block aspect-[2/3] overflow-hidden rounded-card border border-line bg-raised transition-[border-color,box-shadow,transform] duration-200 group-hover:-translate-y-1 group-hover:border-accent/70 group-hover:shadow-[0_0_30px_color-mix(in_srgb,var(--color-accent)_28%,transparent)]">
                       <Poster
                         title={r.title}
                         poster={r.poster}
@@ -1137,22 +1137,26 @@ export async function StatsReport({
                         kind="film"
                       />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
-                        {r.title}
+                    <span className="mt-2 flex items-start justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate font-display text-[14px] uppercase leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+                          {r.title}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] tabular-nums text-faint">
+                          Sorti le {formatDate(r.theatricalDate)}
+                        </span>
                       </span>
-                      <span className="mt-1 block text-[11px] tabular-nums leading-snug text-faint">
-                        Sorti le {formatDate(r.theatricalDate)}
-                        <br />
-                        Vu le {formatDate(r.watchedAt)}
+                      <span className="shrink-0 pt-0.5">
+                        {r.rating != null ? (
+                          <RatingPill average={r.rating} />
+                        ) : (
+                          <span className="text-[10px] text-faint">Pas noté</span>
+                        )}
                       </span>
                     </span>
                   </Link>
                 ))}
               </div>
-              <p className="mt-3 text-[11px] text-faint">
-                Films vus dans les 4 mois après leur sortie en salle en France (dates TMDB).
-              </p>
             </Panel>
           )}
 

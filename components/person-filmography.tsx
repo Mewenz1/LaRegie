@@ -95,15 +95,15 @@ function FilmographyGrid({
                 />
                 {isSeen ? (
                   <span
-                    className="watched-eye absolute left-2 top-2 z-10 grid h-7 w-7 place-items-center"
+                    className="watched-eye absolute left-2 top-2 z-10 grid h-8 w-8 place-items-center"
                     title="Déjà vu"
                   >
                     <svg
                       viewBox="0 0 24 24"
-                      className="h-[19px] w-[19px]"
+                      className="h-5 w-5"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="1.8"
+                      strokeWidth="2.1"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       aria-hidden="true"
