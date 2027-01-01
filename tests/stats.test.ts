@@ -438,7 +438,6 @@ describe("statistiques des titres vus", () => {
       { season: 2, count: 1, average: 10 },
     ]);
     expect(stats.portrait).toContain("Tu suis 1 série en cours, avec 8 épisodes restants.");
-    expect(stats.portrait.some((s) => s.includes("ta mieux notée est la saison 2 de B"))).toBe(true);
   });
 
   test("films vus au cinéma et sorties récentes", () => {

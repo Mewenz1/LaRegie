@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NoProfile } from "@/components/empty-state";
 import { StatsReport } from "@/components/stats-report";
+import { db } from "@/lib/db";
 import { loadProfile } from "@/lib/results";
 import { watchedInYear } from "@/lib/stats";
 import type { MediaKind } from "@/lib/types";
@@ -41,10 +42,28 @@ export default async function StatsYearPage({
   const profile = await loadProfile(kind);
   if (!profile) return <NoProfile kind={kind} />;
 
+  // Séries : une série compte pour l'année si elle a une date de visionnage
+  // ou une saison terminée cette année-là.
+  let entries = watchedInYear(profile.entries, year);
+  if (kind === "tv") {
+    const seasonRows = await db.seasonEntry
+      .findMany({
+        where: { profileId: profile.id, watchedAt: { startsWith: `${year}-` } },
+        select: { tmdbId: true },
+      })
+      .catch(() => [] as { tmdbId: number }[]);
+    const tvIds = new Set(seasonRows.map((r) => r.tmdbId));
+    entries = profile.entries.filter(
+      (e) =>
+        tvIds.has(e.tmdbId) ||
+        (typeof e.watchedAt === "string" && e.watchedAt.startsWith(`${year}-`)),
+    );
+  }
+
   return (
     <StatsReport
       kind={kind}
-      entries={watchedInYear(profile.entries, year)}
+      entries={entries}
       allEntries={profile.entries}
       year={year}
     />

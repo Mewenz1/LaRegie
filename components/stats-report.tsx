@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { CinemaGoalForm } from "@/components/cinema-goal-form";
+import { Collapsible } from "@/components/collapsible";
 import { CountryFlag } from "@/components/country-flag";
 import { PersonAvatar } from "@/components/person-avatar";
 import { Poster } from "@/components/poster";
@@ -564,7 +565,15 @@ export async function StatsReport({
         (e) => e.cinema === true && watchedYearOf(e.watchedAt) === goalYear,
       ).length
     : 0;
-  const availableYears = globalStats.watchYears.map((y) => y.year);
+  // Séries : les années viennent aussi des dates de fin de saison.
+  const availableYearSet = new Set(globalStats.watchYears.map((y) => y.year));
+  if (!isFilm) {
+    for (const row of allSeries?.seasons ?? []) {
+      const m = row.watchedAt ? /^(\d{4})-/.exec(row.watchedAt) : null;
+      if (m) availableYearSet.add(Number(m[1]));
+    }
+  }
+  const availableYears = [...availableYearSet].sort((a, b) => a - b);
   const comparison = year == null ? null : compareYearToGlobal(stats, globalStats, year, kind);
   const emptyYear = year != null && stats.count === 0;
 
@@ -711,8 +720,10 @@ export async function StatsReport({
             ) : (
               <>
                 {stats.count.toLocaleString("fr-FR")} {noun}
-                {stats.count > 1 ? "s" : ""} vu{stats.count > 1 ? "s" : ""} en {year}. Seuls les titres avec une date
-                de visionnage cette année-là sont comptés.
+                {stats.count > 1 ? "s" : ""} vu{stats.count > 1 ? "s" : ""} en {year}.{" "}
+                {isFilm
+                  ? "Seuls les titres avec une date de visionnage cette année-là sont comptés."
+                  : "Seules les séries avec une date de visionnage ou une saison terminée cette année-là sont comptées."}
               </>
             )}
           </p>
@@ -967,7 +978,11 @@ export async function StatsReport({
                       pour finir les séries que tu suis.
                     </p>
                   )}
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <Collapsible
+                    title={`Voir le détail des ${activeSeries.length} série${pl(activeSeries.length)} en cours ou à l'arrêt`}
+                    className="mt-4"
+                  >
+                  <div className="grid gap-2 sm:grid-cols-2">
                     {activeSeries.map((s) => {
                       const pct =
                         s.totalEpisodes != null && s.totalEpisodes > 0
@@ -1020,6 +1035,7 @@ export async function StatsReport({
                       );
                     })}
                   </div>
+                  </Collapsible>
                 </>
               ) : (
                 <p className="mt-4 text-sm text-muted">
@@ -1057,96 +1073,6 @@ export async function StatsReport({
               </div>
               <p className="mt-3 px-2 text-[11px] text-faint">
                 Nombre d&apos;épisodes vus (ou de la série si tu l&apos;as vue en entier), avec ta note.
-              </p>
-            </Panel>
-          )}
-
-          {!isFilm && stats.seasonRatings.count > 0 && (
-            <Panel
-              id="stats-season-ratings"
-              title="Notes par saison"
-              className="mt-4"
-              right={
-                <span className="text-[11px] tabular-nums text-faint">
-                  {stats.seasonRatings.count} saison{pl(stats.seasonRatings.count)} notée
-                  {pl(stats.seasonRatings.count)}
-                  {stats.seasonRatings.average != null && ` · ${formatStars(stats.seasonRatings.average)} en moyenne`}
-                </span>
-              }
-            >
-              {stats.seasonRatings.byNumber.length > 0 && (
-                <div className="mt-3">
-                  {stats.seasonRatings.byNumber.map((row) => (
-                    <Bar
-                      key={row.season}
-                      label={`Saison ${row.season}`}
-                      count={row.count}
-                      max={Math.max(1, ...stats.seasonRatings.byNumber.map((r) => r.count))}
-                      average={row.average}
-                    />
-                  ))}
-                </div>
-              )}
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="stats-taste-box">
-                  <p className="stats-taste-title">
-                    <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-up" />
-                    Tes saisons préférées
-                  </p>
-                  <div className="mt-2 space-y-2">
-                    {stats.seasonRatings.best.map((s, i) => (
-                      <Link
-                        key={`${s.tmdbId}-${s.season}`}
-                        href={`/series/${s.tmdbId}`}
-                        className="group flex items-center justify-between gap-2 rounded-xl border border-transparent bg-night/25 px-3 py-2 text-[13px] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
-                      >
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <span className={`stats-rank ${i < 3 ? "stats-rank-top" : ""}`}>
-                            {String(i + 1).padStart(2, "0")}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
-                              {s.title}
-                            </span>
-                            <span className="text-[11px] text-faint">Saison {s.season}</span>
-                          </span>
-                        </span>
-                        <RatingPill average={s.rating} />
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-                {stats.seasonRatings.worst.length > 0 && (
-                  <div className="stats-taste-box">
-                    <p className="stats-taste-title">
-                      <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-down" />
-                      Celles que tu as le moins aimées
-                    </p>
-                    <div className="mt-2 space-y-2">
-                      {stats.seasonRatings.worst.map((s) => (
-                        <Link
-                          key={`${s.tmdbId}-${s.season}`}
-                          href={`/series/${s.tmdbId}`}
-                          className="group flex items-center justify-between gap-2 rounded-xl border border-transparent bg-night/25 px-3 py-2 text-[13px] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
-                        >
-                          <span className="flex min-w-0 items-center gap-2.5">
-                            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent/60" />
-                            <span className="min-w-0">
-                              <span className="block truncate font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
-                                {s.title}
-                              </span>
-                              <span className="text-[11px] text-faint">Saison {s.season}</span>
-                            </span>
-                          </span>
-                          <RatingPill average={s.rating} />
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <p className="mt-3 text-[11px] text-faint">
-                Notes que tu as données aux saisons (page de la série), et ta note moyenne par numéro de saison.
               </p>
             </Panel>
           )}
@@ -1214,7 +1140,7 @@ export async function StatsReport({
                   <div className="stats-taste-box">
                     <p className="stats-taste-title">
                       <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-down" />
-                      Tu notes le moins
+                      Tu notes le moins bien
                     </p>
                     <div className="mt-2 space-y-2">
                       {stats.genreTastes.disliked.map((g) => (
@@ -1363,22 +1289,24 @@ export async function StatsReport({
               <p className="mt-3 px-2 text-[11px] text-faint">Nombre de {noun}s et ta note moyenne par genre.</p>
             </Panel>
 
-            <Panel
-              id="stats-directors"
-              title={isFilm ? "Réalisateurs les plus vus" : "Créateurs les plus vus"}
-              right={<span className="text-[11px] tabular-nums text-faint">Top {Math.min(10, stats.directors.length)}</span>}
-            >
-              {stats.directors.length > 0 ? (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {stats.directors.map((d, i) => (
-                    <DirectorCard key={d.name} d={d} rank={i + 1} noun={noun} />
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 text-sm text-muted">Aucun nom enregistré pour ces titres.</p>
-              )}
-              <p className="mt-3 text-[11px] text-faint">Avec ta note moyenne pour chacun.</p>
-            </Panel>
+            {isFilm && (
+              <Panel
+                id="stats-directors"
+                title="Réalisateurs les plus vus"
+                right={<span className="text-[11px] tabular-nums text-faint">Top {Math.min(10, stats.directors.length)}</span>}
+              >
+                {stats.directors.length > 0 ? (
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {stats.directors.map((d, i) => (
+                      <DirectorCard key={d.name} d={d} rank={i + 1} noun={noun} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-muted">Aucun nom enregistré pour ces titres.</p>
+                )}
+                <p className="mt-3 text-[11px] text-faint">Avec ta note moyenne pour chacun.</p>
+              </Panel>
+            )}
 
             <Panel
               id="stats-countries"

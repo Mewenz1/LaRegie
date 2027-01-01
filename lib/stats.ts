@@ -457,13 +457,6 @@ function buildPortrait(stats: WatchedStats, kind: MediaKind): string[] {
     out.push(`${s}.`);
   }
 
-  if (!isFilm && stats.seasonRatings.count > 1 && stats.seasonRatings.best[0]) {
-    const topSeason = stats.seasonRatings.best[0];
-    out.push(
-      `Tu as noté ${num(stats.seasonRatings.count)} saisons : ta mieux notée est la saison ${topSeason.season} de ${topSeason.title} (${stars(topSeason.rating)}).`,
-    );
-  }
-
   const topActor = stats.actors[0];
   if (topActor) {
     let s = `Ton acteur le plus vu est ${topActor.name} (${num(topActor.count)} ${noun}${pl(topActor.count)}`;
