@@ -102,15 +102,11 @@ function PanelHeading({
   right?: ReactNode;
 }) {
   return (
-    <div className="flex items-end justify-between gap-3 border-b border-line-soft/70 pb-3">
+    <div className="flex items-end justify-between gap-3">
       <h2
         id={id}
-        className="flex items-center gap-2 font-display text-[17px] uppercase leading-none tracking-[0.03em] text-fg sm:text-[20px]"
+        className="text-[20px] font-semibold leading-tight tracking-tight text-fg sm:text-[24px]"
       >
-        <span
-          aria-hidden="true"
-          className="h-2 w-2 shrink-0 rounded-full bg-accent shadow-[0_0_10px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]"
-        />
         {children}
       </h2>
       {right}
@@ -135,7 +131,7 @@ function Panel({
 }) {
   return (
     <section
-      className={`stats-tile p-4 sm:p-5 ${accent ? "stats-tile-accent" : ""} ${className}`}
+      className={`stats-open ${accent ? "stats-open-accent" : ""} ${className}`}
       aria-labelledby={id}
     >
       <PanelHeading id={id} right={right}>
@@ -165,41 +161,25 @@ function Bar({
 }) {
   const content = (
     <>
-      <span className="flex items-center justify-between gap-3 text-[13px]">
-        <span className="flex min-w-0 items-center gap-2.5">
-          {rank != null && (
-            <span className={`stats-rank ${rank <= 3 ? "stats-rank-top" : ""}`}>
-              {String(rank).padStart(2, "0")}
-            </span>
-          )}
-          <span className="min-w-0 truncate font-semibold text-fg">{label}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
-          {average !== undefined && average != null && <RatingPill average={average} />}
-          {share != null && (
-            <span className="rounded-pill bg-inset px-2 py-0.5 text-[10px] font-medium text-muted">
-              {formatPercent(share)}
-            </span>
-          )}
-          <span className="min-w-[1.6rem] rounded-pill bg-accent-soft px-2 py-0.5 text-center text-[11px] font-semibold text-accent">
-            {count.toLocaleString("fr-FR")}
+      <span className="flex min-w-0 items-center gap-3">
+        {rank != null && (
+          <span className="w-6 shrink-0 text-right text-[12px] tabular-nums text-faint">
+            {rank}
           </span>
+        )}
+        <span className="min-w-0 truncate text-[14px] font-medium text-fg transition-colors duration-200 group-hover:text-accent">
+          {label}
         </span>
       </span>
-      <span className="mt-2 block h-[6px] w-full overflow-hidden rounded-full bg-raised">
-        <span
-          className="stats-bar-fill block h-full rounded-full"
-          style={{
-            width: `${Math.max(5, (count / max) * 100)}%`,
-            backgroundImage: "var(--gradient-bar)",
-            boxShadow: "0 0 10px color-mix(in srgb, var(--color-accent) 45%, transparent)",
-          }}
-        />
+      <span className="flex shrink-0 items-center gap-3 tabular-nums">
+        {average !== undefined && average != null && <RatingPill average={average} />}
+        {share != null && <span className="text-[12px] text-muted">{formatPercent(share)}</span>}
+        <span className="text-[12px] text-muted">{count.toLocaleString("fr-FR")}</span>
       </span>
     </>
   );
   const rowClass =
-    "group block rounded-card px-2 -mx-2 py-2 transition-colors duration-200 hover:bg-raised/70";
+    "group flex items-center justify-between gap-3 border-b border-line-soft/50 py-2.5 transition-colors last:border-b-0";
   if (href) {
     return (
       <Link href={href} className={`${rowClass} hover:text-accent`}>
@@ -262,14 +242,9 @@ function PeopleCard({
 }) {
   const inner = (
     <>
-      {rank != null && (
-        <span className={`stats-rank absolute left-2 top-2 ${rank <= 3 ? "stats-rank-top" : ""}`}>
-          {String(rank).padStart(2, "0")}
-        </span>
-      )}
-      <PersonAvatar name={name} photo={photo ?? null} className="h-16 w-16 sm:h-20 sm:w-20" />
+      <PersonAvatar name={name} photo={photo ?? null} className="h-20 w-20 sm:h-24 sm:w-24" />
       <span className="mt-2 w-full min-w-0 text-center">
-        <span className="block truncate text-[13px] font-semibold leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+        <span className="block truncate text-[13px] font-medium leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
           {name}
         </span>
         <span className="mt-1 flex items-center justify-center gap-1.5 text-[11px] tabular-nums text-faint">
@@ -283,7 +258,7 @@ function PeopleCard({
     </>
   );
   const className =
-    "group relative flex flex-col items-center rounded-2xl px-2 pb-3 pt-4 transition-transform duration-200 hover:-translate-y-1";
+    "group relative flex flex-col items-center px-2 pb-2 pt-2 transition-transform duration-200 hover:-translate-y-1";
   if (id != null) {
     return (
       <Link
@@ -328,7 +303,7 @@ function CountryShares({ items, hrefFor }: { items: CountryStat[]; hrefFor: (nam
           <Link
             key={c.name}
             href={hrefFor(c.name)}
-            className="group -mx-2 flex items-center justify-between gap-2 rounded-xl px-2 py-2 transition-colors duration-200 hover:bg-raised/70"
+            className="group flex items-center justify-between gap-2 border-b border-line-soft/50 py-2.5 transition-colors last:border-b-0"
           >
             <span className="flex min-w-0 items-center gap-2">
               <span
@@ -382,20 +357,14 @@ function TasteRow({ item, href }: { item: GenreStat; href: string }) {
   return (
     <Link
       href={href}
-      className="group -mx-2 flex items-center justify-between gap-3 rounded-xl px-2 py-2 text-[13px] transition-colors duration-200 hover:bg-raised/70"
+      className="group flex items-center justify-between gap-3 border-b border-line-soft/50 py-2.5 text-[14px] transition-colors last:border-b-0"
     >
-      <span className="flex min-w-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent/60 transition-colors duration-200 group-hover:bg-accent"
-        />
-        <span className="truncate font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
-          {item.name}
-        </span>
+      <span className="min-w-0 truncate font-medium text-fg transition-colors duration-200 group-hover:text-accent">
+        {item.name}
       </span>
-      <span className="flex shrink-0 items-center gap-2 tabular-nums">
+      <span className="flex shrink-0 items-center gap-3 tabular-nums">
         <RatingPill average={item.average} />
-        <span className="text-[11px] text-faint">{item.count.toLocaleString("fr-FR")}</span>
+        <span className="text-[12px] text-muted">{item.count.toLocaleString("fr-FR")}</span>
       </span>
     </Link>
   );
@@ -847,7 +816,7 @@ export async function StatsReport({
             )}
           </section>
 
-          <div className="mt-6 space-y-4 sm:space-y-5">
+          <div className="mt-8 space-y-9 sm:space-y-12">
           {comparison && (
             <Panel
               id="stats-compare"
@@ -946,11 +915,11 @@ className=""
                   { label: "En cours", value: stats.watchingSeries },
                   { label: "À l'arrêt", value: stats.stoppedSeries },
                 ].map((item) => (
-                  <div key={item.label} className="border-l-2 border-accent/40 pl-3">
-                    <p className="label text-faint">{item.label}</p>
-                    <p className="mt-1.5 font-display text-[24px] leading-none text-fg tabular-nums">
+                  <div key={item.label}>
+                    <p className="font-display text-[30px] leading-none text-fg tabular-nums sm:text-[36px]">
                       <CountUp value={item.value} />
                     </p>
+                    <p className="label mt-2 text-faint">{item.label}</p>
                   </div>
                 ))}
               </div>
