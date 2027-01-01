@@ -261,9 +261,14 @@ function buildGenreTastes(entries: EnrichedTitle[], overallAverage: number | nul
       count: v.count,
       average: v.ratings.reduce((sum, r) => sum + r, 0) / v.ratings.length,
     }));
-  const byAverageDesc = (a: GenreStat, b: GenreStat) =>
-    (b.average ?? 0) - (a.average ?? 0) || b.count - a.count || a.name.localeCompare(b.name, "fr");
-  const loved = [...all].sort(byAverageDesc).slice(0, 3);
+  // Le plus haut : note moyenne tenue par le nombre de titres vus (un genre vu 3 fois ne passe pas devant un genre vu 40 fois).
+  const weighted = (g: GenreStat) => (g.average ?? 0) * g.count;
+  const loved = [...all]
+    .sort(
+      (a, b) =>
+        weighted(b) - weighted(a) || b.count - a.count || a.name.localeCompare(b.name, "fr"),
+    )
+    .slice(0, 3);
   const lovedNames = new Set(loved.map((g) => g.name));
   const disliked =
     overallAverage == null
@@ -663,7 +668,7 @@ export function computeWatchedStats(
   const directors: DirectorStat[] = [...directorMap.entries()]
     .map(([name, list]) => ({ name, count: list.length, average: averageOf(list) }))
     .sort(byCount)
-    .slice(0, 10)
+    .slice(0, 12)
     .map(withDirectorMeta);
 
   const actors: ActorStat[] = [...actorMap.entries()]
@@ -678,7 +683,7 @@ export function computeWatchedStats(
       (a, b) =>
         b.count - a.count || (b.average ?? -1) - (a.average ?? -1) || a.name.localeCompare(b.name, "fr"),
     )
-    .slice(0, 10);
+    .slice(0, 12);
 
   const total = entries.length;
   const countries: CountryStat[] = [...countryMap.entries()]

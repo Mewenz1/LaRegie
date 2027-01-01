@@ -145,15 +145,19 @@ export function PersonFilmography({
   items,
   kind,
   seenIds,
+  initialOnlySeen = false,
 }: {
   items: FilmographyItem[];
   kind: "film" | "tv";
   /** Titres déjà vus dans cet espace : identifiants TMDB. */
   seenIds: number[];
+  /** N'afficher que les titres vus (lien venant des statistiques). */
+  initialOnlySeen?: boolean;
 }) {
   const isFilm = kind === "film";
   const [sortKey, setSortKey] = useState<SortKey>("popularite");
   const [dir, setDir] = useState<Dir>("desc");
+  const [onlySeen, setOnlySeen] = useState(initialOnlySeen);
   const [exclude, setExclude] = useState<string | null>(null);
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [scores, setScores] = useState<Record<number, number | null>>({});
@@ -174,10 +178,12 @@ export function PersonFilmography({
   }, [items]);
   const activeGenre = exclude ? genres.find((g) => g.slug === exclude) : undefined;
 
-  const filtered = useMemo(
-    () => (exclude ? items.filter((item) => !item.genres.some((g) => genreSlug(g) === exclude)) : items),
-    [items, exclude],
-  );
+  const seenCount = useMemo(() => items.filter((item) => seen.has(item.tmdbId)).length, [items, seen]);
+  const filtered = useMemo(() => {
+    let list = onlySeen ? items.filter((item) => seen.has(item.tmdbId)) : items;
+    if (exclude) list = list.filter((item) => !item.genres.some((g) => genreSlug(g) === exclude));
+    return list;
+  }, [items, exclude, onlySeen, seen]);
   const sorted = useMemo(() => sortItems(filtered, sortKey, dir, scores), [filtered, sortKey, dir, scores]);
   const shown = sorted.slice(0, visible);
   const rest = sorted.length - shown.length;
@@ -242,6 +248,17 @@ export function PersonFilmography({
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setOnlySeen((v) => !v);
+            setVisible(PAGE_SIZE);
+          }}
+          aria-pressed={onlySeen}
+          className={`chip cursor-pointer px-3 py-1.5 text-[12px] ${onlySeen ? "chip-active" : ""}`}
+        >
+          {isFilm ? "Vus" : "Vues"} ({seenCount})
+        </button>
         <SortMenu
           value={sortKey}
           options={SORTS}
@@ -305,11 +322,23 @@ export function PersonFilmography({
 
       <section aria-labelledby="filmographie">
         <h2 id="filmographie" className="label text-faint">
-          {isFilm ? "Films" : "Séries"}
+          {onlySeen
+            ? isFilm
+              ? "Films vus"
+              : "Séries vues"
+            : isFilm
+              ? "Films"
+              : "Séries"}
         </h2>
         {filtered.length === 0 ? (
           <p className="mt-4 text-sm text-muted">
-            {isFilm ? "Aucun film avec ce genre." : "Aucune série avec ce genre."}
+            {onlySeen
+              ? isFilm
+                ? "Tu n'as vu aucun de ses films."
+                : "Tu n'as vu aucune de ses séries."
+              : isFilm
+                ? "Aucun film avec ce genre."
+                : "Aucune série avec ce genre."}
           </p>
         ) : (
           <>

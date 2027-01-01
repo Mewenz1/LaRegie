@@ -16,10 +16,8 @@ import { countrySlug, genreSlug } from "@/lib/slug";
 import {
   compareYearToGlobal,
   computeWatchedStats,
-  type ActorStat,
   type CountryStat,
   type DecadeStat,
-  type DirectorStat,
   type GenreStat,
   type SeriesWatching,
   type TitleHighlight,
@@ -237,32 +235,56 @@ function BandStat({
   );
 }
 
-function DirectorCard({ d, rank, noun }: { d: DirectorStat; rank: number; noun: string }) {
+function PeopleCard({
+  id,
+  name,
+  photo,
+  count,
+  average,
+  noun,
+  rank,
+  kind,
+}: {
+  id: number | null | undefined;
+  name: string;
+  photo: string | null | undefined;
+  count: number;
+  average: number | null;
+  noun: string;
+  rank?: number;
+  kind: MediaKind;
+}) {
   const inner = (
     <>
-      <span className={`stats-rank ${rank <= 3 ? "stats-rank-top" : ""}`}>
-        {String(rank).padStart(2, "0")}
-      </span>
-      <PersonAvatar name={d.name} photo={d.photo ?? null} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
-          {d.name}
+      {rank != null && (
+        <span className={`stats-rank absolute left-2 top-2 ${rank <= 3 ? "stats-rank-top" : ""}`}>
+          {String(rank).padStart(2, "0")}
         </span>
-        <span className="mt-1 flex items-center gap-1.5 text-[11px] tabular-nums text-faint">
+      )}
+      <PersonAvatar name={name} photo={photo ?? null} className="h-20 w-20 sm:h-24 sm:w-24" />
+      <span className="mt-2 w-full min-w-0 text-center">
+        <span className="block truncate text-[13px] font-semibold leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
+          {name}
+        </span>
+        <span className="mt-1 flex items-center justify-center gap-1.5 text-[11px] tabular-nums text-faint">
           <span>
-            {d.count.toLocaleString("fr-FR")} {noun}
-            {d.count > 1 ? "s" : ""}
+            {count.toLocaleString("fr-FR")} {noun}
+            {count > 1 ? "s" : ""}
           </span>
-          <RatingPill average={d.average} />
+          <RatingPill average={average} />
         </span>
       </span>
     </>
   );
   const className =
-    "group flex items-center gap-2.5 rounded-2xl border border-line-soft bg-inset px-2.5 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised";
-  if (d.id != null) {
+    "group relative flex flex-col items-center rounded-2xl border border-line-soft bg-inset px-2.5 pb-3 pt-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised";
+  if (id != null) {
     return (
-      <Link href={`/personnes/${d.id}`} aria-label={`Voir la fiche de ${d.name}`} className={className}>
+      <Link
+        href={`/personnes/${id}?type=${kind}&vus=1`}
+        aria-label={`Voir ${kind === "film" ? "les films" : "les séries"} vus de ${name}`}
+        className={className}
+      >
         {inner}
       </Link>
     );
@@ -371,50 +393,6 @@ function TasteRow({ item, href }: { item: GenreStat; href: string }) {
       </span>
     </Link>
   );
-}
-
-function PeopleRow({
-  id,
-  name,
-  photo,
-  count,
-  average,
-  noun,
-}: {
-  id: number | null | undefined;
-  name: string;
-  photo: string | null | undefined;
-  count: number;
-  average: number | null;
-  noun: string;
-}) {
-  const inner = (
-    <>
-      <PersonAvatar name={name} photo={photo ?? null} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
-          {name}
-        </span>
-        <span className="mt-1 flex items-center gap-1.5 text-[11px] tabular-nums text-faint">
-          <RatingPill average={average} />
-          <span>
-            {count.toLocaleString("fr-FR")} {noun}
-            {count > 1 ? "s" : ""}
-          </span>
-        </span>
-      </span>
-    </>
-  );
-  const className =
-    "group flex items-center gap-3 rounded-2xl border border-line-soft bg-inset px-2.5 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised";
-  if (id != null) {
-    return (
-      <Link href={`/personnes/${id}`} aria-label={`Voir la fiche de ${name}`} className={className}>
-        {inner}
-      </Link>
-    );
-  }
-  return <div className={className}>{inner}</div>;
 }
 
 function HighlightCard({
@@ -688,9 +666,11 @@ export async function StatsReport({
   const seasonYears = [...seasonYearMap.entries()].sort((a, b) => a[0] - b[0]);
   const maxSeasonYear = Math.max(1, ...seasonYears.map(([, count]) => count));
 
-  const directorFavorites: DirectorStat[] = stats.directorFavorites;
-  const actors: ActorStat[] = stats.actors;
+  const actors = stats.actors;
   const topGenre = stats.genres[0] ?? null;
+  // Les genres ouvrent les titres vus de ce genre (page Vus filtrée).
+  const seenGenreHref = (name: string) =>
+    `${vusHref}${isFilm ? "?" : "&"}genre=${genreSlug(name)}`;
   const topCountry = stats.countries[0] ?? null;
   const topDecade = [...stats.decades].sort((a, b) => b.count - a.count)[0] ?? null;
 
@@ -891,7 +871,7 @@ export async function StatsReport({
                 <div className="relative">
                   <div className="flex flex-wrap gap-2">
                     {topGenre && (
-                      <Link href={`${base}/genre/${genreSlug(topGenre.name)}`} className="chip px-3 py-1.5 text-[11px] hover:border-accent/60">
+                      <Link href={seenGenreHref(topGenre.name)} className="chip px-3 py-1.5 text-[11px] hover:border-accent/60">
                         <span className="text-faint">Genre</span>
                         <span className="font-semibold text-fg">{topGenre.name}</span>
                       </Link>
@@ -992,45 +972,56 @@ export async function StatsReport({
                         <Link
                           key={s.tmdbId}
                           href={`/series/${s.tmdbId}`}
-                          className="group block rounded-2xl border border-line-soft bg-inset px-3 py-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                          className="group flex gap-3 rounded-2xl border border-line-soft bg-inset p-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
                         >
-                          <div className="flex items-center justify-between gap-3">
-                            <span className="min-w-0 truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
-                              {s.title}
+                          <span className="relative block aspect-[2/3] w-12 shrink-0 self-center overflow-hidden rounded-lg border border-line bg-raised">
+                            <Poster
+                              title={s.title}
+                              poster={s.poster}
+                              kindLabel="Série"
+                              tmdbId={s.tmdbId}
+                              kind="tv"
+                            />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="min-w-0 truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
+                                {s.title}
+                              </span>
+                              <span className="shrink-0 rounded-pill bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">
+                                {s.state === "watching" ? "En cours" : "À l'arrêt"}
+                              </span>
                             </span>
-                            <span className="shrink-0 rounded-pill bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">
-                              {s.state === "watching" ? "En cours" : "À l'arrêt"}
-                            </span>
-                          </div>
-                          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-muted">
-                            <span>
-                              {s.watchedSeasons > 0
-                                ? `${s.watchedSeasons}${s.totalSeasons != null ? ` / ${s.totalSeasons}` : ""} saison${pl(s.watchedSeasons)}`
-                                : "Aucune saison notée"}
-                            </span>
-                            {s.totalEpisodes != null && (
+                            <span className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-muted">
                               <span>
-                                {s.watchedEpisodes} / {s.totalEpisodes} épisodes
+                                {s.watchedSeasons > 0
+                                  ? `${s.watchedSeasons}${s.totalSeasons != null ? ` / ${s.totalSeasons}` : ""} saison${pl(s.watchedSeasons)}`
+                                  : "Aucune saison notée"}
+                              </span>
+                              {s.totalEpisodes != null && (
+                                <span>
+                                  {s.watchedEpisodes} / {s.totalEpisodes} épisodes
+                                </span>
+                              )}
+                            </span>
+                            {pct != null && (
+                              <span className="mt-2 block h-[6px] w-full overflow-hidden rounded-full bg-raised">
+                                <span
+                                  className="block h-full rounded-full"
+                                  style={{
+                                    width: `${Math.max(4, pct)}%`,
+                                    backgroundImage: "var(--gradient-bar)",
+                                    boxShadow: "0 0 10px color-mix(in srgb, var(--color-accent) 45%, transparent)",
+                                  }}
+                                />
                               </span>
                             )}
-                          </div>
-                          {pct != null && (
-                            <span className="mt-2 block h-[6px] w-full overflow-hidden rounded-full bg-raised">
-                              <span
-                                className="block h-full rounded-full"
-                                style={{
-                                  width: `${Math.max(4, pct)}%`,
-                                  backgroundImage: "var(--gradient-bar)",
-                                  boxShadow: "0 0 10px color-mix(in srgb, var(--color-accent) 45%, transparent)",
-                                }}
-                              />
-                            </span>
-                          )}
-                          {s.remainingEpisodes != null && s.remainingEpisodes > 0 && (
-                            <p className="mt-1.5 text-[11px] tabular-nums text-faint">
-                              Reste {s.remainingEpisodes} épisode{pl(s.remainingEpisodes)}.
-                            </p>
-                          )}
+                            {s.remainingEpisodes != null && s.remainingEpisodes > 0 && (
+                              <span className="mt-1 block text-[11px] tabular-nums text-faint">
+                                Reste {s.remainingEpisodes} épisode{pl(s.remainingEpisodes)}.
+                              </span>
+                            )}
+                          </span>
                         </Link>
                       );
                     })}
@@ -1058,20 +1049,48 @@ export async function StatsReport({
               className="mt-4"
               right={<span className="text-[11px] tabular-nums text-faint">Top {topSeries.length}</span>}
             >
-              <div className="mt-3">
+              <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {topSeries.map((s, i) => (
-                  <Bar
+                  <Link
                     key={s.tmdbId}
-                    rank={i + 1}
-                    label={s.title}
-                    count={s.watchedEpisodes}
-                    max={topSeries[0].watchedEpisodes}
-                    average={s.rating}
                     href={`/series/${s.tmdbId}`}
-                  />
+                    aria-label={`Voir la fiche de ${s.title}`}
+                    className="stats-poster-card group"
+                  >
+                    <span className="relative block aspect-[2/3] w-full">
+                      <Poster
+                        title={s.title}
+                        poster={s.poster}
+                        kindLabel="Série"
+                        tmdbId={s.tmdbId}
+                        kind="tv"
+                      />
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-night via-night/45 to-transparent"
+                    />
+                    <span className="absolute left-2.5 top-2.5 rounded-pill border border-white/15 bg-night/70 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-fg backdrop-blur">
+                      #{i + 1}
+                    </span>
+                    <span className="absolute inset-x-0 bottom-0 p-3">
+                      <span className="block font-display text-[15px] uppercase leading-[1.02] text-fg">
+                        {s.title}
+                      </span>
+                      <span className="mt-1.5 block text-[11px] font-semibold tabular-nums text-accent">
+                        {s.watchedEpisodes.toLocaleString("fr-FR")} épisode{pl(s.watchedEpisodes)} vu
+                        {pl(s.watchedEpisodes)}
+                      </span>
+                      {s.rating != null && (
+                        <span className="mt-0.5 block text-[10px] tabular-nums text-muted">
+                          Ta note : {(s.rating / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5
+                        </span>
+                      )}
+                    </span>
+                  </Link>
                 ))}
               </div>
-              <p className="mt-3 px-2 text-[11px] text-faint">
+              <p className="mt-3 text-[11px] text-faint">
                 Nombre d&apos;épisodes vus (ou de la série si tu l&apos;as vue en entier), avec ta note.
               </p>
             </Panel>
@@ -1100,18 +1119,33 @@ export async function StatsReport({
 
           {isFilm && stats.recentReleases.length > 0 && (
             <Panel id="stats-recent-releases" title="Sortis récemment que tu as vus" className="mt-4">
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {stats.recentReleases.map((r) => (
                   <Link
                     key={r.tmdbId}
                     href={`/films/${r.tmdbId}`}
-                    className="group flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-line-soft bg-inset px-3 py-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                    aria-label={`Voir la fiche de ${r.title}`}
+                    className="group flex items-center gap-3 rounded-2xl border border-line-soft bg-inset p-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
                   >
-                    <span className="min-w-0 truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
-                      {r.title}
+                    <span className="relative block aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-lg border border-line bg-raised sm:w-14">
+                      <Poster
+                        title={r.title}
+                        poster={r.poster}
+                        kindLabel="Film"
+                        year={r.year}
+                        tmdbId={r.tmdbId}
+                        kind="film"
+                      />
                     </span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-faint">
-                      Sorti le {formatDate(r.theatricalDate)} · vu le {formatDate(r.watchedAt)}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
+                        {r.title}
+                      </span>
+                      <span className="mt-1 block text-[11px] tabular-nums leading-snug text-faint">
+                        Sorti le {formatDate(r.theatricalDate)}
+                        <br />
+                        Vu le {formatDate(r.watchedAt)}
+                      </span>
                     </span>
                   </Link>
                 ))}
@@ -1132,7 +1166,7 @@ export async function StatsReport({
                   </p>
                   <div className="mt-2 space-y-2">
                     {stats.genreTastes.loved.map((g) => (
-                      <TasteRow key={g.name} item={g} href={`${base}/genre/${genreSlug(g.name)}`} />
+                      <TasteRow key={g.name} item={g} href={seenGenreHref(g.name)} />
                     ))}
                   </div>
                 </div>
@@ -1144,7 +1178,7 @@ export async function StatsReport({
                     </p>
                     <div className="mt-2 space-y-2">
                       {stats.genreTastes.disliked.map((g) => (
-                        <TasteRow key={g.name} item={g} href={`${base}/genre/${genreSlug(g.name)}`} />
+                        <TasteRow key={g.name} item={g} href={seenGenreHref(g.name)} />
                       ))}
                     </div>
                   </div>
@@ -1154,77 +1188,82 @@ export async function StatsReport({
               <p className="mt-3 text-sm text-muted">Note au moins 2 titres dans un genre pour comparer tes notes.</p>
             )}
             <p className="mt-3 text-[11px] text-faint">
-              Genres avec au moins 2 titres notés. Note moyenne et nombre de {noun}s vus.
+              Genres avec au moins 2 titres notés. Le plus haut tient compte de la note moyenne et du nombre de
+              titres vus. Clique sur un genre pour voir tes {noun}s vus de ce genre.
             </p>
           </Panel>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <Panel
-              id="stats-favorites"
-              title={isFilm ? "Réalisateurs fétiches" : "Créateurs fétiches"}
-              right={
-                <span className="text-[11px] tabular-nums text-faint">
-                  {directorFavorites.length} vu{directorFavorites.length > 1 ? "s" : ""} au moins 2 fois
-                </span>
-              }
-            >
-              {directorFavorites.length > 0 ? (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {directorFavorites.map((d) => (
-                    <PeopleRow
-                      key={d.name}
-                      id={d.id}
-                      name={d.name}
-                      photo={d.photo}
-                      count={d.count}
-                      average={d.average}
-                      noun={noun}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 text-sm text-muted">
-                  Aucun {isFilm ? "réalisateur" : "créateur"} vu plusieurs fois pour l&apos;instant.
-                </p>
-              )}
-              <p className="mt-3 text-[11px] text-faint">
-                Ceux que tu as vus au moins 2 fois, du plus vu au moins vu, avec ta note moyenne.
-              </p>
-            </Panel>
+          <Panel
+            id="stats-directors"
+            title={isFilm ? "Réalisateurs les plus vus" : "Créateurs les plus vus"}
+            className="mt-4"
+            right={
+              stats.directors.length > 0 ? (
+                <span className="text-[11px] tabular-nums text-faint">Top {stats.directors.length}</span>
+              ) : undefined
+            }
+          >
+            {stats.directors.length > 0 ? (
+              <div className="stats-stagger mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                {stats.directors.map((d, i) => (
+                  <PeopleCard
+                    key={d.name}
+                    id={d.id}
+                    name={d.name}
+                    photo={d.photo}
+                    count={d.count}
+                    average={d.average}
+                    noun={noun}
+                    rank={i + 1}
+                    kind={kind}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">Aucun nom enregistré pour ces titres.</p>
+            )}
+            <p className="mt-3 text-[11px] text-faint">
+              Du plus vu au moins vu, avec ta note moyenne. Clique sur une personne pour voir tes {noun}s vus avec
+              elle.
+            </p>
+          </Panel>
 
-            <Panel
-              id="stats-actors"
-              title="Acteurs fétiches"
-              right={
-                actors.length > 0 ? (
-                  <span className="text-[11px] tabular-nums text-faint">Top {Math.min(8, actors.length)}</span>
-                ) : undefined
-              }
-            >
-              {actors.length > 0 ? (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {actors.slice(0, 8).map((a) => (
-                    <PeopleRow
-                      key={a.name}
-                      id={a.id}
-                      name={a.name}
-                      photo={a.photo}
-                      count={a.count}
-                      average={a.average}
-                      noun={noun}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 text-sm text-muted">
-                  Aucune donnée de casting pour tes {noun}s pour l&apos;instant.
-                </p>
-              )}
-              <p className="mt-3 text-[11px] text-faint">
-                Acteurs principaux (5 par titre) les plus présents dans tes {noun}s vus, avec ta note moyenne.
+          <Panel
+            id="stats-actors"
+            title="Acteurs fétiches"
+            className="mt-4"
+            right={
+              actors.length > 0 ? (
+                <span className="text-[11px] tabular-nums text-faint">Top {actors.length}</span>
+              ) : undefined
+            }
+          >
+            {actors.length > 0 ? (
+              <div className="stats-stagger mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                {actors.map((a, i) => (
+                  <PeopleCard
+                    key={a.name}
+                    id={a.id}
+                    name={a.name}
+                    photo={a.photo}
+                    count={a.count}
+                    average={a.average}
+                    noun={noun}
+                    rank={i + 1}
+                    kind={kind}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">
+                Aucune donnée de casting pour tes {noun}s pour l&apos;instant.
               </p>
-            </Panel>
-          </div>
+            )}
+            <p className="mt-3 text-[11px] text-faint">
+              Acteurs principaux (5 par titre) les plus présents dans tes {noun}s vus, avec ta note moyenne. Clique
+              sur une personne pour voir tes {noun}s vus avec elle.
+            </p>
+          </Panel>
 
           {cards.length > 0 && (
             <Panel
@@ -1279,7 +1318,7 @@ export async function StatsReport({
                       count={g.count}
                       max={maxGenre}
                       average={g.average}
-                      href={`${base}/genre/${genreSlug(g.name)}`}
+                      href={seenGenreHref(g.name)}
                     />
                   ))}
                 </div>
@@ -1288,25 +1327,6 @@ export async function StatsReport({
               )}
               <p className="mt-3 px-2 text-[11px] text-faint">Nombre de {noun}s et ta note moyenne par genre.</p>
             </Panel>
-
-            {isFilm && (
-              <Panel
-                id="stats-directors"
-                title="Réalisateurs les plus vus"
-                right={<span className="text-[11px] tabular-nums text-faint">Top {Math.min(10, stats.directors.length)}</span>}
-              >
-                {stats.directors.length > 0 ? (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {stats.directors.map((d, i) => (
-                      <DirectorCard key={d.name} d={d} rank={i + 1} noun={noun} />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mt-3 text-sm text-muted">Aucun nom enregistré pour ces titres.</p>
-                )}
-                <p className="mt-3 text-[11px] text-faint">Avec ta note moyenne pour chacun.</p>
-              </Panel>
-            )}
 
             <Panel
               id="stats-countries"

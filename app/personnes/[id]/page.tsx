@@ -48,8 +48,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function PersonPage({ params, searchParams }: PageProps) {
   const id = parsePersonId((await params).id);
   if (!id) notFound();
-  const kind = parseKind((await searchParams).type);
+  const sp = await searchParams;
+  const kind = parseKind(sp.type);
   const isFilm = kind === "film";
+  const rawVus = Array.isArray(sp.vus) ? sp.vus[0] : sp.vus;
+  const onlySeen = rawVus === "1";
 
   if (!hasTmdbKey()) {
     return (
@@ -121,7 +124,7 @@ export default async function PersonPage({ params, searchParams }: PageProps) {
             La filmographie ne répond pas pour le moment. Réessaie plus tard.
           </p>
         ) : (
-          <PersonFilmography items={items} kind={kind} seenIds={seenIds} />
+          <PersonFilmography items={items} kind={kind} seenIds={seenIds} initialOnlySeen={onlySeen} />
         )}
       </div>
     </main>
