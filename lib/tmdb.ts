@@ -183,6 +183,7 @@ type DetailResponse = {
     crew?: { id?: number; job: string; name: string; profile_path?: string | null }[];
   };
   runtime?: number | null;
+  episode_run_time?: number[] | null;
   number_of_seasons?: number | null;
   number_of_episodes?: number | null;
   status?: string | null;
@@ -257,6 +258,8 @@ export type TmdbTitle = {
   cast: TmdbPersonCredit[];
   /** Durée du film en minutes (null pour une série ou si TMDB ne la donne pas). */
   runtime: number | null;
+  /** Durée moyenne d'un épisode en minutes (séries), ou null. */
+  episodeRuntime?: number | null;
   /** Nombre de saisons d'une série (null pour un film). */
   seasons: number | null;
   /** Liste des saisons numérotées (sans les spéciaux), pour la note par saison. */
@@ -371,6 +374,8 @@ function normalizeDetail(d: DetailResponse, kind: MediaKind): TmdbTitle {
     creators,
     cast,
     runtime: kind === "film" && (d.runtime ?? 0) > 0 ? (d.runtime as number) : null,
+    episodeRuntime:
+      kind === "tv" ? ((d.episode_run_time ?? []).find((n) => typeof n === "number" && n > 0) ?? null) : null,
     seasons: kind === "tv" && (d.number_of_seasons ?? 0) > 0 ? (d.number_of_seasons as number) : null,
     seasonList: kind === "tv" ? seasonListOf(d, d.number_of_seasons ?? 0) : [],
     episodes: kind === "tv" && (d.number_of_episodes ?? 0) > 0 ? (d.number_of_episodes as number) : null,
@@ -460,7 +465,7 @@ function statsExtrasTtl(kind: MediaKind): number {
 
 /** Petite ligne de cache propre aux statistiques (quelques centaines d'octets). */
 function statsExtraKey(kind: MediaKind, id: number): string {
-  return `stats-extra:v1:${kind}:${id}`;
+  return `stats-extra:v2:${kind}:${id}`;
 }
 
 // Cache mémoire des données de statistiques : évite toute requête à la base
@@ -492,6 +497,7 @@ function extraFromTitle(kind: MediaKind, id: number, d: TmdbTitle): TitleExtra {
     seasons: d.seasons,
     seasonEpisodes: d.seasonList.map((s) => ({ number: s.number, episodes: s.episodes })),
     theatricalDate: d.theatricalDate ?? null,
+    episodeRuntime: d.episodeRuntime ?? null,
     directorId: d.directorId ?? director?.id ?? null,
     directorPhoto: director?.photo ?? null,
     cast: d.cast.slice(0, 5).map((c) => ({ id: c.id, name: c.name, photo: c.photo })),

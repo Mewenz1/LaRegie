@@ -500,9 +500,13 @@ export async function StatsReport({
     const [seasonRows, ownerId] = await Promise.all([
       profileId
         ? db.seasonEntry
-            .findMany({ where: { profileId }, select: { tmdbId: true, season: true, watchedAt: true } })
-            .catch(() => [] as { tmdbId: number; season: number; watchedAt: string | null }[])
-        : Promise.resolve([] as { tmdbId: number; season: number; watchedAt: string | null }[]),
+            .findMany({ where: { profileId }, select: { tmdbId: true, season: true, watchedAt: true, rating: true } })
+            .catch(
+              () => [] as { tmdbId: number; season: number; watchedAt: string | null; rating: number | null }[],
+            )
+        : Promise.resolve(
+            [] as { tmdbId: number; season: number; watchedAt: string | null; rating: number | null }[],
+          ),
       getOwnerId().catch(() => null),
     ]);
     const episodeRows = ownerId
@@ -532,8 +536,12 @@ export async function StatsReport({
     const completeIds = entryRows
       .filter((r) => !r.watching && !r.stopped && !r.autoWatching && !r.untracked)
       .map((r) => r.tmdbId);
+    // Séries marquées En cours ou À l'arrêt (page Mes séries).
+    const active = entryRows
+      .filter((r) => r.watching || r.stopped)
+      .map((r) => ({ tmdbId: r.tmdbId, state: (r.watching ? "watching" : "stopped") as "watching" | "stopped" }));
     if (year == null) {
-      series = { seasons: seasonRows, episodes, completeIds };
+      series = { seasons: seasonRows, episodes, completeIds, active };
       allSeries = series;
     } else {
       series = {
@@ -541,8 +549,9 @@ export async function StatsReport({
         episodes: episodeRows
           .filter((r) => r.createdAt.getFullYear() === year)
           .map((r) => ({ tmdbId: r.tmdbId, season: r.season, episode: r.episode })),
+        active,
       };
-      allSeries = { seasons: seasonRows, episodes, completeIds };
+      allSeries = { seasons: seasonRows, episodes, completeIds, active };
     }
   }
   const stats = computeWatchedStats(entries, kind, extras, series);
@@ -641,6 +650,34 @@ export async function StatsReport({
             : "",
     },
   ].filter((c) => c.highlight != null);
+
+  // Page séries : cartes records propres aux séries (pas de « vu le plus de fois »).
+  const cards = isFilm
+    ? highlightCards
+    : [
+        ...highlightCards.filter((c) => c.label !== "Vu le plus de fois"),
+        ...(highlights.mostSeasons && highlights.mostSeasons.seasons != null
+          ? [
+              {
+                label: "Le plus de saisons",
+                highlight: highlights.mostSeasons,
+                metric: `${highlights.mostSeasons.seasons.toLocaleString("fr-FR")} saisons`,
+              },
+            ]
+          : []),
+      ];
+
+  const pl = (n: number) => (n > 1 ? "s" : "");
+  // Page séries : séries en cours / à l'arrêt, plus grandes séries, saisons terminées par année.
+  const activeSeries = stats.seriesProgress.filter((s) => s.state !== "done");
+  const topSeries = stats.seriesProgress.filter((s) => s.watchedEpisodes > 0).slice(0, 8);
+  const seasonYearMap = new Map<number, number>();
+  for (const row of series?.seasons ?? []) {
+    const m = row.watchedAt ? /^(\d{4})-/.exec(row.watchedAt) : null;
+    if (m) seasonYearMap.set(Number(m[1]), (seasonYearMap.get(Number(m[1])) ?? 0) + 1);
+  }
+  const seasonYears = [...seasonYearMap.entries()].sort((a, b) => a[0] - b[0]);
+  const maxSeasonYear = Math.max(1, ...seasonYears.map(([, count]) => count));
 
   const directorFavorites: DirectorStat[] = stats.directorFavorites;
   const actors: ActorStat[] = stats.actors;
@@ -791,6 +828,12 @@ export async function StatsReport({
                   raw={stats.watchedEpisodes > 0 ? stats.watchedEpisodes : null}
                 />
                 <BandStat
+                  label="Heures visionnées"
+                  value={stats.watchHours > 0 ? `${stats.watchHours.toLocaleString("fr-FR")} h` : "—"}
+                  raw={stats.watchHours > 0 ? stats.watchHours : null}
+                  suffix=" h"
+                />
+                <BandStat
                   label="Note moyenne"
                   value={formatStars(stats.average)}
                   raw={stats.average != null ? stats.average / 2 : null}
@@ -798,7 +841,6 @@ export async function StatsReport({
                   suffix=" / 5"
                   accent
                 />
-                <BandStat label="Coups de cœur" value={stats.favorites.toLocaleString("fr-FR")} raw={stats.favorites} />
                 <BandStat
                   label="Séries terminées"
                   value={stats.finishedSeries > 0 ? stats.finishedSeries.toLocaleString("fr-FR") : "—"}
@@ -887,6 +929,227 @@ export async function StatsReport({
               </p>
             )}
           </Panel>
+
+          {!isFilm && (
+            <Panel
+              id="stats-progress"
+              title="Où tu en es"
+              className="mt-4"
+              accent
+              right={
+                <span className="text-[11px] tabular-nums text-faint">
+                  {stats.count > 0 ? `${stats.finishedSeries} terminée${pl(stats.finishedSeries)} sur ${stats.count}` : undefined}
+                </span>
+              }
+            >
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {[
+                  { label: "Terminées", value: stats.finishedSeries },
+                  { label: "En cours", value: stats.watchingSeries },
+                  { label: "À l'arrêt", value: stats.stoppedSeries },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-2xl border border-line-soft bg-inset px-3 py-2.5">
+                    <p className="label text-faint">{item.label}</p>
+                    <p className="mt-1.5 font-display text-[22px] leading-none text-fg tabular-nums">
+                      <CountUp value={item.value} />
+                    </p>
+                  </div>
+                ))}
+              </div>
+              {activeSeries.length > 0 ? (
+                <>
+                  {stats.episodesRemaining > 0 && (
+                    <p className="mt-4 text-[13px] leading-relaxed text-fg">
+                      Il te reste{" "}
+                      <strong className="text-accent">
+                        {stats.episodesRemaining.toLocaleString("fr-FR")} épisode{pl(stats.episodesRemaining)}
+                      </strong>{" "}
+                      pour finir les séries que tu suis.
+                    </p>
+                  )}
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {activeSeries.map((s) => {
+                      const pct =
+                        s.totalEpisodes != null && s.totalEpisodes > 0
+                          ? Math.min(100, Math.round((s.watchedEpisodes / s.totalEpisodes) * 100))
+                          : null;
+                      return (
+                        <Link
+                          key={s.tmdbId}
+                          href={`/series/${s.tmdbId}`}
+                          className="group block rounded-2xl border border-line-soft bg-inset px-3 py-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="min-w-0 truncate text-[13px] font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
+                              {s.title}
+                            </span>
+                            <span className="shrink-0 rounded-pill bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">
+                              {s.state === "watching" ? "En cours" : "À l'arrêt"}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-muted">
+                            <span>
+                              {s.watchedSeasons > 0
+                                ? `${s.watchedSeasons}${s.totalSeasons != null ? ` / ${s.totalSeasons}` : ""} saison${pl(s.watchedSeasons)}`
+                                : "Aucune saison notée"}
+                            </span>
+                            {s.totalEpisodes != null && (
+                              <span>
+                                {s.watchedEpisodes} / {s.totalEpisodes} épisodes
+                              </span>
+                            )}
+                          </div>
+                          {pct != null && (
+                            <span className="mt-2 block h-[6px] w-full overflow-hidden rounded-full bg-raised">
+                              <span
+                                className="block h-full rounded-full"
+                                style={{
+                                  width: `${Math.max(4, pct)}%`,
+                                  backgroundImage: "var(--gradient-bar)",
+                                  boxShadow: "0 0 10px color-mix(in srgb, var(--color-accent) 45%, transparent)",
+                                }}
+                              />
+                            </span>
+                          )}
+                          {s.remainingEpisodes != null && s.remainingEpisodes > 0 && (
+                            <p className="mt-1.5 text-[11px] tabular-nums text-faint">
+                              Reste {s.remainingEpisodes} épisode{pl(s.remainingEpisodes)}.
+                            </p>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <p className="mt-4 text-sm text-muted">
+                  {stats.count > 0
+                    ? "Aucune série en cours : toutes celles que tu as commencées sont marquées comme terminées."
+                    : "Ajoute des séries vues pour suivre ton avancement."}
+                </p>
+              )}
+              <p className="mt-3 text-[11px] text-faint">
+                Séries marquées « En cours » ou « À l&apos;arrêt » sur la page Mes séries, avec les épisodes vus et ceux
+                qu&apos;il reste (total des épisodes TMDB).
+              </p>
+            </Panel>
+          )}
+
+          {!isFilm && topSeries.length > 0 && (
+            <Panel
+              id="stats-biggest"
+              title="Tes plus grandes séries"
+              className="mt-4"
+              right={<span className="text-[11px] tabular-nums text-faint">Top {topSeries.length}</span>}
+            >
+              <div className="mt-3">
+                {topSeries.map((s, i) => (
+                  <Bar
+                    key={s.tmdbId}
+                    rank={i + 1}
+                    label={s.title}
+                    count={s.watchedEpisodes}
+                    max={topSeries[0].watchedEpisodes}
+                    average={s.rating}
+                    href={`/series/${s.tmdbId}`}
+                  />
+                ))}
+              </div>
+              <p className="mt-3 px-2 text-[11px] text-faint">
+                Nombre d&apos;épisodes vus (ou de la série si tu l&apos;as vue en entier), avec ta note.
+              </p>
+            </Panel>
+          )}
+
+          {!isFilm && stats.seasonRatings.count > 0 && (
+            <Panel
+              id="stats-season-ratings"
+              title="Notes par saison"
+              className="mt-4"
+              right={
+                <span className="text-[11px] tabular-nums text-faint">
+                  {stats.seasonRatings.count} saison{pl(stats.seasonRatings.count)} notée
+                  {pl(stats.seasonRatings.count)}
+                  {stats.seasonRatings.average != null && ` · ${formatStars(stats.seasonRatings.average)} en moyenne`}
+                </span>
+              }
+            >
+              {stats.seasonRatings.byNumber.length > 0 && (
+                <div className="mt-3">
+                  {stats.seasonRatings.byNumber.map((row) => (
+                    <Bar
+                      key={row.season}
+                      label={`Saison ${row.season}`}
+                      count={row.count}
+                      max={Math.max(1, ...stats.seasonRatings.byNumber.map((r) => r.count))}
+                      average={row.average}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="stats-taste-box">
+                  <p className="stats-taste-title">
+                    <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-up" />
+                    Tes saisons préférées
+                  </p>
+                  <div className="mt-2 space-y-2">
+                    {stats.seasonRatings.best.map((s, i) => (
+                      <Link
+                        key={`${s.tmdbId}-${s.season}`}
+                        href={`/series/${s.tmdbId}`}
+                        className="group flex items-center justify-between gap-2 rounded-xl border border-transparent bg-night/25 px-3 py-2 text-[13px] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <span className={`stats-rank ${i < 3 ? "stats-rank-top" : ""}`}>
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
+                              {s.title}
+                            </span>
+                            <span className="text-[11px] text-faint">Saison {s.season}</span>
+                          </span>
+                        </span>
+                        <RatingPill average={s.rating} />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+                {stats.seasonRatings.worst.length > 0 && (
+                  <div className="stats-taste-box">
+                    <p className="stats-taste-title">
+                      <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-down" />
+                      Celles que tu as le moins aimées
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      {stats.seasonRatings.worst.map((s) => (
+                        <Link
+                          key={`${s.tmdbId}-${s.season}`}
+                          href={`/series/${s.tmdbId}`}
+                          className="group flex items-center justify-between gap-2 rounded-xl border border-transparent bg-night/25 px-3 py-2 text-[13px] transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-raised"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent/60" />
+                            <span className="min-w-0">
+                              <span className="block truncate font-semibold text-fg transition-colors duration-200 group-hover:text-accent">
+                                {s.title}
+                              </span>
+                              <span className="text-[11px] text-faint">Saison {s.season}</span>
+                            </span>
+                          </span>
+                          <RatingPill average={s.rating} />
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <p className="mt-3 text-[11px] text-faint">
+                Notes que tu as données aux saisons (page de la série), et ta note moyenne par numéro de saison.
+              </p>
+            </Panel>
+          )}
 
           {isFilm && (
             <Panel
@@ -1037,10 +1300,14 @@ export async function StatsReport({
             </Panel>
           </div>
 
-          {highlightCards.length > 0 && (
-            <Panel id="stats-highlights" title="Records et extrémités" className="mt-4">
+          {cards.length > 0 && (
+            <Panel
+              id="stats-highlights"
+              title={isFilm ? "Records et extrémités" : "Records de tes séries"}
+              className="mt-4"
+            >
               <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                {highlightCards.map((h) =>
+                {cards.map((h) =>
                   h.highlight ? (
                     <HighlightCard
                       key={h.label}
@@ -1126,20 +1393,23 @@ export async function StatsReport({
               <p className="mt-3 text-[11px] text-faint">Part de tes {noun}s par pays.</p>
             </Panel>
 
-            <Panel
-              id="stats-decades"
-              title="Décennies"
-              right={<span className="text-[11px] tabular-nums text-faint">{stats.decades.length} décennie{stats.decades.length > 1 ? "s" : ""}</span>}
-            >
-              {stats.decades.length > 0 ? (
-                <DecadeColumns items={stats.decades} max={maxDecade} />
-              ) : (
-                <p className="mt-3 text-sm text-muted">Années inconnues.</p>
-              )}
-              <p className="mt-3 text-[11px] text-faint">Année de sortie de tes {noun}s.</p>
-            </Panel>
+            {isFilm && (
+              <Panel
+                id="stats-decades"
+                title="Décennies"
+                right={<span className="text-[11px] tabular-nums text-faint">{stats.decades.length} décennie{stats.decades.length > 1 ? "s" : ""}</span>}
+              >
+                {stats.decades.length > 0 ? (
+                  <DecadeColumns items={stats.decades} max={maxDecade} />
+                ) : (
+                  <p className="mt-3 text-sm text-muted">Années inconnues.</p>
+                )}
+                <p className="mt-3 text-[11px] text-faint">Année de sortie de tes {noun}s.</p>
+              </Panel>
+            )}
           </div>
 
+          {isFilm ? (
           <Panel id="stats-watch" title="Année de visionnage" className="mt-4">
             {stats.dated > 0 ? (
               <>
@@ -1190,8 +1460,42 @@ export async function StatsReport({
               </p>
             )}
           </Panel>
+          ) : seasonYears.length > 0 ? (
+            <Panel
+              id="stats-season-years"
+              title="Saisons terminées par année"
+              className="mt-4"
+              right={
+                <span className="text-[11px] tabular-nums text-faint">
+                  {seasonYears.reduce((sum, [, count]) => sum + count, 0)} saison
+                  {pl(seasonYears.reduce((sum, [, count]) => sum + count, 0))} datée
+                  {pl(seasonYears.reduce((sum, [, count]) => sum + count, 0))}
+                </span>
+              }
+            >
+              <div className="mt-3 space-y-2">
+                {seasonYears.map(([y, count]) => (
+                  <Bar
+                    key={y}
+                    label={y.toLocaleString("fr-FR")}
+                    count={count}
+                    max={maxSeasonYear}
+                    href={year == null ? `/stats/${y}?type=tv` : undefined}
+                  />
+                ))}
+              </div>
+              {year == null && (
+                <p className="mt-3 text-[11px] text-faint">
+                  Clique sur une année pour voir ses statistiques.
+                </p>
+              )}
+              <p className="mt-3 text-[11px] text-faint">
+                Saisons dont tu as enregistré la date de fin sur la page d&apos;une série.
+              </p>
+            </Panel>
+          ) : null}
 
-          {stats.countryCodes.length > 0 && (
+          {isFilm && stats.countryCodes.length > 0 && (
             <Panel
               id="stats-map"
               title="Carte des pays"

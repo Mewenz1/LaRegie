@@ -348,6 +348,99 @@ describe("statistiques des titres vus", () => {
     expect(seriesStats.finishedSeries).toBe(1);
   });
 
+  test("statistiques de séries : avancement, épisodes restants, notes de saisons", () => {
+    const extra = (partial: Partial<TitleExtra> & { tmdbId: number }): TitleExtra => ({
+      popularity: 0,
+      voteAverage: 0,
+      voteCount: 0,
+      runtime: null,
+      episodes: null,
+      seasons: null,
+      directorId: null,
+      directorPhoto: null,
+      cast: [],
+      ...partial,
+    });
+    const extras = new Map<number, TitleExtra>([
+      [
+        1,
+        extra({
+          tmdbId: 1,
+          seasons: 2,
+          episodes: 16,
+          episodeRuntime: 40,
+          seasonEpisodes: [
+            { number: 1, episodes: 8 },
+            { number: 2, episodes: 8 },
+          ],
+        }),
+      ],
+      [
+        2,
+        extra({
+          tmdbId: 2,
+          seasons: 3,
+          episodes: 30,
+          episodeRuntime: 60,
+          seasonEpisodes: [
+            { number: 1, episodes: 10 },
+            { number: 2, episodes: 10 },
+            { number: 3, episodes: 10 },
+          ],
+        }),
+      ],
+    ]);
+    const stats = computeWatchedStats(
+      [
+        entry({ tmdbId: 1, title: "A", rating: 8 }),
+        entry({ tmdbId: 2, title: "B", rating: 10 }),
+      ],
+      "tv",
+      extras,
+      {
+        seasons: [
+          { tmdbId: 1, season: 1, rating: 8 },
+          { tmdbId: 2, season: 1, rating: 6 },
+          { tmdbId: 2, season: 2, rating: 10 },
+        ],
+        episodes: [],
+        active: [{ tmdbId: 1, state: "watching" }],
+      },
+    );
+    expect(stats.watchedSeasons).toBe(3);
+    // A : saison 1 (8 épisodes). B : saisons 1 et 2 (20 épisodes).
+    expect(stats.watchedEpisodes).toBe(28);
+    expect(stats.finishedSeries).toBe(0);
+    expect(stats.watchingSeries).toBe(1);
+    expect(stats.stoppedSeries).toBe(0);
+    // A : 8 épisodes restants (16 - 8).
+    expect(stats.episodesRemaining).toBe(8);
+    // B (20 épisodes vus) devant A (8 épisodes vus).
+    expect(stats.seriesProgress.map((s) => [s.title, s.watchedEpisodes, s.totalEpisodes, s.state, s.remainingEpisodes])).toEqual([
+      ["B", 20, 30, "done", 10],
+      ["A", 8, 16, "watching", 8],
+    ]);
+    // Temps devant les séries : 8 × 40 min + 20 × 60 min = 1520 min, arrondi à 25 h.
+    expect(stats.watchHours).toBe(25);
+    expect(stats.highlights.mostSeasons?.ref.title).toBe("B");
+    expect(stats.highlights.mostSeasons?.seasons).toBe(3);
+    // Notes de saisons : 8, 6 et 10 sur 10.
+    expect(stats.seasonRatings.count).toBe(3);
+    expect(stats.seasonRatings.average).toBeCloseTo(8);
+    expect(stats.seasonRatings.best.map((s) => [s.title, s.season, s.rating])).toEqual([
+      ["B", 2, 10],
+      ["A", 1, 8],
+      ["B", 1, 6],
+    ]);
+    expect(stats.seasonRatings.worst).toEqual([]);
+    expect(stats.seasonRatings.byNumber).toEqual([
+      { season: 1, count: 2, average: 7 },
+      { season: 2, count: 1, average: 10 },
+    ]);
+    expect(stats.portrait).toContain("Tu suis 1 série en cours, avec 8 épisodes restants.");
+    expect(stats.portrait.some((s) => s.includes("ta mieux notée est la saison 2 de B"))).toBe(true);
+  });
+
   test("films vus au cinéma et sorties récentes", () => {
     const extra = (tmdbId: number, theatricalDate: string | null): TitleExtra => ({
       tmdbId,

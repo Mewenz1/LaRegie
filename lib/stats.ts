@@ -25,10 +25,39 @@ export type WatchMonth = { month: number; count: number };
 export type TitleRef = { tmdbId: number; title: string; year: number };
 /** Saison vue (séries) et épisode coché, pour les statistiques de séries. */
 export type SeriesWatching = {
-  seasons: { tmdbId: number; season: number; watchedAt?: string | null }[];
+  seasons: { tmdbId: number; season: number; watchedAt?: string | null; rating?: number | null }[];
   episodes: { tmdbId: number; season: number; episode: number }[];
   /** Séries vues en entier, sans saison enregistrée : toutes leurs saisons comptent. */
   completeIds?: number[];
+  /** Séries marquées « En cours » ou « À l'arrêt » sur la page Mes séries. */
+  active?: { tmdbId: number; state: "watching" | "stopped" }[];
+};
+
+/** Avancement d'une série : saisons et épisodes vus, épisodes restants. */
+export type SeriesProgress = {
+  tmdbId: number;
+  title: string;
+  poster: string | null;
+  rating: number | null;
+  watchedSeasons: number;
+  totalSeasons: number | null;
+  watchedEpisodes: number;
+  totalEpisodes: number | null;
+  /** « done » : série vue en entier (ou sans suivi en cours). */
+  state: "watching" | "stopped" | "done";
+  remainingEpisodes: number | null;
+};
+
+/** Note donnée à une saison de série. */
+export type SeasonRating = { tmdbId: number; title: string; season: number; rating: number };
+
+export type SeasonRatingStats = {
+  count: number;
+  average: number | null;
+  best: SeasonRating[];
+  worst: SeasonRating[];
+  /** Note moyenne par numéro de saison (S1, S2…). */
+  byNumber: { season: number; count: number; average: number }[];
 };
 
 /** Données TMDB facultatives d'un titre, pour les stats (photos, acteurs, popularité...). */
@@ -45,6 +74,8 @@ export type TitleExtra = {
   seasonEpisodes?: { number: number; episodes: number | null }[];
   /** Date de sortie en salle en France (films), ou null. */
   theatricalDate?: string | null;
+  /** Durée moyenne d'un épisode en minutes (séries), ou null. */
+  episodeRuntime?: number | null;
   directorId: number | null;
   directorPhoto: string | null;
   cast: { id: number; name: string; photo: string | null }[];
@@ -60,6 +91,8 @@ export type TitleHighlight = {
   watchedAt: string | null;
   runtime: number | null;
   episodes: number | null;
+  /** Nombre de saisons (séries). */
+  seasons: number | null;
   /** Nombre total de visionnages (1 + séances supplémentaires). */
   views: number;
 };
@@ -74,6 +107,8 @@ export type StatsHighlights = {
   /** Titre revu le plus de fois (au moins 2 visionnages). */
   mostRewatched: TitleHighlight | null;
   longest: TitleHighlight | null;
+  /** Série avec le plus de saisons (page séries). */
+  mostSeasons: TitleHighlight | null;
 };
 
 export type RatingVerdict = "genereux" | "equilibre" | "severe";
@@ -131,6 +166,15 @@ export type WatchedStats = {
   watchedEpisodes: number;
   /** Séries de la page dont toutes les saisons sont vues. */
   finishedSeries: number;
+  /** Séries marquées « En cours » / « À l'arrêt ». */
+  watchingSeries: number;
+  stoppedSeries: number;
+  /** Épisodes restants pour finir les séries en cours. */
+  episodesRemaining: number;
+  /** Avancement de chaque série, du plus d'épisodes vus au moins. */
+  seriesProgress: SeriesProgress[];
+  /** Notes données aux saisons (page séries). */
+  seasonRatings: SeasonRatingStats;
   ratings: RatingBucket[];
   genres: GenreStat[];
   directors: DirectorStat[];
@@ -250,6 +294,7 @@ function highlightOf(e: EnrichedTitle, extra?: TitleExtra): TitleHighlight {
     watchedAt: e.watchedAt ?? null,
     runtime: extra?.runtime ?? null,
     episodes: extra?.episodes ?? null,
+    seasons: extra?.seasons ?? null,
     views: 1 + (e.rewatchCount ?? 0),
   };
 }
@@ -330,6 +375,14 @@ function buildHighlights(entries: EnrichedTitle[], kind: MediaKind, extras?: Map
     },
     (a, b) => a.title.localeCompare(b.title, "fr"),
   );
+  const mostSeasons = pickBest(
+    entries,
+    (e) => {
+      const value = extraOf(e)?.seasons;
+      return value != null && value > 0 ? value : null;
+    },
+    (a, b) => a.title.localeCompare(b.title, "fr"),
+  );
   return {
     mostPopular: mostPopular ? highlightOf(mostPopular, extraOf(mostPopular)) : null,
     bestRated: bestRated ? highlightOf(bestRated, extraOf(bestRated)) : null,
@@ -339,6 +392,7 @@ function buildHighlights(entries: EnrichedTitle[], kind: MediaKind, extras?: Map
     lastWatched: lastWatched ? highlightOf(lastWatched, extraOf(lastWatched)) : null,
     mostRewatched: mostRewatched ? highlightOf(mostRewatched, extraOf(mostRewatched)) : null,
     longest: longest ? highlightOf(longest, extraOf(longest)) : null,
+    mostSeasons: mostSeasons ? highlightOf(mostSeasons, extraOf(mostSeasons)) : null,
   };
 }
 
@@ -393,6 +447,21 @@ function buildPortrait(stats: WatchedStats, kind: MediaKind): string[] {
     if (stats.watchedSeasons > 0) s += ` sur ${num(stats.watchedSeasons)} saison${pl(stats.watchedSeasons)}`;
     if (stats.finishedSeries > 0) s += `, et terminé ${num(stats.finishedSeries)} série${pl(stats.finishedSeries)}`;
     out.push(`${s}.`);
+  }
+
+  if (!isFilm && stats.watchingSeries > 0) {
+    let s = `Tu suis ${num(stats.watchingSeries)} série${pl(stats.watchingSeries)} en cours`;
+    if (stats.episodesRemaining > 0) {
+      s += `, avec ${num(stats.episodesRemaining)} épisode${pl(stats.episodesRemaining)} restant${pl(stats.episodesRemaining)}`;
+    }
+    out.push(`${s}.`);
+  }
+
+  if (!isFilm && stats.seasonRatings.count > 1 && stats.seasonRatings.best[0]) {
+    const topSeason = stats.seasonRatings.best[0];
+    out.push(
+      `Tu as noté ${num(stats.seasonRatings.count)} saisons : ta mieux notée est la saison ${topSeason.season} de ${topSeason.title} (${stars(topSeason.rating)}).`,
+    );
   }
 
   const topActor = stats.actors[0];
@@ -663,7 +732,13 @@ export function computeWatchedStats(
   let watchedSeasons = 0;
   let watchedEpisodes = 0;
   let finishedSeries = 0;
+  let watchingSeries = 0;
+  let stoppedSeries = 0;
+  let episodesRemaining = 0;
+  const seriesProgress: SeriesProgress[] = [];
+  let seasonRatings: SeasonRatingStats = { count: 0, average: null, best: [], worst: [], byNumber: [] };
   if (kind === "tv" && series) {
+    const activeState = new Map((series.active ?? []).map((a) => [a.tmdbId, a.state]));
     const idSet = new Set(entries.map((e) => e.tmdbId));
     const seasonsBySeries = new Map<number, Set<number>>();
     for (const row of series.seasons) {
@@ -712,6 +787,67 @@ export function computeWatchedStats(
         (totalSeasons != null && totalSeasons > 0 && watched.size >= totalSeasons) ||
         (whole && totalSeasons != null && totalSeasons > 0);
       if (finished) finishedSeries += 1;
+      // Avancement de la série et temps passé devant.
+      const totalEpisodes =
+        extra?.episodes ??
+        (counts.size > 0 ? [...counts.values()].reduce<number>((sum, n) => sum + (n ?? 0), 0) : null);
+      if (extra?.episodeRuntime) runtimeMinutes += episodes * extra.episodeRuntime;
+      const state: SeriesProgress["state"] = activeState.get(e.tmdbId) ?? "done";
+      if (state === "watching") watchingSeries += 1;
+      if (state === "stopped") stoppedSeries += 1;
+      const remainingEpisodes =
+        totalEpisodes != null && totalEpisodes >= episodes ? totalEpisodes - episodes : null;
+      if (state === "watching" && remainingEpisodes != null) episodesRemaining += remainingEpisodes;
+      seriesProgress.push({
+        tmdbId: e.tmdbId,
+        title: e.title,
+        poster: e.poster ?? null,
+        rating: e.rating ?? null,
+        watchedSeasons: seasons.length,
+        totalSeasons: totalSeasons,
+        watchedEpisodes: episodes,
+        totalEpisodes,
+        state,
+        remainingEpisodes,
+      });
+    }
+    seriesProgress.sort(
+      (a, b) =>
+        b.watchedEpisodes - a.watchedEpisodes ||
+        (b.totalEpisodes ?? 0) - (a.totalEpisodes ?? 0) ||
+        a.title.localeCompare(b.title, "fr"),
+    );
+
+    // Notes données aux saisons (page séries).
+    const entryById = new Map(entries.map((e) => [e.tmdbId, e]));
+    const ratedSeasons: SeasonRating[] = [];
+    for (const row of series.seasons) {
+      if (row.rating == null || row.rating <= 0 || row.season < 1) continue;
+      const entry = entryById.get(row.tmdbId);
+      if (!entry) continue;
+      ratedSeasons.push({ tmdbId: row.tmdbId, title: entry.title, season: row.season, rating: row.rating });
+    }
+    if (ratedSeasons.length > 0) {
+      const average = ratedSeasons.reduce((sum, s) => sum + s.rating, 0) / ratedSeasons.length;
+      const best = [...ratedSeasons]
+        .sort((a, b) => b.rating - a.rating || a.season - b.season || a.title.localeCompare(b.title, "fr"))
+        .slice(0, 5);
+      const bestKeys = new Set(best.map((s) => `${s.tmdbId}-${s.season}`));
+      const worst = [...ratedSeasons]
+        .filter((s) => !bestKeys.has(`${s.tmdbId}-${s.season}`))
+        .sort((a, b) => a.rating - b.rating || a.season - b.season || a.title.localeCompare(b.title, "fr"))
+        .slice(0, 3);
+      const numberMap = new Map<number, { count: number; sum: number }>();
+      for (const s of ratedSeasons) {
+        const cur = numberMap.get(s.season) ?? { count: 0, sum: 0 };
+        cur.count += 1;
+        cur.sum += s.rating;
+        numberMap.set(s.season, cur);
+      }
+      const byNumber = [...numberMap.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([season, v]) => ({ season, count: v.count, average: v.sum / v.count }));
+      seasonRatings = { count: ratedSeasons.length, average, best, worst, byNumber };
     }
   }
 
@@ -728,6 +864,11 @@ export function computeWatchedStats(
     watchedSeasons,
     watchedEpisodes,
     finishedSeries,
+    watchingSeries,
+    stoppedSeries,
+    episodesRemaining,
+    seriesProgress,
+    seasonRatings,
     ratings,
     genres,
     directors,
