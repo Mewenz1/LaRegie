@@ -132,7 +132,7 @@ function Panel({
 }) {
   return (
     <section
-      className={`stats-open ${accent ? "stats-open-accent" : ""} ${className}`}
+      className={`stats-tile p-4 sm:p-5 ${accent ? "stats-tile-accent" : ""} ${className}`}
       aria-labelledby={id}
     >
       <PanelHeading id={id} right={right}>
@@ -848,7 +848,7 @@ export async function StatsReport({
             <Panel
               id="stats-compare"
               title="Comparaison avec la page globale"
-              className="mt-10"
+              className="mt-4"
               right={
                 <Link
                   href={globalHref}
@@ -868,7 +868,7 @@ export async function StatsReport({
             </Panel>
           )}
 
-          <Panel id="stats-portrait" title="Portrait" className="mt-10" accent>
+          <Panel id="stats-portrait" title="Portrait" className="mt-4" accent>
             {stats.portrait.length > 1 ? (
               <div className="relative mt-4">
                 <div className="relative">
@@ -903,7 +903,7 @@ export async function StatsReport({
                     {stats.portrait.slice(1).map((sentence, i) => (
                       <p
                         key={sentence}
-                        className="flex gap-2.5 rounded-2xl border border-line/80 bg-night/25 px-3.5 py-3 text-[13px] leading-relaxed text-fg backdrop-blur"
+                        className="flex gap-2.5 py-1 text-[13px] leading-relaxed text-fg"
                       >
                         <span
                           aria-hidden="true"
@@ -928,7 +928,7 @@ export async function StatsReport({
             <Panel
               id="stats-progress"
               title="Où tu en es"
-              className="mt-10"
+              className="mt-4"
               accent
               right={
                 <span className="text-[11px] tabular-nums text-faint">
@@ -1038,10 +1038,6 @@ export async function StatsReport({
                     : "Ajoute des séries vues pour suivre ton avancement."}
                 </p>
               )}
-              <p className="mt-3 text-[11px] text-faint">
-                Séries marquées « En cours » ou « À l&apos;arrêt » sur la page Mes séries, avec les épisodes vus et ceux
-                qu&apos;il reste (total des épisodes TMDB).
-              </p>
             </Panel>
           )}
 
@@ -1049,7 +1045,7 @@ export async function StatsReport({
             <Panel
               id="stats-biggest"
               title="Tes plus grandes séries"
-              className="mt-10"
+              className="mt-4"
               right={<span className="text-[11px] tabular-nums text-faint">Top {topSeries.length}</span>}
             >
               <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
@@ -1093,35 +1089,11 @@ export async function StatsReport({
                   </Link>
                 ))}
               </div>
-              <p className="mt-3 text-[11px] text-faint">
-                Nombre d&apos;épisodes vus (ou de la série si tu l&apos;as vue en entier), avec ta note.
-              </p>
-            </Panel>
-          )}
-
-          {isFilm && (
-            <Panel
-              id="stats-cinema"
-              title={`Objectif cinéma ${goalYear}`}
-              className="mt-10"
-              right={
-                <span className="text-[11px] tabular-nums text-faint">
-                  {cinemaSeances.toLocaleString("fr-FR")} film{cinemaSeances > 1 ? "s" : ""} au cinéma en {goalYear}
-                </span>
-              }
-            >
-              {goalYear === currentYear ? (
-                <CinemaGoalForm initialGoal={prefs?.cinemaGoal ?? null} count={cinemaSeances} year={goalYear} />
-              ) : (
-                <p className="mt-3 text-sm text-muted">
-                  L&apos;objectif annuel de séances se règle pour l&apos;année en cours.
-                </p>
-              )}
             </Panel>
           )}
 
           {isFilm && stats.recentReleases.length > 0 && (
-            <Panel id="stats-recent-releases" title="Sortis récemment que tu as vus" className="mt-10">
+            <Panel id="stats-recent-releases" title="Sortis récemment que tu as vus" className="mt-4">
               <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {stats.recentReleases.map((r) => (
                   <Link
@@ -1167,7 +1139,7 @@ export async function StatsReport({
             <Panel
               id="stats-highlights"
               title={isFilm ? "Records et extrémités" : "Records de tes séries"}
-              className="mt-10"
+              className="mt-4"
             >
               <div className="stats-stagger mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {cards.map((h) =>
@@ -1187,7 +1159,7 @@ export async function StatsReport({
             </Panel>
           )}
 
-          <Panel id="stats-tastes" title="Tes goûts par genre" className="mt-10">
+          <Panel id="stats-tastes" title="Tes goûts par genre" className="mt-4">
             {stats.genreTastes.loved.length > 0 ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div className="stats-taste-box">
@@ -1218,16 +1190,12 @@ export async function StatsReport({
             ) : (
               <p className="mt-3 text-sm text-muted">Note au moins 2 titres dans un genre pour comparer tes notes.</p>
             )}
-            <p className="mt-3 text-[11px] text-faint">
-              Genres avec au moins 2 titres notés. Le plus haut tient compte de la note moyenne et du nombre de
-              titres vus. Clique sur un genre pour voir tes {noun}s vus de ce genre.
-            </p>
           </Panel>
 
           <Panel
             id="stats-directors"
             title={isFilm ? "Réalisateurs les plus vus" : "Créateurs les plus vus"}
-            className="mt-10"
+            className="mt-4"
             right={
               stats.directors.length > 0 ? (
                 <span className="text-[11px] tabular-nums text-faint">Top {stats.directors.length}</span>
@@ -1253,16 +1221,12 @@ export async function StatsReport({
             ) : (
               <p className="mt-3 text-sm text-muted">Aucun nom enregistré pour ces titres.</p>
             )}
-            <p className="mt-3 text-[11px] text-faint">
-              Du plus vu au moins vu, avec ta note moyenne. Clique sur une personne pour voir tes {noun}s vus avec
-              elle.
-            </p>
           </Panel>
 
           <Panel
             id="stats-actors"
             title="Acteurs fétiches"
-            className="mt-10"
+            className="mt-4"
             right={
               actors.length > 0 ? (
                 <span className="text-[11px] tabular-nums text-faint">Top {actors.length}</span>
@@ -1290,25 +1254,38 @@ export async function StatsReport({
                 Aucune donnée de casting pour tes {noun}s pour l&apos;instant.
               </p>
             )}
-            <p className="mt-3 text-[11px] text-faint">
-              Acteurs principaux (5 par titre) les plus présents dans tes {noun}s vus, avec ta note moyenne. Clique
-              sur une personne pour voir tes {noun}s vus avec elle.
-            </p>
           </Panel>
 
-          <div className="mt-10 grid gap-x-10 gap-y-10 lg:grid-cols-2">
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Panel id="stats-notes" title="Notes par étoile">
               {stats.rated > 0 ? (
                 <div className="mt-3">
                   <StatsRatingChart ratings={stats.ratings} hrefFor={noteHref} />
-                  <p className="mt-2 text-[11px] text-faint">
-                    Clique sur une barre pour voir les {isFilm ? "films" : "séries"} notés à cette note.
-                  </p>
                 </div>
               ) : (
                 <p className="mt-3 text-sm text-muted">Aucune note pour l&apos;instant.</p>
               )}
             </Panel>
+
+            {isFilm && (
+              <Panel
+                id="stats-cinema"
+                title={`Objectif cinéma ${goalYear}`}
+                right={
+                  <span className="text-[11px] tabular-nums text-faint">
+                    {cinemaSeances.toLocaleString("fr-FR")} film{cinemaSeances > 1 ? "s" : ""} au cinéma en {goalYear}
+                  </span>
+                }
+              >
+                {goalYear === currentYear ? (
+                  <CinemaGoalForm initialGoal={prefs?.cinemaGoal ?? null} count={cinemaSeances} year={goalYear} />
+                ) : (
+                  <p className="mt-3 text-sm text-muted">
+                    L&apos;objectif annuel de séances se règle pour l&apos;année en cours.
+                  </p>
+                )}
+              </Panel>
+            )}
 
             <Panel
               id="stats-genres"
@@ -1332,7 +1309,6 @@ export async function StatsReport({
               ) : (
                 <p className="mt-3 text-sm text-muted">Pas encore assez de titres identifiés.</p>
               )}
-              <p className="mt-3 text-[11px] text-faint">Nombre de {noun}s et ta note moyenne par genre.</p>
             </Panel>
 
             <Panel
@@ -1345,12 +1321,12 @@ export async function StatsReport({
               ) : (
                 <p className="mt-3 text-sm text-muted">Pays inconnus pour ces titres.</p>
               )}
-              <p className="mt-3 text-[11px] text-faint">Part de tes {noun}s par pays.</p>
             </Panel>
 
             {isFilm && (
               <Panel
                 id="stats-decades"
+                className="lg:col-span-2"
                 title="Décennies"
                 right={<span className="text-[11px] tabular-nums text-faint">{stats.decades.length} décennie{stats.decades.length > 1 ? "s" : ""}</span>}
               >
@@ -1359,7 +1335,6 @@ export async function StatsReport({
                 ) : (
                   <p className="mt-3 text-sm text-muted">Années inconnues.</p>
                 )}
-                <p className="mt-3 text-[11px] text-faint">Année de sortie de tes {noun}s.</p>
               </Panel>
             )}
 
@@ -1386,17 +1361,23 @@ export async function StatsReport({
                   />
                 ))}
               </div>
-              {year == null && (
-                <p className="mt-3 text-[11px] text-faint">
-                  Clique sur une année pour voir ses statistiques.
-                </p>
-              )}
             </Panel>
           )}
           </div>
 
           {isFilm && (
-          <Panel id="stats-watch" title="Année de visionnage" className="mt-10">
+          <Panel
+            id="stats-watch"
+            title="Année de visionnage"
+            className="mt-4"
+            right={
+              stats.dated > 0 ? (
+                <span className="text-[11px] tabular-nums text-faint">
+                  {stats.dated.toLocaleString("fr-FR")} titre{stats.dated > 1 ? "s" : ""} daté{stats.dated > 1 ? "s" : ""}
+                </span>
+              ) : undefined
+            }
+          >
             {stats.dated > 0 ? (
               <>
                 <div className="mt-4 space-y-2">
@@ -1411,11 +1392,6 @@ export async function StatsReport({
                     />
                   ))}
                 </div>
-                {year == null && (
-                  <p className="mt-3 text-[11px] text-faint">
-                    Clique sur une année pour voir ses statistiques.
-                  </p>
-                )}
                 <div className="mt-5 border-t border-line-soft pt-4">
                   <p className="label text-faint">Par mois</p>
                   <div className="rating-chart mt-3 flex items-end gap-1 sm:gap-2" role="img" aria-label="Titres vus par mois">
@@ -1435,10 +1411,6 @@ export async function StatsReport({
                     ))}
                   </div>
                 </div>
-                <p className="mt-3 text-[11px] text-faint">
-                  {stats.dated.toLocaleString("fr-FR")} titre{stats.dated > 1 ? "s" : ""} avec une date de visionnage.
-                  Les titres sans date ne sont pas comptés ici.
-                </p>
               </>
             ) : (
               <p className="mt-3 text-sm text-muted">
@@ -1452,19 +1424,16 @@ export async function StatsReport({
             <Panel
               id="stats-map"
               title="Carte des pays"
-              className="mt-10"
+              className="mt-4"
               right={<span className="text-[11px] tabular-nums text-faint">{stats.countryCodes.length} pays</span>}
             >
               <div className="mx-auto mt-3 max-w-2xl">
                 <StatsCountryMap codes={stats.countryCodes} />
               </div>
-              <p className="mt-3 text-center text-[11px] text-faint">
-                Les pays en couleur sont ceux où tu as déjà vu au moins un {noun}.
-              </p>
             </Panel>
           )}
 
-          <p className="mt-10 text-xs text-muted">
+          <p className="mt-6 text-xs text-muted">
             <Link href={vusHref} className="underline decoration-dotted underline-offset-2 transition-colors duration-200 hover:text-accent">
               Retour à {isFilm ? "mes films" : "mes séries"}
             </Link>
