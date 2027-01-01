@@ -6,9 +6,10 @@ import { SpaceTabs } from "@/components/space-tabs";
 import { SortMenu } from "@/components/sort-menu";
 import { WatchedList } from "@/components/watched-list";
 import { WatchedStatsPreview } from "@/components/watched-stats-preview";
+import { countryCodeFromName, countryCodeFromSlug, countryName } from "@/lib/countries";
 import { loadProfile } from "@/lib/results";
 import { loadSeriesProgress } from "@/lib/series-progress-data";
-import { genreSlug } from "@/lib/slug";
+import { countrySlug, genreSlug } from "@/lib/slug";
 import { computeWatchedStats, starsOfRating } from "@/lib/stats";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
@@ -74,6 +75,7 @@ function pageHref(
   order: Order = defaultOrder(tri),
   note: number | null = null,
   genre: string | null = null,
+  pays: string | null = null,
 ) {
   const params = new URLSearchParams();
   if (kind === "tv") params.set("type", "tv");
@@ -82,6 +84,7 @@ function pageHref(
   if (order !== defaultOrder(tri)) params.set("ordre", order);
   if (note != null) params.set("note", String(note));
   if (genre) params.set("genre", genre);
+  if (pays) params.set("pays", pays);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/vus?${query}` : "/vus";
@@ -131,6 +134,9 @@ export default async function WatchedPage({
   const genreName = genre
     ? profile.entries.flatMap((e) => e.genres).find((g) => genreSlug(g) === genre) ?? genre
     : null;
+  const pays = parseGenre(sp.pays);
+  const paysCode = pays ? countryCodeFromSlug(pays) : null;
+  const paysName = pays ? (paysCode ? countryName(paysCode) : pays) : null;
   // Séries en cours de visionnage : retirées de « Vus » et affichées dans « En cours ».
   const { inProgressIds } = isFilm
     ? { inProgressIds: new Set<number>() }
@@ -141,8 +147,14 @@ export default async function WatchedPage({
   const genreEntries = genre
     ? seenEntries.filter((e) => e.genres.some((g) => genreSlug(g) === genre))
     : seenEntries;
-  const genreNonRated = genreEntries.filter((e) => e.rating == null);
-  const sourceEntries = filtre === "non-notes" ? genreNonRated : genreEntries;
+  const scopeEntries = pays
+    ? genreEntries.filter((e) => {
+        const code = e.countryCode?.toUpperCase() ?? countryCodeFromName(e.countryName);
+        return paysCode ? code === paysCode : countrySlug(e.countryName ?? "") === pays;
+      })
+    : genreEntries;
+  const scopeNonRated = scopeEntries.filter((e) => e.rating == null);
+  const sourceEntries = filtre === "non-notes" ? scopeNonRated : scopeEntries;
   const filteredEntries =
     note == null ? sourceEntries : sourceEntries.filter((e) => starsOfRating(e.rating) === note);
   const entries = sortEntries(filteredEntries, tri, order);
@@ -152,15 +164,16 @@ export default async function WatchedPage({
   const page = Number.isFinite(wanted) ? Math.min(Math.max(1, Math.trunc(wanted)), pageCount) : 1;
   const visible = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const sortHrefs = Object.fromEntries(
-    SORTS.map((o) => [o.key, pageHref(kind, o.key, 1, filtre, order, note, genre)]),
+    SORTS.map((o) => [o.key, pageHref(kind, o.key, 1, filtre, order, note, genre, pays)]),
   ) as Record<Sort, string>;
   const orderHrefs: Record<Order, string> = {
-    desc: pageHref(kind, tri, 1, filtre, "desc", note, genre),
-    asc: pageHref(kind, tri, 1, filtre, "asc", note, genre),
+    desc: pageHref(kind, tri, 1, filtre, "desc", note, genre, pays),
+    asc: pageHref(kind, tri, 1, filtre, "asc", note, genre, pays),
   };
-  const clearNoteHref = pageHref(kind, tri, 1, filtre, order, null, genre);
-  const clearGenreHref = pageHref(kind, tri, 1, filtre, order, note);
-  const statsNoteHref = (stars: number) => pageHref(kind, tri, 1, "tous", order, stars, genre);
+  const clearNoteHref = pageHref(kind, tri, 1, filtre, order, null, genre, pays);
+  const clearGenreHref = pageHref(kind, tri, 1, filtre, order, note, null, pays);
+  const clearPaysHref = pageHref(kind, tri, 1, filtre, order, note, genre, null);
+  const statsNoteHref = (stars: number) => pageHref(kind, tri, 1, "tous", order, stars, genre, pays);
 
   return (
     <main className="mx-auto max-w-6xl px-5 pb-16 pt-10">
@@ -179,6 +192,7 @@ export default async function WatchedPage({
             {note != null &&
               ` Note : ${note.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ★.`}
             {genreName && ` Genre : ${genreName}.`}
+            {paysName && ` Pays : ${paysName}.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -211,18 +225,18 @@ export default async function WatchedPage({
 
       <nav className="mt-6 flex flex-wrap gap-1.5" aria-label="Filtrer les titres vus">
         <Link
-          href={pageHref(kind, tri, 1, "tous", order, note, genre)}
+          href={pageHref(kind, tri, 1, "tous", order, note, genre, pays)}
           aria-current={filtre === "tous" ? "true" : undefined}
           className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${filtre === "tous" ? "chip chip-active" : "chip"}`}
         >
-          Tous ({genreEntries.length.toLocaleString("fr-FR")})
+          Tous ({scopeEntries.length.toLocaleString("fr-FR")})
         </Link>
         <Link
-          href={pageHref(kind, tri, 1, "non-notes", order, note, genre)}
+          href={pageHref(kind, tri, 1, "non-notes", order, note, genre, pays)}
           aria-current={filtre === "non-notes" ? "true" : undefined}
           className={`px-3 py-1.5 text-[11px] transition-colors duration-200 ${filtre === "non-notes" ? "chip chip-active" : "chip"}`}
         >
-          Non noté{genreNonRated.length > 1 ? "s" : ""} ({genreNonRated.length.toLocaleString("fr-FR")})
+          Non noté{scopeNonRated.length > 1 ? "s" : ""} ({scopeNonRated.length.toLocaleString("fr-FR")})
         </Link>
         {genreName && (
           <Link
@@ -231,6 +245,15 @@ export default async function WatchedPage({
             aria-label={`Retirer le filtre genre ${genreName}`}
           >
             Genre : {genreName} ✕
+          </Link>
+        )}
+        {paysName && (
+          <Link
+            href={clearPaysHref}
+            className="chip chip-active px-3 py-1.5 text-[11px]"
+            aria-label={`Retirer le filtre pays ${paysName}`}
+          >
+            Pays : {paysName} ✕
           </Link>
         )}
       </nav>
@@ -250,12 +273,12 @@ export default async function WatchedPage({
           </p>
           <div className="flex gap-1.5">
             {page > 1 && (
-              <Link href={pageHref(kind, tri, page - 1, filtre, order, note, genre)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page - 1, filtre, order, note, genre, pays)} className="chip px-3 py-1.5 text-[11px]">
                 ← Précédent
               </Link>
             )}
             {page < pageCount && (
-              <Link href={pageHref(kind, tri, page + 1, filtre, order, note, genre)} className="chip px-3 py-1.5 text-[11px]">
+              <Link href={pageHref(kind, tri, page + 1, filtre, order, note, genre, pays)} className="chip px-3 py-1.5 text-[11px]">
                 Suivant →
               </Link>
             )}

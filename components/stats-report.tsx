@@ -7,7 +7,7 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { Poster } from "@/components/poster";
 import { SpaceNav } from "@/components/space-nav";
 import { SpaceTabs } from "@/components/space-tabs";
-import { StatsCountryMap } from "@/components/stats-country-map";
+import { StatsCountryMap, WORLD_COUNTRIES_TOTAL } from "@/components/stats-country-map";
 import { CountUp } from "@/components/stats-count";
 import { StatsRatingChart } from "@/components/stats-rating-chart";
 import { db } from "@/lib/db";
@@ -646,6 +646,9 @@ export async function StatsReport({
   // Les genres ouvrent les titres vus de ce genre (page Vus filtrée).
   const seenGenreHref = (name: string) =>
     `${vusHref}${isFilm ? "?" : "&"}genre=${genreSlug(name)}`;
+  // Les pays ouvrent les titres vus de ce pays (page Vus filtrée).
+  const seenCountryHref = (name: string) =>
+    `${vusHref}${isFilm ? "?" : "&"}pays=${countrySlug(name)}`;
   const topCountry = stats.countries[0] ?? null;
   const topDecade = [...stats.decades].sort((a, b) => b.count - a.count)[0] ?? null;
 
@@ -684,13 +687,13 @@ export async function StatsReport({
           </p>
 
           <nav
-            className="mt-5 inline-flex max-w-full flex-wrap gap-1 rounded-pill border border-line bg-night/40 p-1 backdrop-blur"
+            className="mt-5 flex w-fit max-w-full flex-wrap gap-1 rounded-2xl border border-line bg-night/40 p-1.5 backdrop-blur sm:rounded-pill sm:p-1"
             aria-label="Choisir une année"
           >
             <Link
               href={globalHref}
               aria-current={year == null ? "page" : undefined}
-              className={`rounded-pill px-3.5 py-1.5 text-[11px] transition-colors duration-200 ${
+              className={`shrink-0 rounded-pill px-3 py-1.5 text-[11px] transition-colors duration-200 sm:px-3.5 ${
                 year == null
                   ? "font-semibold text-ink"
                   : "text-muted hover:bg-raised hover:text-fg"
@@ -704,7 +707,7 @@ export async function StatsReport({
                 key={y}
                 href={statsHref(kind, y)}
                 aria-current={year === y ? "page" : undefined}
-                className={`rounded-pill px-3.5 py-1.5 text-[11px] tabular-nums transition-colors duration-200 ${
+                className={`shrink-0 rounded-pill px-3 py-1.5 text-[11px] tabular-nums transition-colors duration-200 sm:px-3.5 ${
                   year === y
                     ? "font-semibold text-ink"
                     : "text-muted hover:bg-raised hover:text-fg"
@@ -859,7 +862,7 @@ className=""
                       </span>
                     )}
                     {topCountry && (
-                      <Link href={`${base}/pays/${countrySlug(topCountry.name)}`} className="chip px-3 py-1.5 text-[11px] hover:border-accent/60">
+                      <Link href={seenCountryHref(topCountry.name)} className="chip px-3 py-1.5 text-[11px] hover:border-accent/60">
                         <span className="text-faint">Pays</span>
                         <CountryFlag name={topCountry.name} />
                         <span className="font-semibold text-fg">{topCountry.name}</span>
@@ -1296,7 +1299,7 @@ className=""
               right={<span className="text-[11px] tabular-nums text-faint">Top {Math.min(10, stats.countries.length)}</span>}
             >
               {stats.countries.length > 0 ? (
-                <CountryShares items={stats.countries} hrefFor={(name) => `${base}/pays/${countrySlug(name)}`} />
+                <CountryShares items={stats.countries} hrefFor={seenCountryHref} />
               ) : (
                 <p className="mt-3 text-sm text-muted">Pays inconnus pour ces titres.</p>
               )}
@@ -1404,11 +1407,18 @@ className=""
               id="stats-map"
               title="Carte des pays"
               className=""
-              right={<span className="text-[11px] tabular-nums text-faint">{stats.countryCodes.length} pays</span>}
+              right={
+                <span className="text-[11px] tabular-nums text-faint">
+                  {stats.countryCodes.length} pays vu{stats.countryCodes.length > 1 ? "s" : ""} sur {WORLD_COUNTRIES_TOTAL}
+                </span>
+              }
             >
               <div className="mx-auto mt-3 max-w-2xl">
-                <StatsCountryMap codes={stats.countryCodes} />
+                <StatsCountryMap counts={stats.countryCounts} />
               </div>
+              <p className="mt-3 text-center text-[11px] text-faint">
+                Survole un pays pour voir le nombre de films, clique dessus pour voir tes films du pays.
+              </p>
             </Panel>
           )}
 

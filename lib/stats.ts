@@ -181,6 +181,8 @@ export type WatchedStats = {
   countries: CountryStat[];
   /** Codes ISO de tous les pays vus, pour la carte du monde. */
   countryCodes: string[];
+  /** Nombre de titres vus par code pays (carte du monde). */
+  countryCounts: Record<string, number>;
   decades: DecadeStat[];
   /** Dates de visionnage (imports) : titres datés, années et mois. */
   dated: number;
@@ -590,6 +592,7 @@ export function computeWatchedStats(
   const actorMap = new Map<string, { id: number | null; photo: string | null; entries: EnrichedTitle[] }>();
   const countryMap = new Map<string, number>();
   const countryCodeSet = new Set<string>();
+  const countryCodeMap = new Map<string, number>();
   const decadeMap = new Map<number, number>();
   const yearMap = new Map<number, EnrichedTitle[]>();
   const monthMap = new Map<number, number>();
@@ -636,7 +639,10 @@ export function computeWatchedStats(
       if (name) countryMap.set(name, (countryMap.get(name) ?? 0) + 1);
     }
     const countryCode = e.countryCode?.toUpperCase() ?? countryCodeFromName(e.countryName);
-    if (countryCode && COUNTRY_FR[countryCode]) countryCodeSet.add(countryCode);
+    if (countryCode && COUNTRY_FR[countryCode]) {
+      countryCodeSet.add(countryCode);
+      countryCodeMap.set(countryCode, (countryCodeMap.get(countryCode) ?? 0) + 1);
+    }
     if (e.year) {
       const decade = Math.floor(e.year / 10) * 10;
       decadeMap.set(decade, (decadeMap.get(decade) ?? 0) + 1);
@@ -872,6 +878,7 @@ export function computeWatchedStats(
     directors,
     countries,
     countryCodes: [...countryCodeSet].sort(),
+    countryCounts: Object.fromEntries(countryCodeMap),
     decades,
     dated,
     watchYears,

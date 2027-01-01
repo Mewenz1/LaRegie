@@ -1,37 +1,57 @@
 import worldMap from "@svg-maps/world";
 import { countryName } from "@/lib/countries";
+import { slugify } from "@/lib/slug";
 
 type MapLocation = { id: string; name: string; path: string };
 type WorldMapShape = { viewBox: string; locations: MapLocation[] };
 
 const MAP = worldMap as unknown as WorldMapShape;
 
+/** Nombre de pays dessinés sur la carte du monde. */
+export const WORLD_COUNTRIES_TOTAL = MAP.locations.length;
+
 /**
  * Carte du monde des pays vus : les pays qui ont au moins un film ou une série
  * dans l'historique sont colorés avec la couleur d'accent de l'espace.
+ * Au survol, le pays affiche son nombre de titres ; au clic, il ouvre les titres vus du pays.
  */
-export function StatsCountryMap({ codes }: { codes: string[] }) {
-  const seen = new Set(codes.map((c) => c.toLowerCase()));
+export function StatsCountryMap({ counts }: { counts: Record<string, number> }) {
+  const seen = new Set(Object.keys(counts).map((c) => c.toLowerCase()));
   const count = seen.size;
   return (
     <div className="stats-map">
       <svg
         viewBox={MAP.viewBox}
         role="img"
-        aria-label={`Carte du monde : ${count} pays où tu as déjà vu au moins un titre`}
+        aria-label={`Carte du monde : ${count} pays vus sur ${WORLD_COUNTRIES_TOTAL}`}
         className="h-auto w-full"
       >
         {MAP.locations.map((loc) => {
+          const code = loc.id.toUpperCase();
           const on = seen.has(loc.id.toLowerCase());
-          const name = countryName(loc.id.toUpperCase(), loc.name);
+          const name = countryName(code, loc.name);
+          const titles = counts[code] ?? 0;
+          const label = on
+            ? `${name} : ${titles.toLocaleString("fr-FR")} film${titles > 1 ? "s" : ""}`
+            : name;
+          if (!on) {
+            return (
+              <path key={loc.id} d={loc.path} className="stats-map-country">
+                <title>{label}</title>
+              </path>
+            );
+          }
           return (
-            <path
+            <a
               key={loc.id}
-              d={loc.path}
-              className={on ? "stats-map-country stats-map-on" : "stats-map-country"}
+              href={`/vus?pays=${slugify(name)}`}
+              aria-label={label}
+              className="stats-map-link"
             >
-              {on && <title>{name}</title>}
-            </path>
+              <path d={loc.path} className="stats-map-country stats-map-on">
+                <title>{label}</title>
+              </path>
+            </a>
           );
         })}
       </svg>

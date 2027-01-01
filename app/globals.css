@@ -602,8 +602,13 @@
     filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-accent) 55%, transparent));
   }
 
-  .stats-map .stats-map-on:hover {
+  .stats-map .stats-map-on:hover,
+  .stats-map .stats-map-link:focus-visible .stats-map-on {
     fill: var(--color-accent-2);
+  }
+
+  .stats-map .stats-map-link {
+    cursor: pointer;
   }
 
   .rating-chart .rating-bar {
