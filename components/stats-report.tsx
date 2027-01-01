@@ -651,7 +651,7 @@ export async function StatsReport({
   return (
     <main className="stats-page mx-auto max-w-6xl px-5 pb-24 pt-10">
       <div className="mb-6 space-y-3">
-        <SpaceNav kind={kind} active="vus" />
+        <SpaceNav kind={kind} active="vus" filmHref={statsHref("film", year)} tvHref={statsHref("tv", year)} />
         <SpaceTabs kind={kind} active="stats" />
       </div>
 

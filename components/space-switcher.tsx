@@ -59,7 +59,11 @@ function targetHref(space: SpaceKey, pathname: string, params: URLSearchParams):
     const s = q.toString();
     return s ? `/vus?${s}` : "/vus";
   }
-  if (pathname.startsWith("/stats")) return `/stats?type=${type}`;
+  if (pathname.startsWith("/stats")) {
+    // Page d'une année (/stats/2025) : garder la même année dans l'autre espace.
+    const year = /^\/stats\/(\d{4})/.exec(pathname);
+    return year ? `/stats/${year[1]}?type=${type}` : `/stats?type=${type}`;
+  }
   if (pathname.startsWith("/agenda")) return space === "tv" ? "/agenda?type=tv" : "/agenda";
   if (pathname.startsWith("/notes")) return `/notes?type=${type}`;
   if (pathname.startsWith("/sans-compte")) return `/sans-compte?type=${type}`;
