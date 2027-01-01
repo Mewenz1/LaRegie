@@ -24,7 +24,7 @@ export function PersonAvatar({
           src={photo}
           alt=""
           loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+          className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-110"
         />
       ) : (
         <span aria-hidden="true" className="font-display text-[13px] uppercase leading-none text-faint">

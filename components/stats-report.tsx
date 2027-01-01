@@ -242,7 +242,7 @@ function PeopleCard({
 }) {
   const inner = (
     <>
-      <PersonAvatar name={name} photo={photo ?? null} className="h-20 w-20 sm:h-24 sm:w-24" />
+      <PersonAvatar name={name} photo={photo ?? null} className="h-28 w-28 sm:h-32 sm:w-32" />
       <span className="mt-2 w-full min-w-0 text-center">
         <span className="block truncate text-[13px] font-medium leading-tight text-fg transition-colors duration-200 group-hover:text-accent">
           {name}
@@ -1092,7 +1092,7 @@ className=""
               title="Sortis récemment que tu as vus"
               className=""
             >
-              <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              <div className="stats-stagger mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-6">
                 {stats.recentReleases.map((r) => (
                   <Link
                     key={r.tmdbId}
@@ -1201,7 +1201,7 @@ className=""
             }
           >
             {stats.directors.length > 0 ? (
-              <div className="stats-stagger mt-5 grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+              <div className="stats-stagger mt-6 grid grid-cols-2 justify-items-center gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
                 {stats.directors.map((d, i) => (
                   <PeopleCard
                     key={d.name}
@@ -1232,7 +1232,7 @@ className=""
             }
           >
             {actors.length > 0 ? (
-              <div className="stats-stagger mt-5 grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+              <div className="stats-stagger mt-6 grid grid-cols-2 justify-items-center gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
                 {actors.map((a, i) => (
                   <PeopleCard
                     key={a.name}
