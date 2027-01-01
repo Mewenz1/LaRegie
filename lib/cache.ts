@@ -48,3 +48,50 @@ export async function cacheSet(key: string, value: unknown) {
     update: { body, createdAt: new Date() },
   });
 }
+
+/**
+ * Lit plusieurs clés en cache avec une seule requête par lot (400 clés au plus).
+ * Les entrées expirées ou illisibles sont ignorées. Ne remplit pas le cache mémoire.
+ */
+export async function cacheGetMany<T>(keys: string[], ttlMs = DEFAULT_TTL): Promise<Map<string, T>> {
+  const out = new Map<string, T>();
+  if (keys.length === 0) return out;
+  const now = Date.now();
+  for (let i = 0; i < keys.length; i += 400) {
+    const chunk = keys.slice(i, i + 400);
+    const rows = await db.tmdbCache
+      .findMany({ where: { key: { in: chunk } }, select: { key: true, body: true, createdAt: true } })
+      .catch(() => [] as { key: string; body: string; createdAt: Date }[]);
+    for (const row of rows) {
+      if (now - row.createdAt.getTime() > ttlMs) continue;
+      try {
+        out.set(row.key, JSON.parse(row.body) as T);
+      } catch {
+        // Ligne illisible : ignorée.
+      }
+    }
+  }
+  return out;
+}
+
+/** Écrit plusieurs clés en cache, par lots (une transaction par lot de 100). */
+export async function cacheSetMany(entries: { key: string; value: unknown }[]): Promise<void> {
+  if (entries.length === 0) return;
+  const now = new Date();
+  for (let i = 0; i < entries.length; i += 100) {
+    const ops = entries.slice(i, i + 100).map(({ key, value }) => {
+      const body = JSON.stringify(value);
+      return db.tmdbCache.upsert({
+        where: { key },
+        create: { key, body, createdAt: now },
+        update: { body, createdAt: now },
+      });
+    });
+    try {
+      await db.$transaction(ops);
+    } catch {
+      // Transaction refusée (base sans transaction par lot) : écriture une par une.
+      for (const op of ops) await op.catch(() => undefined);
+    }
+  }
+}

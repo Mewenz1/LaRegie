@@ -1,4 +1,4 @@
-import { cacheGet, cacheSet } from "./cache";
+import { cacheGet, cacheGetMany, cacheSet, cacheSetMany } from "./cache";
 import { countryName } from "./countries";
 import { normalizeTitle } from "./exclusion";
 import { FR_PLATFORMS, platformCodeFromTmdb } from "./providers";
@@ -446,36 +446,149 @@ export async function getSeasonEpisodes(tmdbId: number, season: number): Promise
     .sort((a, b) => a.number - b.number);
 }
 
+/** Clé du cache TMDB d'une fiche détaillée (même clé que tmdbGet). */
+function detailCacheKey(kind: MediaKind, id: number): string {
+  const search = new URLSearchParams({ language: "fr-FR" });
+  search.set("append_to_response", kind === "film" ? "credits,release_dates" : "credits");
+  return `${kind === "film" ? "/movie/" : "/tv/"}${id}?${search.toString()}`;
+}
+
+/** Durée de vie du cache : une semaine pour un film, un jour pour une série (comme getTitle). */
+function statsExtrasTtl(kind: MediaKind): number {
+  return kind === "tv" ? 1000 * 60 * 60 * 24 : 1000 * 60 * 60 * 24 * 7;
+}
+
+/** Petite ligne de cache propre aux statistiques (quelques centaines d'octets). */
+function statsExtraKey(kind: MediaKind, id: number): string {
+  return `stats-extra:v1:${kind}:${id}`;
+}
+
+// Cache mémoire des données de statistiques : évite toute requête à la base
+// pour les titres déjà vus, même avec un très gros historique.
+const extraMemory = new Map<string, { extra: TitleExtra; createdAt: number }>();
+const MAX_EXTRA_MEMORY = 4000;
+
+function rememberExtra(key: string, extra: TitleExtra, createdAt: number) {
+  if (extraMemory.has(key)) extraMemory.delete(key);
+  extraMemory.set(key, { extra, createdAt });
+  if (extraMemory.size > MAX_EXTRA_MEMORY) {
+    const oldest = extraMemory.keys().next().value;
+    if (oldest !== undefined) extraMemory.delete(oldest);
+  }
+}
+
+/** Temps maximal passé à attendre TMDB pour les fiches absentes du cache. */
+const EXTRAS_FETCH_BUDGET_MS = 2500;
+
+function extraFromTitle(kind: MediaKind, id: number, d: TmdbTitle): TitleExtra {
+  const director = d.creators.find((c) => c.name === d.director) ?? d.creators[0] ?? null;
+  return {
+    tmdbId: id,
+    popularity: d.popularity,
+    voteAverage: d.voteAverage,
+    voteCount: d.voteCount,
+    runtime: d.runtime,
+    episodes: d.episodes,
+    seasons: d.seasons,
+    seasonEpisodes: d.seasonList.map((s) => ({ number: s.number, episodes: s.episodes })),
+    theatricalDate: d.theatricalDate ?? null,
+    directorId: d.directorId ?? director?.id ?? null,
+    directorPhoto: director?.photo ?? null,
+    cast: d.cast.slice(0, 5).map((c) => ({ id: c.id, name: c.name, photo: c.photo })),
+  };
+}
+
 /**
  * Données TMDB pour les statistiques : popularité, note publique, durée,
- * photo du réalisateur et acteurs principaux (5). Cache TMDB habituel.
+ * photo du réalisateur et acteurs principaux (5).
+ *
+ * Gros historique : les données de stats sont gardées dans une petite ligne
+ * de cache par titre, lue en une seule requête (et en mémoire sur le serveur),
+ * au lieu de relire chaque fiche TMDB complète une par une.
  */
 export async function titleStatsExtras(kind: MediaKind, tmdbIds: number[]): Promise<Map<number, TitleExtra>> {
   const out = new Map<number, TitleExtra>();
   const unique = [...new Set(tmdbIds)];
   if (!hasTmdbKey() || unique.length === 0) return out;
-  await limitMap(unique, 8, async (id) => {
-    try {
-      const d = await getTitle(kind, id);
-      const director = d.creators.find((c) => c.name === d.director) ?? d.creators[0] ?? null;
-      out.set(id, {
-        tmdbId: id,
-        popularity: d.popularity,
-        voteAverage: d.voteAverage,
-        voteCount: d.voteCount,
-        runtime: d.runtime,
-        episodes: d.episodes,
-        seasons: d.seasons,
-        seasonEpisodes: d.seasonList.map((s) => ({ number: s.number, episodes: s.episodes })),
-        theatricalDate: d.theatricalDate ?? null,
-        directorId: d.directorId ?? director?.id ?? null,
-        directorPhoto: director?.photo ?? null,
-        cast: d.cast.slice(0, 5).map((c) => ({ id: c.id, name: c.name, photo: c.photo })),
-      });
-    } catch {
-      // TMDB indisponible pour ce titre : les stats restent calculées sans lui.
+  const ttl = statsExtrasTtl(kind);
+  const now = Date.now();
+
+  // 1. Mémoire du serveur : aucune requête.
+  const missing: number[] = [];
+  for (const id of unique) {
+    const key = statsExtraKey(kind, id);
+    const hit = extraMemory.get(key);
+    if (hit && now - hit.createdAt <= ttl) out.set(id, hit.extra);
+    else missing.push(id);
+  }
+  if (missing.length === 0) return out;
+
+  let toWrite: { key: string; value: TitleExtra }[] = [];
+
+  // 2. Petites lignes de stats : une seule lecture par lot.
+  const keys = missing.map((id) => statsExtraKey(kind, id));
+  const compact = await cacheGetMany<TitleExtra>(keys, ttl);
+  let absent: number[] = [];
+  for (let i = 0; i < missing.length; i++) {
+    const hit = compact.get(keys[i]);
+    if (hit) {
+      out.set(missing[i], hit);
+      rememberExtra(keys[i], hit, now);
+    } else {
+      absent.push(missing[i]);
     }
-  });
+  }
+
+  // 3. Fiches TMDB déjà en cache (grosses lignes) : une lecture par lot, une seule fois.
+  if (absent.length > 0) {
+    const detailKeys = absent.map((id) => detailCacheKey(kind, id));
+    const details = await cacheGetMany<DetailResponse>(detailKeys, ttl);
+    const rest: number[] = [];
+    for (let i = 0; i < absent.length; i++) {
+      const raw = details.get(detailKeys[i]);
+      if (!raw) {
+        rest.push(absent[i]);
+        continue;
+      }
+      try {
+        const extra = extraFromTitle(kind, absent[i], normalizeDetail(raw, kind));
+        const key = statsExtraKey(kind, absent[i]);
+        out.set(absent[i], extra);
+        rememberExtra(key, extra, now);
+        toWrite.push({ key, value: extra });
+      } catch {
+        rest.push(absent[i]);
+      }
+    }
+    absent = rest;
+  }
+
+  // Enregistre tout de suite les lignes tirées des fiches déjà en cache.
+  if (toWrite.length > 0) {
+    await cacheSetMany(toWrite);
+    toWrite = [];
+  }
+
+  // 4. Fiches absentes du cache : TMDB, sans dépasser le temps accordé.
+  if (absent.length > 0) {
+    const startedAt = Date.now();
+    await limitMap(absent, 12, async (id) => {
+      if (Date.now() - startedAt > EXTRAS_FETCH_BUDGET_MS) return;
+      try {
+        const d = await getTitle(kind, id);
+        const extra = extraFromTitle(kind, id, d);
+        const key = statsExtraKey(kind, id);
+        out.set(id, extra);
+        rememberExtra(key, extra, now);
+        toWrite.push({ key, value: extra });
+      } catch {
+        // TMDB indisponible pour ce titre : les stats restent calculées sans lui.
+      }
+    });
+  }
+
+  // 5. Enregistre les petites lignes pour les prochaines visites.
+  if (toWrite.length > 0) await cacheSetMany(toWrite);
   return out;
 }
 
