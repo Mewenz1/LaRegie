@@ -102,12 +102,15 @@ function PanelHeading({
   right?: ReactNode;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    <div className="flex items-end justify-between gap-3 border-b border-line-soft/70 pb-3">
       <h2
         id={id}
-        className="flex items-center gap-2 font-display text-[15px] uppercase leading-none tracking-[0.04em] text-fg sm:text-[17px]"
+        className="flex items-center gap-2.5 font-display text-[20px] uppercase leading-none tracking-[0.02em] text-fg sm:text-[24px]"
       >
-        <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 shrink-0 rounded-full bg-accent shadow-[0_0_12px_color-mix(in_srgb,var(--color-accent)_70%,transparent)]"
+        />
         {children}
       </h2>
       {right}
@@ -132,7 +135,7 @@ function Panel({
 }) {
   return (
     <section
-      className={`stats-tile p-4 sm:p-5 ${accent ? "stats-tile-accent" : ""} ${className}`}
+      className={`stats-open ${accent ? "stats-open-accent" : ""} ${className}`}
       aria-labelledby={id}
     >
       <PanelHeading id={id} right={right}>
@@ -844,11 +847,12 @@ export async function StatsReport({
             )}
           </section>
 
+          <div className="mt-8 grid gap-x-10 gap-y-12 lg:grid-cols-12">
           {comparison && (
             <Panel
               id="stats-compare"
               title="Comparaison avec la page globale"
-              className="mt-4"
+              className="lg:col-span-12"
               right={
                 <Link
                   href={globalHref}
@@ -868,7 +872,7 @@ export async function StatsReport({
             </Panel>
           )}
 
-          <Panel id="stats-portrait" title="Portrait" className="mt-4" accent>
+          <Panel id="stats-portrait" title="Portrait" className="lg:col-span-12" accent>
             {stats.portrait.length > 1 ? (
               <div className="relative mt-4">
                 <div className="relative">
@@ -928,7 +932,7 @@ export async function StatsReport({
             <Panel
               id="stats-progress"
               title="Où tu en es"
-              className="mt-4"
+              className="lg:col-span-12"
               accent
               right={
                 <span className="text-[11px] tabular-nums text-faint">
@@ -1045,7 +1049,7 @@ export async function StatsReport({
             <Panel
               id="stats-biggest"
               title="Tes plus grandes séries"
-              className="mt-4"
+              className="lg:col-span-12"
               right={<span className="text-[11px] tabular-nums text-faint">Top {topSeries.length}</span>}
             >
               <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
@@ -1092,8 +1096,33 @@ export async function StatsReport({
             </Panel>
           )}
 
+          {isFilm && (
+            <Panel
+              id="stats-cinema"
+              title={`Objectif cinéma ${goalYear}`}
+              className={stats.recentReleases.length > 0 ? "lg:col-span-4" : "lg:col-span-12"}
+              right={
+                <span className="text-[11px] tabular-nums text-faint">
+                  {cinemaSeances.toLocaleString("fr-FR")} film{cinemaSeances > 1 ? "s" : ""} au cinéma en {goalYear}
+                </span>
+              }
+            >
+              {goalYear === currentYear ? (
+                <CinemaGoalForm initialGoal={prefs?.cinemaGoal ?? null} count={cinemaSeances} year={goalYear} />
+              ) : (
+                <p className="mt-3 text-sm text-muted">
+                  L&apos;objectif annuel de séances se règle pour l&apos;année en cours.
+                </p>
+              )}
+            </Panel>
+          )}
+
           {isFilm && stats.recentReleases.length > 0 && (
-            <Panel id="stats-recent-releases" title="Sortis récemment que tu as vus" className="mt-4">
+            <Panel
+              id="stats-recent-releases"
+              title="Sortis récemment que tu as vus"
+              className="lg:col-span-8"
+            >
               <div className="stats-stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {stats.recentReleases.map((r) => (
                   <Link
@@ -1139,7 +1168,7 @@ export async function StatsReport({
             <Panel
               id="stats-highlights"
               title={isFilm ? "Records et extrémités" : "Records de tes séries"}
-              className="mt-4"
+              className="lg:col-span-12"
             >
               <div className="stats-stagger mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {cards.map((h) =>
@@ -1159,7 +1188,7 @@ export async function StatsReport({
             </Panel>
           )}
 
-          <Panel id="stats-tastes" title="Tes goûts par genre" className="mt-4">
+          <Panel id="stats-tastes" title="Tes goûts par genre" className="lg:col-span-12">
             {stats.genreTastes.loved.length > 0 ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div className="stats-taste-box">
@@ -1195,7 +1224,7 @@ export async function StatsReport({
           <Panel
             id="stats-directors"
             title={isFilm ? "Réalisateurs les plus vus" : "Créateurs les plus vus"}
-            className="mt-4"
+            className="lg:col-span-6"
             right={
               stats.directors.length > 0 ? (
                 <span className="text-[11px] tabular-nums text-faint">Top {stats.directors.length}</span>
@@ -1203,7 +1232,7 @@ export async function StatsReport({
             }
           >
             {stats.directors.length > 0 ? (
-              <div className="stats-stagger mt-5 grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+              <div className="stats-stagger mt-5 grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4">
                 {stats.directors.map((d, i) => (
                   <PeopleCard
                     key={d.name}
@@ -1226,7 +1255,7 @@ export async function StatsReport({
           <Panel
             id="stats-actors"
             title="Acteurs fétiches"
-            className="mt-4"
+            className="lg:col-span-6"
             right={
               actors.length > 0 ? (
                 <span className="text-[11px] tabular-nums text-faint">Top {actors.length}</span>
@@ -1234,7 +1263,7 @@ export async function StatsReport({
             }
           >
             {actors.length > 0 ? (
-              <div className="stats-stagger mt-5 grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+              <div className="stats-stagger mt-5 grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4">
                 {actors.map((a, i) => (
                   <PeopleCard
                     key={a.name}
@@ -1256,8 +1285,7 @@ export async function StatsReport({
             )}
           </Panel>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <Panel id="stats-notes" title="Notes par étoile">
+            <Panel id="stats-notes" title="Notes par étoile" className="lg:col-span-6">
               {stats.rated > 0 ? (
                 <div className="mt-3">
                   <StatsRatingChart ratings={stats.ratings} hrefFor={noteHref} />
@@ -1267,29 +1295,10 @@ export async function StatsReport({
               )}
             </Panel>
 
-            {isFilm && (
-              <Panel
-                id="stats-cinema"
-                title={`Objectif cinéma ${goalYear}`}
-                right={
-                  <span className="text-[11px] tabular-nums text-faint">
-                    {cinemaSeances.toLocaleString("fr-FR")} film{cinemaSeances > 1 ? "s" : ""} au cinéma en {goalYear}
-                  </span>
-                }
-              >
-                {goalYear === currentYear ? (
-                  <CinemaGoalForm initialGoal={prefs?.cinemaGoal ?? null} count={cinemaSeances} year={goalYear} />
-                ) : (
-                  <p className="mt-3 text-sm text-muted">
-                    L&apos;objectif annuel de séances se règle pour l&apos;année en cours.
-                  </p>
-                )}
-              </Panel>
-            )}
-
             <Panel
               id="stats-genres"
               title="Genres préférés"
+              className="lg:col-span-6"
               right={<span className="text-[11px] tabular-nums text-faint">Top {Math.min(10, stats.genres.length)}</span>}
             >
               {stats.genres.length > 0 ? (
@@ -1314,6 +1323,7 @@ export async function StatsReport({
             <Panel
               id="stats-countries"
               title="Pays d'origine"
+              className="lg:col-span-6"
               right={<span className="text-[11px] tabular-nums text-faint">Top {Math.min(10, stats.countries.length)}</span>}
             >
               {stats.countries.length > 0 ? (
@@ -1326,7 +1336,7 @@ export async function StatsReport({
             {isFilm && (
               <Panel
                 id="stats-decades"
-                className="lg:col-span-2"
+                className="lg:col-span-6"
                 title="Décennies"
                 right={<span className="text-[11px] tabular-nums text-faint">{stats.decades.length} décennie{stats.decades.length > 1 ? "s" : ""}</span>}
               >
@@ -1342,6 +1352,7 @@ export async function StatsReport({
             <Panel
               id="stats-season-years"
               title="Saisons terminées par année"
+              className="lg:col-span-6"
               right={
                 <span className="text-[11px] tabular-nums text-faint">
                   {seasonYears.reduce((sum, [, count]) => sum + count, 0)} saison
@@ -1363,13 +1374,12 @@ export async function StatsReport({
               </div>
             </Panel>
           )}
-          </div>
 
           {isFilm && (
           <Panel
             id="stats-watch"
             title="Année de visionnage"
-            className="mt-4"
+            className="lg:col-span-6"
             right={
               stats.dated > 0 ? (
                 <span className="text-[11px] tabular-nums text-faint">
@@ -1424,7 +1434,7 @@ export async function StatsReport({
             <Panel
               id="stats-map"
               title="Carte des pays"
-              className="mt-4"
+              className="lg:col-span-6"
               right={<span className="text-[11px] tabular-nums text-faint">{stats.countryCodes.length} pays</span>}
             >
               <div className="mx-auto mt-3 max-w-2xl">
@@ -1438,6 +1448,7 @@ export async function StatsReport({
               Retour à {isFilm ? "mes films" : "mes séries"}
             </Link>
           </p>
+          </div>
         </>
       )}
     </main>
