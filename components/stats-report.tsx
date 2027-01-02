@@ -1242,30 +1242,52 @@ className=""
                               <span className="text-right text-[11px] font-semibold tabular-nums leading-none text-muted">
                                 {row.year}
                               </span>
-                              <svg
-                                viewBox="0 0 240 44"
-                                preserveAspectRatio="none"
-                                className="h-11 w-full overflow-visible"
-                                role="img"
-                                aria-label={`${row.year} : ${total} ${noun}${total > 1 ? "s" : ""}, pic en ${peakMonth} avec ${peak}`}
-                              >
-                                <defs>
-                                  <linearGradient id={`rhythm-area-${row.year}`} x1="0" x2="0" y1="0" y2="1">
-                                    <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.4" />
-                                    <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
-                                  </linearGradient>
-                                </defs>
-                                <path d={area} fill={`url(#rhythm-area-${row.year})`} />
-                                <path
-                                  d={line}
-                                  fill="none"
-                                  stroke="var(--color-accent)"
-                                  strokeWidth="1.75"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  vectorEffect="non-scaling-stroke"
-                                />
-                              </svg>
+                              <div className="relative h-11 w-full">
+                                <svg
+                                  viewBox="0 0 240 44"
+                                  preserveAspectRatio="none"
+                                  className="h-full w-full overflow-visible"
+                                  role="img"
+                                  aria-label={`${row.year} : ${total} ${noun}${total > 1 ? "s" : ""}, pic en ${peakMonth} avec ${peak}`}
+                                >
+                                  <defs>
+                                    <linearGradient id={`rhythm-area-${row.year}`} x1="0" x2="0" y1="0" y2="1">
+                                      <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.4" />
+                                      <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+                                    </linearGradient>
+                                  </defs>
+                                  <path d={area} fill={`url(#rhythm-area-${row.year})`} />
+                                  <path
+                                    d={line}
+                                    fill="none"
+                                    stroke="var(--color-accent)"
+                                    strokeWidth="1.75"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    vectorEffect="non-scaling-stroke"
+                                  />
+                                </svg>
+                                {/* Zones de survol : une par mois, avec le nombre et un point sur la courbe. */}
+                                <div className="absolute inset-0 grid grid-cols-12">
+                                  {row.months.map((count, i) => (
+                                    <span
+                                      key={i}
+                                      className="group/month relative block h-full"
+                                      aria-label={`${MONTHS[i]} ${row.year} : ${count} ${noun}${count > 1 ? "s" : ""}`}
+                                    >
+                                      <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-accent/30 opacity-0 transition-opacity duration-150 group-hover/month:opacity-100" />
+                                      <span
+                                        className="pointer-events-none absolute left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow-[0_0_10px_var(--color-accent)] transition-opacity duration-150 group-hover/month:opacity-100"
+                                        style={{ top: `${(yOf(count) / 44) * 100}%` }}
+                                      />
+                                      <span className="pointer-events-none absolute -top-1 left-1/2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-line bg-night/95 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-fg opacity-0 shadow-lg backdrop-blur transition-opacity duration-150 group-hover/month:opacity-100">
+                                        {count} {noun}
+                                        {count > 1 ? "s" : ""}
+                                      </span>
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
                             </Fragment>
                           );
                         })}
