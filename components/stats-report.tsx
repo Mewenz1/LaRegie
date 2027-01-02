@@ -1212,40 +1212,47 @@ className=""
                   </div>
                 )}
                 {rhythm.years.length > 0 && (() => {
-                  const shown = rhythm.years.slice(0, 6);
+                  const shown = rhythm.years.slice(0, 5);
                   const maxCell = Math.max(1, ...shown.flatMap((row) => row.months));
                   return (
                     <div className="mt-5 border-t border-line-soft/60 pt-4">
                       <p className="label text-faint">Titres par mois</p>
-                      <div className="mt-3 grid grid-cols-[2.6rem_repeat(12,minmax(0,1fr))] items-center gap-1 sm:gap-1.5">
-                        <span />
-                        {MONTHS.map((m, i) => (
-                          <span key={i} className="text-center text-[9px] leading-none text-faint">
-                            {m.charAt(0)}
-                          </span>
-                        ))}
-                        {shown.map((row) => (
-                          <Fragment key={row.year}>
-                            <span className="pr-1 text-right text-[10px] font-semibold tabular-nums leading-none text-muted">
-                              {row.year}
+                      <div className="mt-3 overflow-x-auto pb-1">
+                        <div className="grid min-w-[440px] grid-cols-[2.6rem_repeat(12,minmax(0,1fr))] items-end gap-x-1.5">
+                          <span />
+                          {MONTHS.map((m, i) => (
+                            <span key={i} className="text-center text-[10px] leading-none text-faint">
+                              {m}
                             </span>
-                            {row.months.map((count, i) => (
-                              <span
-                                key={i}
-                                title={`${MONTHS[i]} ${row.year} : ${count} ${noun}${count > 1 ? "s" : ""}`}
-                                className="block aspect-square rounded-[4px] transition-[filter] duration-200 hover:brightness-125"
-                                style={{
-                                  background:
-                                    count > 0
-                                      ? `color-mix(in srgb, var(--color-accent) ${Math.round(
-                                          25 + 75 * (count / maxCell),
-                                        )}%, var(--color-raised))`
-                                      : "var(--color-raised)",
-                                }}
-                              />
-                            ))}
-                          </Fragment>
-                        ))}
+                          ))}
+                          {shown.map((row) => (
+                            <Fragment key={row.year}>
+                              <span className="self-center pr-1 text-right text-[11px] font-semibold tabular-nums leading-none text-muted">
+                                {row.year}
+                              </span>
+                              {row.months.map((count, i) => (
+                                <span
+                                  key={i}
+                                  title={`${MONTHS[i]} ${row.year} : ${count} ${noun}${count > 1 ? "s" : ""}`}
+                                  className="flex flex-col items-center justify-end gap-1 pt-1"
+                                >
+                                  <span className="text-[9px] tabular-nums leading-none text-muted">
+                                    {count > 0 ? count : ""}
+                                  </span>
+                                  <span
+                                    className="w-full max-w-[24px] rounded-t-[4px] transition-[filter] duration-200 hover:brightness-125"
+                                    style={{
+                                      height: count > 0 ? `${Math.max(8, (count / maxCell) * 46)}px` : "2px",
+                                      backgroundImage: count > 0 ? "var(--gradient-bar)" : undefined,
+                                      background: count > 0 ? undefined : "var(--color-raised)",
+                                      opacity: count > 0 ? 0.4 + 0.6 * (count / maxCell) : 1,
+                                    }}
+                                  />
+                                </span>
+                              ))}
+                            </Fragment>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   );
