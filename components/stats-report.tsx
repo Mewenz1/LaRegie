@@ -1270,9 +1270,6 @@ className=""
                           );
                         })}
                       </div>
-                      <p className="mt-2 text-[11px] text-faint">
-                        Chaque courbe suit le nombre de {noun}s vus mois par mois sur une année.
-                      </p>
                     </div>
                   );
                 })()}
