@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { CinemaGoalForm } from "@/components/cinema-goal-form";
 import { Collapsible } from "@/components/collapsible";
 import { CountryFlag } from "@/components/country-flag";
@@ -630,7 +630,7 @@ export async function StatsReport({
     );
   }
   // Temps total : heures de films et heures de séries réunies (page globale).
-  let totalHours: { film: number; tv: number } | null = null;
+  let screenTime: { film: number; tv: number; years: { year: number; hours: number }[] } | null = null;
   if (year == null) {
     const otherKind: MediaKind = isFilm ? "tv" : "film";
     const otherProfile = await loadProfile(otherKind, prefs ?? undefined).catch(() => null);
@@ -641,11 +641,23 @@ export async function StatsReport({
       ).catch(() => new Map());
       const otherSeries =
         otherKind === "tv" ? (await fetchSeriesWatching(otherProfile.id)).build(null) : undefined;
-      const otherHours = computeWatchedStats(otherProfile.entries, otherKind, otherExtras, otherSeries).watchHours;
-      totalHours = isFilm
-        ? { film: stats.watchHours, tv: otherHours }
-        : { film: otherHours, tv: stats.watchHours };
-      if (totalHours.film === 0 && totalHours.tv === 0) totalHours = null;
+      const otherStats = computeWatchedStats(otherProfile.entries, otherKind, otherExtras, otherSeries);
+      const film = isFilm ? stats.watchHours : otherStats.watchHours;
+      const tv = isFilm ? otherStats.watchHours : stats.watchHours;
+      if (film > 0 || tv > 0) {
+        const filmByYear = isFilm ? stats.watchHoursByYear : otherStats.watchHoursByYear;
+        const tvByYear = isFilm ? otherStats.watchHoursByYear : stats.watchHoursByYear;
+        const byYear = new Map<number, number>();
+        for (const row of filmByYear) byYear.set(row.year, (byYear.get(row.year) ?? 0) + row.hours);
+        for (const row of tvByYear) byYear.set(row.year, (byYear.get(row.year) ?? 0) + row.hours);
+        screenTime = {
+          film,
+          tv,
+          years: [...byYear.entries()]
+            .sort((a, b) => a[0] - b[0])
+            .map(([y, hours]) => ({ year: y, hours })),
+        };
+      }
     }
   }
   const emptyYear = year != null && stats.count === 0;
@@ -966,54 +978,89 @@ className=""
 
           {previousComparison && previousComparison.sentences.length > 0 && (() => {
             const prevYear = (year ?? 1) - 1;
+            const prevCount = previousComparison.previousCount;
             const countDiff = previousComparison.countDiff;
             const avgDiff = previousComparison.averageDiffStars;
             const avgDelta =
               avgDiff != null && Math.abs(Math.round(avgDiff * 10) / 10) >= 0.05
-                ? `${avgDiff > 0 ? "+" : ""}${(Math.round(avgDiff * 10) / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`
+                ? `${avgDiff > 0 ? "+" : ""}${(Math.round(avgDiff * 10) / 10).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`
                 : null;
+            const maxCount = Math.max(1, prevCount, stats.count);
             // Les chiffres sont déjà au-dessus : on ne garde que le genre et les cas sans comparaison.
             const details = previousComparison.sentences.filter(
-              (s) => s.includes("genre") || stats.count === 0 || previousComparison.previousCount === 0,
+              (s) => s.includes("genre") || stats.count === 0 || prevCount === 0,
             );
+            const columns = [
+              { y: prevYear, count: prevCount, average: previousComparison.previousAverage, current: false },
+              { y: year ?? 0, count: stats.count, average: stats.average, current: true },
+            ];
             return (
               <Panel id="stats-previous" title={`Comparaison avec ${prevYear}`} className="">
-                <div className="mt-5 grid grid-cols-2 gap-4">
-                  <BigFigure
-                    label={isFilm ? "Films vus" : "Séries vues"}
-                    value={stats.count.toLocaleString("fr-FR")}
-                    hint={
-                      countDiff === 0 ? (
-                        <>Comme en {prevYear}.</>
-                      ) : (
-                        <>
-                          <span className={countDiff > 0 ? "font-semibold text-accent" : "font-semibold text-fg"}>
-                            {countDiff > 0 ? "▲ +" : "▼ "}
-                            {countDiff.toLocaleString("fr-FR")}
-                          </span>{" "}
-                          par rapport à {prevYear} ({previousComparison.previousCount.toLocaleString("fr-FR")})
-                        </>
-                      )
-                    }
-                  />
-                  {stats.average != null && (
-                    <BigFigure
-                      label="Note moyenne"
-                      value={formatStars(stats.average)}
-                      hint={
-                        avgDelta == null ? (
-                          <>Comme en {prevYear}.</>
-                        ) : (
-                          <>
-                            <span className={avgDiff != null && avgDiff > 0 ? "font-semibold text-accent" : "font-semibold text-fg"}>
-                              {avgDelta}
-                            </span>{" "}
-                            par rapport à {prevYear}
-                          </>
-                        )
-                      }
-                    />
-                  )}
+                <div className="mt-5 grid grid-cols-2 gap-5 sm:gap-10">
+                  {columns.map((col) => (
+                    <div key={col.y} className="min-w-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span
+                          className={`text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums ${
+                            col.current ? "text-accent" : "text-faint"
+                          }`}
+                        >
+                          {col.y}
+                        </span>
+                        {col.average != null && <RatingPill average={col.average} />}
+                      </div>
+                      <p
+                        className={`mt-2.5 text-[24px] font-semibold leading-none tabular-nums sm:text-[30px] ${
+                          col.current ? "text-fg" : "text-muted"
+                        }`}
+                      >
+                        {col.count.toLocaleString("fr-FR")}
+                        <span className="ml-1.5 text-[12px] font-normal text-muted">
+                          {noun}
+                          {col.count > 1 ? "s" : ""}
+                        </span>
+                      </p>
+                      <span className="mt-3 block h-2 overflow-hidden rounded-full bg-raised">
+                        <span
+                          className="stats-bar-fill block h-full rounded-full"
+                          style={{
+                            width: `${Math.max(4, (col.count / maxCount) * 100)}%`,
+                            backgroundImage: col.current ? "var(--gradient-bar)" : undefined,
+                            background: col.current
+                              ? undefined
+                              : "color-mix(in srgb, var(--color-accent) 35%, var(--color-raised))",
+                            boxShadow: col.current
+                              ? "0 0 12px color-mix(in srgb, var(--color-accent) 45%, transparent)"
+                              : undefined,
+                          }}
+                        />
+                      </span>
+                      {col.current && (countDiff !== 0 || avgDelta != null) && (
+                        <p className="mt-2.5 text-[11px] leading-snug text-muted">
+                          {countDiff !== 0 && (
+                            <>
+                              <span className={countDiff > 0 ? "font-semibold text-accent" : "font-semibold text-fg"}>
+                                {countDiff > 0 ? "▲ +" : "▼ "}
+                                {countDiff.toLocaleString("fr-FR")}
+                              </span>{" "}
+                              {noun}
+                              {Math.abs(countDiff) > 1 ? "s" : ""} vs {prevYear}
+                            </>
+                          )}
+                          {countDiff !== 0 && avgDelta != null && " · "}
+                          {avgDelta != null && (
+                            <>
+                              <span className={avgDiff != null && avgDiff > 0 ? "font-semibold text-accent" : "font-semibold text-fg"}>
+                                {avgDiff != null && avgDiff > 0 ? "▲ +" : "▼ "}
+                                {avgDelta} / 5
+                              </span>{" "}
+                              de note
+                            </>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
                 {details.length > 0 && (
                   <div className="mt-4 space-y-2 border-t border-line-soft/60 pt-4">
@@ -1164,8 +1211,47 @@ className=""
                     })}
                   </div>
                 )}
+                {rhythm.years.length > 0 && (() => {
+                  const shown = rhythm.years.slice(0, 6);
+                  const maxCell = Math.max(1, ...shown.flatMap((row) => row.months));
+                  return (
+                    <div className="mt-5 border-t border-line-soft/60 pt-4">
+                      <p className="label text-faint">Titres par mois</p>
+                      <div className="mt-3 grid grid-cols-[2.6rem_repeat(12,minmax(0,1fr))] items-center gap-1 sm:gap-1.5">
+                        <span />
+                        {MONTHS.map((m, i) => (
+                          <span key={i} className="text-center text-[9px] leading-none text-faint">
+                            {m.charAt(0)}
+                          </span>
+                        ))}
+                        {shown.map((row) => (
+                          <Fragment key={row.year}>
+                            <span className="pr-1 text-right text-[10px] font-semibold tabular-nums leading-none text-muted">
+                              {row.year}
+                            </span>
+                            {row.months.map((count, i) => (
+                              <span
+                                key={i}
+                                title={`${MONTHS[i]} ${row.year} : ${count} ${noun}${count > 1 ? "s" : ""}`}
+                                className="block aspect-square rounded-[4px] transition-[filter] duration-200 hover:brightness-125"
+                                style={{
+                                  background:
+                                    count > 0
+                                      ? `color-mix(in srgb, var(--color-accent) ${Math.round(
+                                          25 + 75 * (count / maxCell),
+                                        )}%, var(--color-raised))`
+                                      : "var(--color-raised)",
+                                }}
+                              />
+                            ))}
+                          </Fragment>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {rhythm.activeMonths > 0 && (
-                  <div className="mt-4 border-t border-line-soft/60">
+                  <div className="mt-3 border-t border-line-soft/60">
                     <FactRow label="Régularité">
                       {rhythm.activeMonths.toLocaleString("fr-FR")} mois actif
                       {rhythm.activeMonths > 1 ? "s" : ""}
@@ -1179,42 +1265,69 @@ className=""
             );
           })()}
 
-          {totalHours && (() => {
-            const total = totalHours.film + totalHours.tv;
-            const filmShare = total > 0 ? (totalHours.film / total) * 100 : 0;
-            const tvShare = total > 0 ? (totalHours.tv / total) * 100 : 0;
+          {screenTime && (() => {
+            const { film, tv, years } = screenTime;
+            const total = film + tv;
+            const filmShare = total > 0 ? (film / total) * 100 : 0;
+            const tvShare = total > 0 ? (tv / total) * 100 : 0;
+            const shownYears = years.slice(-8);
+            const maxHours = Math.max(1, ...shownYears.map((y) => y.hours));
             return (
               <Panel id="stats-screen-time" title="Temps devant l'écran" className="">
                 <div className="mt-5 grid grid-cols-2 gap-4">
                   <BigFigure
                     label="Films"
-                    value={totalHours.film > 0 ? `${totalHours.film.toLocaleString("fr-FR")} h` : "—"}
-                    hint={totalHours.film > 0 ? `${formatPercent(filmShare / 100)} du total` : undefined}
+                    value={film > 0 ? `${film.toLocaleString("fr-FR")} h` : "—"}
+                    hint={film > 0 ? `${formatPercent(filmShare / 100)} du total` : undefined}
                     tone="accent"
                   />
                   <BigFigure
                     label="Séries"
-                    value={totalHours.tv > 0 ? `${totalHours.tv.toLocaleString("fr-FR")} h` : "—"}
-                    hint={totalHours.tv > 0 ? `${formatPercent(tvShare / 100)} du total` : undefined}
+                    value={tv > 0 ? `${tv.toLocaleString("fr-FR")} h` : "—"}
+                    hint={tv > 0 ? `${formatPercent(tvShare / 100)} du total` : undefined}
                     tone="accent2"
                   />
                 </div>
                 <div className="stats-share-bar mt-5" role="img" aria-label="Part des films et des séries dans le temps total">
-                  {totalHours.film > 0 && (
+                  {film > 0 && (
                     <span
                       className="stats-share-seg"
-                      title={`Films : ${totalHours.film.toLocaleString("fr-FR")} h`}
+                      title={`Films : ${film.toLocaleString("fr-FR")} h`}
                       style={{ width: `${filmShare}%`, background: "var(--color-accent)" }}
                     />
                   )}
-                  {totalHours.tv > 0 && (
+                  {tv > 0 && (
                     <span
                       className="stats-share-seg"
-                      title={`Séries : ${totalHours.tv.toLocaleString("fr-FR")} h`}
+                      title={`Séries : ${tv.toLocaleString("fr-FR")} h`}
                       style={{ width: `${tvShare}%`, background: "var(--color-accent-2)" }}
                     />
                   )}
                 </div>
+                {shownYears.length > 1 && (
+                  <div className="rating-chart mt-5 border-t border-line-soft/60 pt-4">
+                    <p className="label text-faint">Heures par année</p>
+                    <div className="mt-3 flex items-end gap-1.5 sm:gap-2.5" role="img" aria-label="Heures visionnées par année">
+                      {shownYears.map((y, i) => (
+                        <div key={y.year} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                          <span className="text-[10px] font-semibold tabular-nums leading-none text-muted">
+                            {y.hours > 0 ? y.hours.toLocaleString("fr-FR") : ""}
+                          </span>
+                          <span className="flex h-14 w-full items-end justify-center sm:h-20">
+                            <span
+                              className="rating-bar stats-col-fill w-full max-w-[34px] rounded-t-[5px]"
+                              style={{
+                                height: `${Math.max(8, (y.hours / maxHours) * 100)}%`,
+                                animationDelay: `${i * 60}ms`,
+                              }}
+                            />
+                          </span>
+                          <span className="text-[10px] tabular-nums leading-none text-faint">{y.year}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-line-soft/60 pt-3">
                   <span className="label text-faint">Total</span>
                   <span className="text-[13px] text-muted">
@@ -1413,11 +1526,25 @@ className=""
                 <span className="text-[11px] tabular-nums text-faint">
                   {stats.seasonRatings.count} saison{pl(stats.seasonRatings.count)} notée
                   {pl(stats.seasonRatings.count)}
-                  {stats.seasonRatings.average != null && ` · ${formatStars(stats.seasonRatings.average)}`}
                 </span>
               }
             >
-              <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+              <div className="mt-5 grid grid-cols-2 gap-4">
+                <BigFigure
+                  label="Note moyenne des saisons"
+                  value={stats.seasonRatings.average != null ? formatStars(stats.seasonRatings.average) : "—"}
+                  hint={`${stats.seasonRatings.count} note${pl(stats.seasonRatings.count)} de saison`}
+                  tone="accent"
+                />
+                {stats.seasonRatings.best[0] && (
+                  <BigFigure
+                    label="Meilleure saison"
+                    value={formatStars(stats.seasonRatings.best[0].rating)}
+                    hint={`${stats.seasonRatings.best[0].title} · S${stats.seasonRatings.best[0].season}`}
+                  />
+                )}
+              </div>
+              <div className="mt-6 grid gap-x-8 gap-y-5 border-t border-line-soft/60 pt-5 sm:grid-cols-2">
                 <div className="stats-taste-box">
                   <p className="stats-taste-title">
                     <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-up" />
@@ -1652,6 +1779,31 @@ className=""
                       <span className="tabular-nums text-muted">{c.count}</span>
                     </Link>
                   ))}
+                </div>
+              )}
+              {stats.favoriteStats.top.length > 0 && (
+                <div className="mt-5">
+                  <p className="label text-faint">Tes coups de cœur</p>
+                  <div className="stats-stagger mt-3 grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-8">
+                    {stats.favoriteStats.top.map((f) => (
+                      <Link
+                        key={f.tmdbId}
+                        href={`${base}/${f.tmdbId}`}
+                        aria-label={`Voir la fiche de ${f.title}`}
+                        className="group block"
+                      >
+                        <span className="relative block aspect-[2/3] overflow-hidden rounded-lg border border-line bg-raised transition-[border-color,box-shadow,transform] duration-200 group-hover:-translate-y-1 group-hover:border-accent/70 group-hover:shadow-[0_0_24px_color-mix(in_srgb,var(--color-accent)_26%,transparent)]">
+                          <Poster
+                            title={f.title}
+                            poster={f.poster}
+                            kindLabel={isFilm ? "Film" : "Série"}
+                            tmdbId={f.tmdbId}
+                            kind={kind}
+                          />
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
                 </div>
               )}
             </Panel>

@@ -55,6 +55,8 @@ export type FavoriteStats = {
   share: number | null;
   genres: { name: string; count: number }[];
   countries: { name: string; count: number }[];
+  /** Coups de cœur les mieux notés, pour la bande d'affiches. */
+  top: { tmdbId: number; title: string; poster: string | null; rating: number | null }[];
 };
 
 /** Reprises : titres vus au moins deux fois et visionnages en plus. */
@@ -80,6 +82,8 @@ export type RhythmStats = {
   activeMonths: number;
   /** Plus longue suite de mois consécutifs avec au moins un titre daté. */
   longestMonthStreak: number;
+  /** Titres par mois (12 valeurs, janvier à décembre) pour chaque année datée, de la plus récente à la plus ancienne. */
+  years: { year: number; months: number[] }[];
 };
 
 /** Note donnée à une saison de série. */
@@ -215,6 +219,8 @@ export type WatchedStats = {
   seriesProgress: SeriesProgress[];
   /** Notes données aux saisons (page séries). */
   seasonRatings: SeasonRatingStats;
+  /** Temps de visionnage par année : heures de films (ou de séries) datées. */
+  watchHoursByYear: { year: number; hours: number }[];
   /** Coups de cœur : part et genres / pays. */
   favoriteStats: FavoriteStats;
   /** Titres revus au moins une fois. */
@@ -614,6 +620,8 @@ export function compareYearToGlobal(
 export type YearOverYear = {
   /** Nombre de titres l'année précédente. */
   previousCount: number;
+  /** Note moyenne de l'année précédente, ou null. */
+  previousAverage: number | null;
   /** Écart de nombre de titres (année moins année précédente). */
   countDiff: number;
   /** Écart de note moyenne en étoiles (année moins année précédente), ou null. */
@@ -642,10 +650,13 @@ export function compareYearToPrevious(
       : null;
   const sentences: string[] = [];
 
-  if (previousCount === 0 && count === 0) return { previousCount, countDiff, averageDiffStars, sentences };
+  const previousAverage = prevStats.average;
+  if (previousCount === 0 && count === 0) {
+    return { previousCount, previousAverage, countDiff, averageDiffStars, sentences };
+  }
   if (previousCount === 0) {
     sentences.push(`Aucun ${noun} en ${previous} : pas de comparaison possible pour ${year}.`);
-    return { previousCount, countDiff, averageDiffStars, sentences };
+    return { previousCount, previousAverage, countDiff, averageDiffStars, sentences };
   }
 
   if (count === 0) {
@@ -685,7 +696,15 @@ export function compareYearToPrevious(
       sentences.push(`Ton genre le plus vu en ${year} est ${topGenre.name} (${num(topGenre.count)} ${noun}${pl(topGenre.count)}).`);
     }
   }
-  return { previousCount, countDiff, averageDiffStars, sentences };
+  return { previousCount, previousAverage, countDiff, averageDiffStars, sentences };
+}
+
+/** Année « AAAA » d'une date de visionnage, ou null. */
+function watchYearOf(value?: string | null): number | null {
+  const m = value ? /^(\d{4})-/.exec(value) : null;
+  if (!m) return null;
+  const y = Number(m[1]);
+  return y >= 1900 && y <= 2100 ? y : null;
 }
 
 /**
@@ -721,6 +740,8 @@ export function computeWatchedStats(
   const monthMap = new Map<number, number>();
   const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
   const monthKeys = new Set<number>();
+  const monthByYear = new Map<number, number[]>();
+  const minutesByYear = new Map<number, number>();
   let datedDays = 0;
   let dated = 0;
   let runtimeMinutes = 0;
@@ -744,7 +765,11 @@ export function computeWatchedStats(
     const extra = extraOf(e);
     const views = 1 + (e.rewatchCount ?? 0);
     if (kind === "film") {
-      if (extra?.runtime) runtimeMinutes += extra.runtime * views;
+      if (extra?.runtime) {
+        runtimeMinutes += extra.runtime * views;
+        const wy = watchYearOf(e.watchedAt);
+        if (wy != null) minutesByYear.set(wy, (minutesByYear.get(wy) ?? 0) + extra.runtime * views);
+      }
     } else if (extra?.seasons) {
       seasonsCount += extra.seasons * views;
     }
@@ -785,6 +810,9 @@ export function computeWatchedStats(
         yearMap.set(year, [...(yearMap.get(year) ?? []), e]);
         monthMap.set(month, (monthMap.get(month) ?? 0) + 1);
         monthKeys.add(year * 12 + (month - 1));
+        const monthsOfYear = monthByYear.get(year) ?? Array.from({ length: 12 }, () => 0);
+        monthsOfYear[month - 1] += 1;
+        monthByYear.set(year, monthsOfYear);
         const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(e.watchedAt ?? "");
         if (d) {
           const date = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])));
@@ -930,7 +958,11 @@ export function computeWatchedStats(
       const totalEpisodes =
         extra?.episodes ??
         (counts.size > 0 ? [...counts.values()].reduce<number>((sum, n) => sum + (n ?? 0), 0) : null);
-      if (extra?.episodeRuntime) runtimeMinutes += episodes * extra.episodeRuntime;
+      if (extra?.episodeRuntime && episodes > 0) {
+        runtimeMinutes += episodes * extra.episodeRuntime;
+        const wy = watchYearOf(e.watchedAt);
+        if (wy != null) minutesByYear.set(wy, (minutesByYear.get(wy) ?? 0) + episodes * extra.episodeRuntime);
+      }
       const state: SeriesProgress["state"] = activeState.get(e.tmdbId) ?? "done";
       if (state === "watching") watchingSeries += 1;
       if (state === "stopped") stoppedSeries += 1;
@@ -1018,6 +1050,13 @@ export function computeWatchedStats(
     share: total > 0 ? favoritesList.length / total : null,
     genres: topEntries(favGenres, 3),
     countries: topEntries(favCountries, 3),
+    top: [...favoritesList]
+      .sort(
+        (a, b) =>
+          (b.rating ?? -1) - (a.rating ?? -1) || a.title.localeCompare(b.title, "fr"),
+      )
+      .slice(0, 8)
+      .map((e) => ({ tmdbId: e.tmdbId, title: e.title, poster: e.poster ?? null, rating: e.rating ?? null })),
   };
   const rewatchedList = entries.filter((e) => (e.rewatchCount ?? 0) > 0);
   const rewatched: RewatchStats = {
@@ -1055,7 +1094,14 @@ export function computeWatchedStats(
     topMonth,
     activeMonths: sortedMonthKeys.length,
     longestMonthStreak,
+    years: [...monthByYear.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([year, months]) => ({ year, months })),
   };
+  const watchHoursByYear = [...minutesByYear.entries()]
+    .filter(([, minutes]) => minutes > 0)
+    .sort((a, b) => a[0] - b[0])
+    .map(([year, minutes]) => ({ year, hours: Math.round(minutes / 60) }));
 
   const average = averageOf(entries);
   const stats: WatchedStats = {
@@ -1078,6 +1124,7 @@ export function computeWatchedStats(
     favoriteStats,
     rewatched,
     rhythm,
+    watchHoursByYear,
     ratings,
     genres,
     directors,

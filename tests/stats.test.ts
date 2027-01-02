@@ -293,6 +293,8 @@ describe("statistiques des titres vus", () => {
     expect(computeWatchedStats([entry({ tmdbId: 1, title: "A" })]).highlights.mostRewatched).toBeNull();
     // Heures de films : 120 + 180 + 90 × 3 visionnages = 570 min, arrondi à 10 h.
     expect(stats.watchHours).toBe(10);
+    // Heures par année : seuls Pop et Best sont datés en 2024 (120 + 180 min = 5 h).
+    expect(stats.watchHoursByYear).toEqual([{ year: 2024, hours: 5 }]);
     // Séries : saisons comptées, avec les visionnages supplémentaires.
     const tvExtras = new Map<number, TitleExtra>([
       [1, extra({ tmdbId: 1, seasons: 3 })],
@@ -521,6 +523,13 @@ describe("statistiques des titres vus", () => {
     expect(stats.rhythm.topMonth).toEqual({ month: 5, count: 2 });
     expect(stats.rhythm.activeMonths).toBe(3);
     expect(stats.rhythm.longestMonthStreak).toBe(3);
+    // Grille par année : mai 2 titres, juin 1, juillet 1.
+    expect(stats.rhythm.years).toHaveLength(1);
+    expect(stats.rhythm.years[0].year).toBe(2024);
+    expect(stats.rhythm.years[0].months[4]).toBe(2);
+    expect(stats.rhythm.years[0].months[5]).toBe(1);
+    expect(stats.rhythm.years[0].months[6]).toBe(1);
+    expect(stats.rhythm.years[0].months[0]).toBe(0);
     const empty = computeWatchedStats([]);
     expect(empty.rhythm.topWeekday).toBeNull();
     expect(empty.rhythm.weekendShare).toBeNull();
@@ -545,6 +554,9 @@ describe("statistiques des titres vus", () => {
       ["Japon", 1],
     ]);
     expect(stats.rewatched).toEqual({ titles: 2, extraViews: 3 });
+    // Bande d'affiches : les coups de cœur, du plus au moins bien noté.
+    expect(stats.favoriteStats.top.map((f) => f.title)).toEqual(["A", "B"]);
+    expect(stats.favoriteStats.top[0]).toEqual({ tmdbId: 1, title: "A", poster: null, rating: null });
     const empty = computeWatchedStats([]);
     expect(empty.favoriteStats.share).toBeNull();
     expect(empty.rewatched).toEqual({ titles: 0, extraViews: 0 });
@@ -566,6 +578,7 @@ describe("statistiques des titres vus", () => {
       2024,
     );
     expect(comparison.previousCount).toBe(3);
+    expect(comparison.previousAverage).toBe(6);
     expect(comparison.countDiff).toBe(-1);
     expect(comparison.averageDiffStars).toBeCloseTo(2);
     expect(comparison.sentences).toEqual([
