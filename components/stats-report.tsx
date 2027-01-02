@@ -13,9 +13,12 @@ import { StatsRatingChart } from "@/components/stats-rating-chart";
 import { db } from "@/lib/db";
 import { getOwnerId } from "@/lib/owner";
 import { countrySlug, genreSlug } from "@/lib/slug";
+import { loadProfile } from "@/lib/results";
 import {
   compareYearToGlobal,
+  compareYearToPrevious,
   computeWatchedStats,
+  watchedInYear,
   type CountryStat,
   type DecadeStat,
   type GenreStat,
@@ -27,6 +30,18 @@ import { titleStatsExtras } from "@/lib/tmdb";
 import type { EnrichedTitle, MediaKind } from "@/lib/types";
 
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const WEEKDAYS_LONG = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+
+/** Ligne simple du type « libellé à gauche, valeur à droite », avec filet. */
+function FactRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-line-soft/50 py-2.5 text-[13px] last:border-b-0">
+      <span className="min-w-0 text-muted">{label}</span>
+      <span className="shrink-0 text-right font-medium tabular-nums text-fg">{children}</span>
+    </div>
+  );
+}
 
 function formatStars(average: number | null): string {
   if (average == null) return "—";
@@ -419,6 +434,67 @@ function HighlightCard({
   );
 }
 
+type SeasonRow = { tmdbId: number; season: number; watchedAt: string | null; rating: number | null };
+type EpisodeRow = { tmdbId: number; season: number; episode: number; createdAt: Date };
+
+/** Saisons, épisodes cochés et états des séries d'un profil, pour une année donnée ou tout l'historique. */
+async function fetchSeriesWatching(profileId: string | null): Promise<{
+  seasonRows: SeasonRow[];
+  build: (y: number | null) => SeriesWatching;
+}> {
+  const [seasonRows, ownerId] = await Promise.all([
+    profileId
+      ? db.seasonEntry
+          .findMany({ where: { profileId }, select: { tmdbId: true, season: true, watchedAt: true, rating: true } })
+          .catch(() => [] as SeasonRow[])
+      : Promise.resolve([] as SeasonRow[]),
+    getOwnerId().catch(() => null),
+  ]);
+  const episodeRows: EpisodeRow[] = ownerId
+    ? await db.episodeSeen
+        .findMany({
+          where: { ownerId },
+          select: { tmdbId: true, season: true, episode: true, createdAt: true },
+        })
+        .catch(() => [] as EpisodeRow[])
+    : [];
+  const episodes = episodeRows.map((r) => ({ tmdbId: r.tmdbId, season: r.season, episode: r.episode }));
+  // Séries hors En cours / À l'arrêt, sans saison enregistrée : vues en entier.
+  const entryRows = profileId
+    ? await db.entry
+        .findMany({
+          where: { profileId },
+          select: { tmdbId: true, watching: true, stopped: true, autoWatching: true, untracked: true },
+        })
+        .catch(() => [] as {
+          tmdbId: number;
+          watching: boolean;
+          stopped: boolean;
+          autoWatching: boolean;
+          untracked: boolean;
+        }[])
+    : [];
+  const completeIds = entryRows
+    .filter((r) => !r.watching && !r.stopped && !r.autoWatching && !r.untracked)
+    .map((r) => r.tmdbId);
+  // Séries marquées En cours ou À l'arrêt (page Mes séries).
+  const active = entryRows
+    .filter((r) => r.watching || r.stopped)
+    .map((r) => ({ tmdbId: r.tmdbId, state: (r.watching ? "watching" : "stopped") as "watching" | "stopped" }));
+  const build = (y: number | null): SeriesWatching => ({
+    seasons: y == null ? seasonRows : seasonRows.filter((r) => (r.watchedAt ?? "").startsWith(`${y}-`)),
+    episodes:
+      y == null
+        ? episodes
+        : episodeRows
+            .filter((r) => r.createdAt.getFullYear() === y)
+            .map((r) => ({ tmdbId: r.tmdbId, season: r.season, episode: r.episode })),
+    ...(y == null ? { completeIds } : {}),
+    active,
+  });
+  return { seasonRows, build };
+}
+
 /**
  * Contenu des statistiques : page globale (year = null) ou page d'une année.
  * `entries` sont les titres comptés ; `allEntries` servent aux années et à la comparaison.
@@ -449,64 +525,12 @@ export async function StatsReport({
   // Séries : saisons enregistrées (avec leur date de fin) et épisodes cochés.
   let series: SeriesWatching | undefined;
   let allSeries: SeriesWatching | undefined;
+  let seriesForYear: ((y: number | null) => SeriesWatching) | undefined;
   if (!isFilm) {
-    const profileId = prefs?.tvProfileId ?? null;
-    const [seasonRows, ownerId] = await Promise.all([
-      profileId
-        ? db.seasonEntry
-            .findMany({ where: { profileId }, select: { tmdbId: true, season: true, watchedAt: true, rating: true } })
-            .catch(
-              () => [] as { tmdbId: number; season: number; watchedAt: string | null; rating: number | null }[],
-            )
-        : Promise.resolve(
-            [] as { tmdbId: number; season: number; watchedAt: string | null; rating: number | null }[],
-          ),
-      getOwnerId().catch(() => null),
-    ]);
-    const episodeRows = ownerId
-      ? await db.episodeSeen
-          .findMany({
-            where: { ownerId },
-            select: { tmdbId: true, season: true, episode: true, createdAt: true },
-          })
-          .catch(() => [] as { tmdbId: number; season: number; episode: number; createdAt: Date }[])
-      : [];
-    const episodes = episodeRows.map((r) => ({ tmdbId: r.tmdbId, season: r.season, episode: r.episode }));
-    // Séries hors En cours / À l'arrêt, sans saison enregistrée : vues en entier.
-    const entryRows = profileId
-      ? await db.entry
-          .findMany({
-            where: { profileId },
-            select: { tmdbId: true, watching: true, stopped: true, autoWatching: true, untracked: true },
-          })
-          .catch(() => [] as {
-            tmdbId: number;
-            watching: boolean;
-            stopped: boolean;
-            autoWatching: boolean;
-            untracked: boolean;
-          }[])
-      : [];
-    const completeIds = entryRows
-      .filter((r) => !r.watching && !r.stopped && !r.autoWatching && !r.untracked)
-      .map((r) => r.tmdbId);
-    // Séries marquées En cours ou À l'arrêt (page Mes séries).
-    const active = entryRows
-      .filter((r) => r.watching || r.stopped)
-      .map((r) => ({ tmdbId: r.tmdbId, state: (r.watching ? "watching" : "stopped") as "watching" | "stopped" }));
-    if (year == null) {
-      series = { seasons: seasonRows, episodes, completeIds, active };
-      allSeries = series;
-    } else {
-      series = {
-        seasons: seasonRows.filter((r) => (r.watchedAt ?? "").startsWith(`${year}-`)),
-        episodes: episodeRows
-          .filter((r) => r.createdAt.getFullYear() === year)
-          .map((r) => ({ tmdbId: r.tmdbId, season: r.season, episode: r.episode })),
-        active,
-      };
-      allSeries = { seasons: seasonRows, episodes, completeIds, active };
-    }
+    const tv = await fetchSeriesWatching(prefs?.tvProfileId ?? null);
+    seriesForYear = tv.build;
+    series = tv.build(year);
+    allSeries = tv.build(null);
   }
   const stats = computeWatchedStats(entries, kind, extras, series);
   const globalStats = year == null ? stats : computeWatchedStats(allEntries, kind, undefined, allSeries);
@@ -528,6 +552,48 @@ export async function StatsReport({
   }
   const availableYears = [...availableYearSet].sort((a, b) => a - b);
   const comparison = year == null ? null : compareYearToGlobal(stats, globalStats, year, kind);
+  // Année précédente : comparaison de l'année avec N-1.
+  let previousComparison: ReturnType<typeof compareYearToPrevious> | null = null;
+  if (year != null) {
+    let prevEntries = watchedInYear(allEntries, year - 1);
+    let prevSeries: SeriesWatching | undefined;
+    if (!isFilm) {
+      const ids = new Set(
+        (allSeries?.seasons ?? [])
+          .filter((r) => (r.watchedAt ?? "").startsWith(`${year - 1}-`))
+          .map((r) => r.tmdbId),
+      );
+      prevEntries = allEntries.filter(
+        (e) => ids.has(e.tmdbId) || (typeof e.watchedAt === "string" && e.watchedAt.startsWith(`${year - 1}-`)),
+      );
+      prevSeries = seriesForYear?.(year - 1);
+    }
+    previousComparison = compareYearToPrevious(
+      stats,
+      computeWatchedStats(prevEntries, kind, undefined, prevSeries),
+      year,
+      kind,
+    );
+  }
+  // Temps total : heures de films et heures de séries réunies (page globale).
+  let totalHours: { film: number; tv: number } | null = null;
+  if (year == null) {
+    const otherKind: MediaKind = isFilm ? "tv" : "film";
+    const otherProfile = await loadProfile(otherKind, prefs ?? undefined).catch(() => null);
+    if (otherProfile && otherProfile.entries.length > 0) {
+      const otherExtras = await titleStatsExtras(
+        otherKind,
+        otherProfile.entries.map((e) => e.tmdbId),
+      ).catch(() => new Map());
+      const otherSeries =
+        otherKind === "tv" ? (await fetchSeriesWatching(otherProfile.id)).build(null) : undefined;
+      const otherHours = computeWatchedStats(otherProfile.entries, otherKind, otherExtras, otherSeries).watchHours;
+      totalHours = isFilm
+        ? { film: stats.watchHours, tv: otherHours }
+        : { film: otherHours, tv: stats.watchHours };
+      if (totalHours.film === 0 && totalHours.tv === 0) totalHours = null;
+    }
+  }
   const emptyYear = year != null && stats.count === 0;
 
   const noteHref = (stars: number) =>
@@ -844,6 +910,18 @@ className=""
             </Panel>
           )}
 
+          {previousComparison && previousComparison.sentences.length > 0 && (
+            <Panel id="stats-previous" title={`Comparaison avec ${(year ?? 1) - 1}`} className="">
+              <div className="mt-3 space-y-2">
+                {previousComparison.sentences.map((sentence) => (
+                  <p key={sentence} className="text-[13px] leading-relaxed text-fg">
+                    {sentence}
+                  </p>
+                ))}
+              </div>
+            </Panel>
+          )}
+
           <Panel id="stats-portrait" title="Portrait" className="" accent>
             {stats.portrait.length > 1 ? (
               <div className="relative mt-4">
@@ -899,6 +977,85 @@ className=""
               </p>
             )}
           </Panel>
+
+          {(stats.rhythm.datedDays > 0 || stats.rhythm.activeMonths > 0) && (
+            <Panel id="stats-rhythm" title="Ton rythme" className="">
+              <div className="mt-2">
+                {stats.rhythm.topWeekday != null && (
+                  <FactRow label="Jour préféré">
+                    {WEEKDAYS[stats.rhythm.topWeekday]}{" "}
+                    <span className="font-normal text-muted">
+                      ({stats.rhythm.topWeekdayCount.toLocaleString("fr-FR")} {noun}
+                      {stats.rhythm.topWeekdayCount > 1 ? "s" : ""})
+                    </span>
+                  </FactRow>
+                )}
+                {stats.rhythm.weekendShare != null && (
+                  <FactRow label="Part le week-end">{formatPercent(stats.rhythm.weekendShare)}</FactRow>
+                )}
+                {stats.rhythm.topMonth && (
+                  <FactRow label="Mois le plus fréquent">
+                    {MONTHS[stats.rhythm.topMonth.month - 1].replace(".", "")}{" "}
+                    <span className="font-normal text-muted">
+                      ({stats.rhythm.topMonth.count.toLocaleString("fr-FR")} {noun}
+                      {stats.rhythm.topMonth.count > 1 ? "s" : ""})
+                    </span>
+                  </FactRow>
+                )}
+                <FactRow label="Régularité">
+                  {stats.rhythm.activeMonths.toLocaleString("fr-FR")} mois actif
+                  {stats.rhythm.activeMonths > 1 ? "s" : ""}
+                  <span className="font-normal text-muted">
+                    {" "}· jusqu&apos;à {stats.rhythm.longestMonthStreak} mois d&apos;affilée
+                  </span>
+                </FactRow>
+              </div>
+              {stats.rhythm.datedDays > 0 && (
+                <div className="mt-4 flex items-end gap-1.5 sm:gap-2" role="img" aria-label="Titres par jour de la semaine">
+                  {stats.rhythm.weekdays.map((count, i) => (
+                    <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                      <span className="text-[10px] font-semibold tabular-nums leading-none text-muted">
+                        {count > 0 ? count : ""}
+                      </span>
+                      <span className="flex h-12 w-full items-end justify-center sm:h-16">
+                        <span
+                          className={`w-full max-w-[26px] rounded-t-[4px] ${count > 0 ? "rating-bar" : "bg-raised"}`}
+                          style={{
+                            height:
+                              count > 0
+                                ? `${Math.max(10, (count / Math.max(1, ...stats.rhythm.weekdays)) * 100)}%`
+                                : "3px",
+                          }}
+                        />
+                      </span>
+                      <span className="text-[9px] leading-none text-faint">{WEEKDAYS_LONG[i]}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
+          )}
+
+          {totalHours && (
+            <Panel id="stats-screen-time" title="Temps devant l'écran" className="">
+              <div className="mt-2">
+                <FactRow label="Films">
+                  {totalHours.film > 0 ? `${totalHours.film.toLocaleString("fr-FR")} h` : "—"}
+                </FactRow>
+                <FactRow label="Séries">
+                  {totalHours.tv > 0 ? `${totalHours.tv.toLocaleString("fr-FR")} h` : "—"}
+                </FactRow>
+                <FactRow label="Total">
+                  <span className="font-semibold text-accent">
+                    {(totalHours.film + totalHours.tv).toLocaleString("fr-FR")} h
+                  </span>
+                </FactRow>
+              </div>
+              <p className="mt-3 text-[11px] text-faint">
+                Heures de films et de séries réunies, d&apos;après les durées TMDB.
+              </p>
+            </Panel>
+          )}
 
           {!isFilm && (
             <Panel
@@ -1056,6 +1213,11 @@ className=""
                         {s.watchedEpisodes.toLocaleString("fr-FR")} épisode{pl(s.watchedEpisodes)} vu
                         {pl(s.watchedEpisodes)}
                       </span>
+                      {s.watchMinutes != null && s.watchMinutes > 0 && (
+                        <span className="mt-0.5 block text-[10px] tabular-nums text-muted">
+                          ≈ {formatRuntime(s.watchMinutes)}
+                        </span>
+                      )}
                       {s.rating != null && (
                         <span className="mt-0.5 block text-[10px] tabular-nums text-muted">
                           Ta note : {(s.rating / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5
@@ -1065,6 +1227,87 @@ className=""
                   </Link>
                 ))}
               </div>
+            </Panel>
+          )}
+
+          {!isFilm && stats.seasonRatings.count > 0 && (
+            <Panel
+              id="stats-season-ratings"
+              title="Saisons : les mieux et les moins bien notées"
+              className=""
+              right={
+                <span className="text-[11px] tabular-nums text-faint">
+                  {stats.seasonRatings.count} saison{pl(stats.seasonRatings.count)} notée
+                  {pl(stats.seasonRatings.count)}
+                  {stats.seasonRatings.average != null && ` · ${formatStars(stats.seasonRatings.average)}`}
+                </span>
+              }
+            >
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="stats-taste-box">
+                  <p className="stats-taste-title">
+                    <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-up" />
+                    Les mieux notées
+                  </p>
+                  <div className="mt-2">
+                    {stats.seasonRatings.best.map((s) => (
+                      <Link
+                        key={`${s.tmdbId}-${s.season}`}
+                        href={`/series/${s.tmdbId}`}
+                        className="group flex items-center justify-between gap-3 border-b border-line-soft/50 py-2.5 text-[13px] transition-colors last:border-b-0"
+                      >
+                        <span className="min-w-0 truncate font-medium text-fg transition-colors duration-200 group-hover:text-accent">
+                          {s.title} <span className="text-faint">· S{s.season}</span>
+                        </span>
+                        <RatingPill average={s.rating} />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+                {stats.seasonRatings.worst.length > 0 && (
+                  <div className="stats-taste-box">
+                    <p className="stats-taste-title">
+                      <span aria-hidden="true" className="stats-taste-dot stats-taste-dot-down" />
+                      Les moins bien notées
+                    </p>
+                    <div className="mt-2">
+                      {stats.seasonRatings.worst.map((s) => (
+                        <Link
+                          key={`${s.tmdbId}-${s.season}`}
+                          href={`/series/${s.tmdbId}`}
+                          className="group flex items-center justify-between gap-3 border-b border-line-soft/50 py-2.5 text-[13px] transition-colors last:border-b-0"
+                        >
+                          <span className="min-w-0 truncate font-medium text-fg transition-colors duration-200 group-hover:text-accent">
+                            {s.title} <span className="text-faint">· S{s.season}</span>
+                          </span>
+                          <RatingPill average={s.rating} />
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {stats.seasonRatings.byNumber.length > 1 && (
+                <div className="mt-5 border-t border-line-soft pt-4">
+                  <p className="label text-faint">Note moyenne par numéro de saison</p>
+                  <div className="mt-2">
+                    {stats.seasonRatings.byNumber.map((s) => (
+                      <div
+                        key={s.season}
+                        className="flex items-center justify-between gap-3 border-b border-line-soft/50 py-2.5 text-[13px] last:border-b-0"
+                      >
+                        <span className="font-medium text-fg">Saison {s.season}</span>
+                        <span className="flex shrink-0 items-center gap-3 tabular-nums">
+                          <RatingPill average={s.average} />
+                          <span className="text-[12px] text-muted">
+                            {s.count} saison{s.count > 1 ? "s" : ""}
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </Panel>
           )}
 
@@ -1193,6 +1436,42 @@ className=""
             )}
           </Panel>
 
+          {(stats.favorites > 0 || stats.rewatched.titles > 0) && (
+            <Panel id="stats-favorites" title="Coups de cœur et reprises" className="">
+              <div className="mt-2">
+                {stats.favorites > 0 && (
+                  <FactRow label="Coups de cœur">
+                    {stats.favorites.toLocaleString("fr-FR")}
+                    {stats.favoriteStats.share != null && (
+                      <span className="font-normal text-muted">
+                        {" "}({formatPercent(stats.favoriteStats.share)} des {noun}s)
+                      </span>
+                    )}
+                  </FactRow>
+                )}
+                {stats.favoriteStats.genres.length > 0 && (
+                  <FactRow label="Genres des coups de cœur">
+                    {stats.favoriteStats.genres.map((g) => `${g.name} (${g.count})`).join(", ")}
+                  </FactRow>
+                )}
+                {stats.favoriteStats.countries.length > 0 && (
+                  <FactRow label="Pays des coups de cœur">
+                    {stats.favoriteStats.countries.map((c) => `${c.name} (${c.count})`).join(", ")}
+                  </FactRow>
+                )}
+                {stats.rewatched.titles > 0 && (
+                  <FactRow label={isFilm ? "Films revus" : "Séries revues"}>
+                    {stats.rewatched.titles.toLocaleString("fr-FR")}
+                    <span className="font-normal text-muted">
+                      {" "}({stats.rewatched.extraViews.toLocaleString("fr-FR")} visionnage
+                      {stats.rewatched.extraViews > 1 ? "s" : ""} en plus)
+                    </span>
+                  </FactRow>
+                )}
+              </div>
+            </Panel>
+          )}
+
           <Panel
             id="stats-directors"
             title={isFilm ? "Réalisateurs les plus vus" : "Créateurs les plus vus"}
@@ -1305,7 +1584,7 @@ className=""
               )}
             </Panel>
 
-            {isFilm && (
+            {(
               <Panel
                 id="stats-decades"
                 className=""
@@ -1402,7 +1681,7 @@ className=""
           </Panel>
           )}
 
-          {isFilm && stats.countryCodes.length > 0 && (
+          {stats.countryCodes.length > 0 && (
             <Panel
               id="stats-map"
               title="Carte des pays"
@@ -1414,10 +1693,10 @@ className=""
               }
             >
               <div className="mx-auto mt-3 max-w-2xl">
-                <StatsCountryMap counts={stats.countryCounts} />
+                <StatsCountryMap counts={stats.countryCounts} kind={kind} />
               </div>
               <p className="mt-3 text-center text-[11px] text-faint">
-                Survole un pays pour voir le nombre de films, clique dessus pour voir tes films du pays.
+                Survole un pays pour voir le nombre de {noun}s, clique dessus pour voir tes {noun}s du pays.
               </p>
             </Panel>
           )}

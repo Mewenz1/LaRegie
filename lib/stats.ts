@@ -46,6 +46,40 @@ export type SeriesProgress = {
   /** « done » : série vue en entier (ou sans suivi en cours). */
   state: "watching" | "stopped" | "done";
   remainingEpisodes: number | null;
+  /** Temps passé devant les épisodes vus (minutes), ou null si la durée manque. */
+  watchMinutes: number | null;
+};
+
+/** Coups de cœur : part des titres et genres / pays les plus représentés. */
+export type FavoriteStats = {
+  share: number | null;
+  genres: { name: string; count: number }[];
+  countries: { name: string; count: number }[];
+};
+
+/** Reprises : titres vus au moins deux fois et visionnages en plus. */
+export type RewatchStats = {
+  titles: number;
+  extraViews: number;
+};
+
+/** Rythme de visionnage d'après les dates : jour, week-end, mois, régularité. */
+export type RhythmStats = {
+  /** Titres datés au jour près (AAAA-MM-JJ). */
+  datedDays: number;
+  /** Nombre de titres par jour, du lundi (0) au dimanche (6). */
+  weekdays: number[];
+  /** Part des titres vus le samedi ou le dimanche. */
+  weekendShare: number | null;
+  /** Jour le plus fréquent (0 = lundi), ou null. */
+  topWeekday: number | null;
+  topWeekdayCount: number;
+  /** Mois le plus fréquent, toutes années confondues. */
+  topMonth: { month: number; count: number } | null;
+  /** Mois différents avec au moins un titre daté. */
+  activeMonths: number;
+  /** Plus longue suite de mois consécutifs avec au moins un titre daté. */
+  longestMonthStreak: number;
 };
 
 /** Note donnée à une saison de série. */
@@ -175,6 +209,12 @@ export type WatchedStats = {
   seriesProgress: SeriesProgress[];
   /** Notes données aux saisons (page séries). */
   seasonRatings: SeasonRatingStats;
+  /** Coups de cœur : part et genres / pays. */
+  favoriteStats: FavoriteStats;
+  /** Titres revus au moins une fois. */
+  rewatched: RewatchStats;
+  /** Rythme : jour, week-end, mois, régularité. */
+  rhythm: RhythmStats;
   ratings: RatingBucket[];
   genres: GenreStat[];
   directors: DirectorStat[];
@@ -565,6 +605,83 @@ export function compareYearToGlobal(
   return { count, total, countShare, averageDiffStars, sentences };
 }
 
+export type YearOverYear = {
+  /** Nombre de titres l'année précédente. */
+  previousCount: number;
+  /** Écart de nombre de titres (année moins année précédente). */
+  countDiff: number;
+  /** Écart de note moyenne en étoiles (année moins année précédente), ou null. */
+  averageDiffStars: number | null;
+  sentences: string[];
+};
+
+/** Compare les statistiques d'une année à celles de l'année précédente. */
+export function compareYearToPrevious(
+  yearStats: WatchedStats,
+  prevStats: WatchedStats,
+  year: number,
+  kind: MediaKind = "film",
+): YearOverYear {
+  const noun = kind === "film" ? "film" : "série";
+  const pl = (n: number) => (n > 1 ? "s" : "");
+  const num = (n: number) => n.toLocaleString("fr-FR");
+  const stars = (avg: number) => `${(avg / 2).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} / 5`;
+  const previous = year - 1;
+  const count = yearStats.count;
+  const previousCount = prevStats.count;
+  const countDiff = count - previousCount;
+  const averageDiffStars =
+    yearStats.average != null && prevStats.average != null
+      ? (yearStats.average - prevStats.average) / 2
+      : null;
+  const sentences: string[] = [];
+
+  if (previousCount === 0 && count === 0) return { previousCount, countDiff, averageDiffStars, sentences };
+  if (previousCount === 0) {
+    sentences.push(`Aucun ${noun} en ${previous} : pas de comparaison possible pour ${year}.`);
+    return { previousCount, countDiff, averageDiffStars, sentences };
+  }
+
+  if (count === 0) {
+    sentences.push(`Aucun ${noun} vu en ${year}, contre ${num(previousCount)} en ${previous}.`);
+  } else if (countDiff === 0) {
+    sentences.push(`Tu as vu autant de ${noun}${pl(count)} en ${year} qu'en ${previous} (${num(count)}).`);
+  } else {
+    sentences.push(
+      `Tu as vu ${num(Math.abs(countDiff))} ${noun}${pl(Math.abs(countDiff))} ${countDiff > 0 ? "de plus" : "de moins"} en ${year} qu'en ${previous} (${num(count)} contre ${num(previousCount)}).`,
+    );
+  }
+
+  if (averageDiffStars != null && prevStats.average != null) {
+    const rounded = Math.round(averageDiffStars * 10) / 10;
+    if (Math.abs(rounded) < 0.05) {
+      sentences.push(
+        `Ta note moyenne en ${year} est la même qu'en ${previous} (${stars(prevStats.average)}).`,
+      );
+    } else {
+      const abs = Math.abs(rounded).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+      sentences.push(
+        `Ta note moyenne en ${year} est ${rounded > 0 ? "plus haute" : "plus basse"} de ${abs} / 5 par rapport à ${previous} (${stars(yearStats.average ?? 0)} contre ${stars(prevStats.average)}).`,
+      );
+    }
+  }
+
+  const topGenre = yearStats.genres[0];
+  const prevGenre = prevStats.genres[0];
+  if (topGenre) {
+    if (prevGenre) {
+      sentences.push(
+        prevGenre.name === topGenre.name
+          ? `Ton genre le plus vu reste ${topGenre.name} (${num(topGenre.count)} ${noun}${pl(topGenre.count)}).`
+          : `Ton genre le plus vu passe de ${prevGenre.name} à ${topGenre.name} (${num(topGenre.count)} ${noun}${pl(topGenre.count)}).`,
+      );
+    } else {
+      sentences.push(`Ton genre le plus vu en ${year} est ${topGenre.name} (${num(topGenre.count)} ${noun}${pl(topGenre.count)}).`);
+    }
+  }
+  return { previousCount, countDiff, averageDiffStars, sentences };
+}
+
 /**
  * Statistiques des titres vus. Tout vient des titres importés, plus des données
  * TMDB facultatives (`extras`) pour les photos, les acteurs et la popularité.
@@ -596,6 +713,9 @@ export function computeWatchedStats(
   const decadeMap = new Map<number, number>();
   const yearMap = new Map<number, EnrichedTitle[]>();
   const monthMap = new Map<number, number>();
+  const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
+  const monthKeys = new Set<number>();
+  let datedDays = 0;
   let dated = 0;
   let runtimeMinutes = 0;
   let seasonsCount = 0;
@@ -658,6 +778,15 @@ export function computeWatchedStats(
         dated += 1;
         yearMap.set(year, [...(yearMap.get(year) ?? []), e]);
         monthMap.set(month, (monthMap.get(month) ?? 0) + 1);
+        monthKeys.add(year * 12 + (month - 1));
+        const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(e.watchedAt ?? "");
+        if (d) {
+          const date = new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])));
+          if (!Number.isNaN(date.getTime())) {
+            datedDays += 1;
+            weekdayCounts[(date.getUTCDay() + 6) % 7] += 1;
+          }
+        }
       }
     }
   }
@@ -802,6 +931,7 @@ export function computeWatchedStats(
       const remainingEpisodes =
         totalEpisodes != null && totalEpisodes >= episodes ? totalEpisodes - episodes : null;
       if (state === "watching" && remainingEpisodes != null) episodesRemaining += remainingEpisodes;
+      const watchMinutes = extra?.episodeRuntime && episodes > 0 ? episodes * extra.episodeRuntime : null;
       seriesProgress.push({
         tmdbId: e.tmdbId,
         title: e.title,
@@ -813,6 +943,7 @@ export function computeWatchedStats(
         totalEpisodes,
         state,
         remainingEpisodes,
+        watchMinutes,
       });
     }
     seriesProgress.sort(
@@ -855,6 +986,65 @@ export function computeWatchedStats(
     }
   }
 
+  // Coups de cœur : part, genres et pays des titres marqués d'un cœur.
+  const favoritesList = entries.filter((e) => e.favorite);
+  const favGenres = new Map<string, number>();
+  const favCountries = new Map<string, number>();
+  for (const e of favoritesList) {
+    for (const g of new Set(e.genres.map((x) => x.trim()))) {
+      if (g) favGenres.set(g, (favGenres.get(g) ?? 0) + 1);
+    }
+    const country = e.countryName?.trim();
+    if (country) favCountries.set(country, (favCountries.get(country) ?? 0) + 1);
+  }
+  const topEntries = (map: Map<string, number>, limit: number) =>
+    [...map.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort(byCount)
+      .slice(0, limit);
+  const favoriteStats: FavoriteStats = {
+    share: total > 0 ? favoritesList.length / total : null,
+    genres: topEntries(favGenres, 3),
+    countries: topEntries(favCountries, 3),
+  };
+  const rewatchedList = entries.filter((e) => (e.rewatchCount ?? 0) > 0);
+  const rewatched: RewatchStats = {
+    titles: rewatchedList.length,
+    extraViews: rewatchedList.reduce((sum, e) => sum + (e.rewatchCount ?? 0), 0),
+  };
+
+  // Rythme : jour, week-end, mois, régularité.
+  const dayTotal = weekdayCounts.reduce((sum, n) => sum + n, 0);
+  let topWeekday: number | null = null;
+  for (let i = 0; i < 7; i++) {
+    if (weekdayCounts[i] === 0) continue;
+    if (topWeekday == null || weekdayCounts[i] > weekdayCounts[topWeekday]) topWeekday = i;
+  }
+  let topMonth: { month: number; count: number } | null = null;
+  for (const m of monthMap.entries()) {
+    if (m[1] <= 0) continue;
+    if (topMonth == null || m[1] > topMonth.count) topMonth = { month: m[0], count: m[1] };
+  }
+  const sortedMonthKeys = [...monthKeys].sort((a, b) => a - b);
+  let longestMonthStreak = 0;
+  let streak = 0;
+  let previousKey: number | null = null;
+  for (const key of sortedMonthKeys) {
+    streak = previousKey != null && key === previousKey + 1 ? streak + 1 : 1;
+    if (streak > longestMonthStreak) longestMonthStreak = streak;
+    previousKey = key;
+  }
+  const rhythm: RhythmStats = {
+    datedDays,
+    weekdays: weekdayCounts,
+    weekendShare: dayTotal > 0 ? (weekdayCounts[5] + weekdayCounts[6]) / dayTotal : null,
+    topWeekday,
+    topWeekdayCount: topWeekday != null ? weekdayCounts[topWeekday] : 0,
+    topMonth,
+    activeMonths: sortedMonthKeys.length,
+    longestMonthStreak,
+  };
+
   const average = averageOf(entries);
   const stats: WatchedStats = {
     count: total,
@@ -873,6 +1063,9 @@ export function computeWatchedStats(
     episodesRemaining,
     seriesProgress,
     seasonRatings,
+    favoriteStats,
+    rewatched,
+    rhythm,
     ratings,
     genres,
     directors,

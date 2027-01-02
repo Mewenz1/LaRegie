@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { compareYearToGlobal, computeWatchedStats, starsOfRating, watchedInYear, type TitleExtra } from "../lib/stats";
+import {
+  compareYearToGlobal,
+  compareYearToPrevious,
+  computeWatchedStats,
+  starsOfRating,
+  watchedInYear,
+  type TitleExtra,
+} from "../lib/stats";
 import type { EnrichedTitle } from "../lib/types";
 
 function entry(partial: Partial<EnrichedTitle> & { tmdbId: number; title: string }): EnrichedTitle {
@@ -489,5 +496,124 @@ describe("statistiques des titres vus", () => {
     expect(stats.watchMonths).toHaveLength(12);
     expect(stats.watchMonths[0]).toEqual({ month: 1, count: 1 });
     expect(stats.watchMonths[4]).toEqual({ month: 5, count: 2 });
+  });
+
+  test("rythme : jour préféré, week-end, mois et régularité", () => {
+    const stats = computeWatchedStats([
+      // 2024-05-12 = dimanche, 2024-05-18 = samedi, 2024-06-03 = lundi.
+      entry({ tmdbId: 1, title: "A", watchedAt: "2024-05-12" }),
+      entry({ tmdbId: 2, title: "B", watchedAt: "2024-05-18" }),
+      entry({ tmdbId: 3, title: "C", watchedAt: "2024-06-03" }),
+      // Date sans jour : compte pour les mois, pas pour les jours.
+      entry({ tmdbId: 4, title: "D", watchedAt: "2024-07" }),
+    ]);
+    expect(stats.rhythm.datedDays).toBe(3);
+    // Un titre le lundi, un le samedi, un le dimanche.
+    expect(stats.rhythm.weekdays[0]).toBe(1);
+    expect(stats.rhythm.weekdays[5]).toBe(1);
+    expect(stats.rhythm.weekdays[6]).toBe(1);
+    expect(stats.rhythm.weekdays[2]).toBe(0);
+    // À égalité, le premier jour de la semaine l'emporte.
+    expect(stats.rhythm.topWeekday).toBe(0);
+    expect(stats.rhythm.topWeekdayCount).toBe(1);
+    expect(stats.rhythm.weekendShare).toBeCloseTo(2 / 3);
+    // Mai : 2 titres. Juin et juillet : 1 chacun.
+    expect(stats.rhythm.topMonth).toEqual({ month: 5, count: 2 });
+    expect(stats.rhythm.activeMonths).toBe(3);
+    expect(stats.rhythm.longestMonthStreak).toBe(3);
+    const empty = computeWatchedStats([]);
+    expect(empty.rhythm.topWeekday).toBeNull();
+    expect(empty.rhythm.weekendShare).toBeNull();
+    expect(empty.rhythm.topMonth).toBeNull();
+    expect(empty.rhythm.longestMonthStreak).toBe(0);
+  });
+
+  test("coups de cœur et reprises : part, genres, pays", () => {
+    const stats = computeWatchedStats([
+      entry({ tmdbId: 1, title: "A", favorite: true, genres: ["Drame"], countryName: "France", rewatchCount: 2 }),
+      entry({ tmdbId: 2, title: "B", favorite: true, genres: ["Drame", "Action"], countryName: "Japon" }),
+      entry({ tmdbId: 3, title: "C", genres: ["Comédie"], countryName: "France", rewatchCount: 1 }),
+      entry({ tmdbId: 4, title: "D" }),
+    ]);
+    expect(stats.favoriteStats.share).toBeCloseTo(0.5);
+    expect(stats.favoriteStats.genres).toEqual([
+      { name: "Drame", count: 2 },
+      { name: "Action", count: 1 },
+    ]);
+    expect(stats.favoriteStats.countries.map((c) => [c.name, c.count])).toEqual([
+      ["France", 1],
+      ["Japon", 1],
+    ]);
+    expect(stats.rewatched).toEqual({ titles: 2, extraViews: 3 });
+    const empty = computeWatchedStats([]);
+    expect(empty.favoriteStats.share).toBeNull();
+    expect(empty.rewatched).toEqual({ titles: 0, extraViews: 0 });
+  });
+
+  test("comparaison avec l'année précédente", () => {
+    const prev = [
+      entry({ tmdbId: 1, title: "A", rating: 6, genres: ["Action"], watchedAt: "2023-02-01" }),
+      entry({ tmdbId: 2, title: "B", rating: 6, genres: ["Action"], watchedAt: "2023-03-01" }),
+      entry({ tmdbId: 3, title: "C", rating: 6, genres: ["Action"], watchedAt: "2023-04-01" }),
+    ];
+    const year = [
+      entry({ tmdbId: 4, title: "D", rating: 10, genres: ["Drame"], watchedAt: "2024-01-01" }),
+      entry({ tmdbId: 5, title: "E", rating: 10, genres: ["Drame"], watchedAt: "2024-02-01" }),
+    ];
+    const comparison = compareYearToPrevious(
+      computeWatchedStats(year),
+      computeWatchedStats(prev),
+      2024,
+    );
+    expect(comparison.previousCount).toBe(3);
+    expect(comparison.countDiff).toBe(-1);
+    expect(comparison.averageDiffStars).toBeCloseTo(2);
+    expect(comparison.sentences).toEqual([
+      "Tu as vu 1 film de moins en 2024 qu'en 2023 (2 contre 3).",
+      "Ta note moyenne en 2024 est plus haute de 2 / 5 par rapport à 2023 (5 / 5 contre 3 / 5).",
+      "Ton genre le plus vu passe de Action à Drame (2 films).",
+    ]);
+    // Même nombre et même note.
+    const same = compareYearToPrevious(computeWatchedStats(prev), computeWatchedStats(prev), 2023);
+    expect(same.sentences[0]).toContain("autant de films");
+    expect(same.sentences[1]).toContain("la même qu'en 2022");
+    // Aucune donnée l'année précédente.
+    const none = compareYearToPrevious(computeWatchedStats(year), computeWatchedStats([]), 2020);
+    expect(none.sentences).toEqual(["Aucun film en 2019 : pas de comparaison possible pour 2020."]);
+  });
+
+  test("séries : temps passé par série", () => {
+    const extra = (partial: Partial<TitleExtra> & { tmdbId: number }): TitleExtra => ({
+      popularity: 0,
+      voteAverage: 0,
+      voteCount: 0,
+      runtime: null,
+      episodes: null,
+      seasons: null,
+      directorId: null,
+      directorPhoto: null,
+      cast: [],
+      ...partial,
+    });
+    const extras = new Map<number, TitleExtra>([
+      [1, extra({ tmdbId: 1, seasons: 1, episodes: 10, episodeRuntime: 60, seasonEpisodes: [{ number: 1, episodes: 10 }] })],
+      [2, extra({ tmdbId: 2, seasons: 1, episodes: 10, seasonEpisodes: [{ number: 1, episodes: 10 }] })],
+    ]);
+    const stats = computeWatchedStats(
+      [entry({ tmdbId: 1, title: "A" }), entry({ tmdbId: 2, title: "B" })],
+      "tv",
+      extras,
+      {
+        seasons: [
+          { tmdbId: 1, season: 1 },
+          { tmdbId: 2, season: 1 },
+        ],
+        episodes: [],
+      },
+    );
+    const a = stats.seriesProgress.find((s) => s.title === "A");
+    const b = stats.seriesProgress.find((s) => s.title === "B");
+    expect(a?.watchMinutes).toBe(600);
+    expect(b?.watchMinutes).toBeNull();
   });
 });
