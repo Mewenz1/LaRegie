@@ -115,9 +115,23 @@ async function searchCandidates(kind: MediaKind, title: string, year: number | n
     if (kind === "film") params.year = year;
     else params.first_air_date_year = year;
   }
-  const data = await tmdbGet<{ results: SearchResult[] }>(path, params, 1000 * 60 * 60 * 24 * 30);
+  // TMDB cherche dans la langue demandée : en français, « Monster » (2023) de
+  // Kore-eda s'appelle « L'Innocence » et n'apparaît pas. Les titres Letterboxd
+  // sont en anglais : on interroge aussi en anglais, puis on fusionne en
+  // gardant la fiche française quand le film est dans les deux listes.
+  const [fr, en] = await Promise.all([
+    tmdbGet<{ results: SearchResult[] }>(path, { ...params, language: "fr-FR" }, 1000 * 60 * 60 * 24 * 30).catch(
+      () => ({ results: [] as SearchResult[] }),
+    ),
+    tmdbGet<{ results: SearchResult[] }>(path, { ...params, language: "en-US" }, 1000 * 60 * 60 * 24 * 30).catch(
+      () => ({ results: [] as SearchResult[] }),
+    ),
+  ]);
+  const merged = new Map<number, SearchResult>();
+  for (const r of en.results ?? []) merged.set(r.id, r);
+  for (const r of fr.results ?? []) merged.set(r.id, r);
   const wanted = normalizeTitle(title);
-  return (data.results ?? [])
+  return [...merged.values()]
     .map((r) => {
       const name = normalizeTitle(r.title ?? r.name ?? "");
       const original = normalizeTitle(r.original_title ?? r.original_name ?? "");
