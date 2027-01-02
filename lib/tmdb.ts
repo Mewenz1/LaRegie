@@ -127,15 +127,21 @@ async function searchCandidates(kind: MediaKind, title: string, year: number | n
       () => ({ results: [] as SearchResult[] }),
     ),
   ]);
-  const merged = new Map<number, SearchResult>();
-  for (const r of en.results ?? []) merged.set(r.id, r);
-  for (const r of fr.results ?? []) merged.set(r.id, r);
+  // Pour un même film : on garde la fiche française pour l'affichage, mais on
+  // compare le titre cherché à tous les titres (français, anglais, original).
+  const merged = new Map<number, { result: SearchResult; names: string[] }>();
+  const collect = (r: SearchResult): string[] =>
+    [r.title, r.name, r.original_title, r.original_name].filter((t): t is string => Boolean(t));
+  for (const r of en.results ?? []) merged.set(r.id, { result: r, names: collect(r) });
+  for (const r of fr.results ?? []) {
+    const prev = merged.get(r.id);
+    if (prev) prev.names.push(...collect(r));
+    else merged.set(r.id, { result: r, names: collect(r) });
+  }
   const wanted = normalizeTitle(title);
   return [...merged.values()]
-    .map((r) => {
-      const name = normalizeTitle(r.title ?? r.name ?? "");
-      const original = normalizeTitle(r.original_title ?? r.original_name ?? "");
-      const nameScore = Math.max(titleScore(name, wanted), titleScore(original, wanted));
+    .map(({ result: r, names }) => {
+      const nameScore = Math.max(...names.map((n) => titleScore(normalizeTitle(n), wanted)), 0);
       let score = nameScore;
       const y = resultYear(r);
       if (year && y) {
