@@ -83,7 +83,13 @@ export type RhythmStats = {
 };
 
 /** Note donnée à une saison de série. */
-export type SeasonRating = { tmdbId: number; title: string; season: number; rating: number };
+export type SeasonRating = {
+  tmdbId: number;
+  title: string;
+  season: number;
+  rating: number;
+  poster: string | null;
+};
 
 export type SeasonRatingStats = {
   count: number;
@@ -960,7 +966,13 @@ export function computeWatchedStats(
       if (row.rating == null || row.rating <= 0 || row.season < 1) continue;
       const entry = entryById.get(row.tmdbId);
       if (!entry) continue;
-      ratedSeasons.push({ tmdbId: row.tmdbId, title: entry.title, season: row.season, rating: row.rating });
+      ratedSeasons.push({
+        tmdbId: row.tmdbId,
+        title: entry.title,
+        season: row.season,
+        rating: row.rating,
+        poster: entry.poster ?? null,
+      });
     }
     if (ratedSeasons.length > 0) {
       const average = ratedSeasons.reduce((sum, s) => sum + s.rating, 0) / ratedSeasons.length;
